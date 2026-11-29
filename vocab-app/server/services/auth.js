@@ -13,6 +13,7 @@ import { config } from '../config.js';
 import { httpError } from '../lib/errors.js';
 import { getUser, findByUsername, findByLogin, setCredentials, ownerExists, createAccount, createGuest, upgradeGuest } from '../data/users.js';
 import { getOrCreateSetting } from '../data/settings.js';
+import { get, run } from '../db/index.js';
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -71,16 +72,19 @@ export async function userFromToken(token) {
   return user;
 }
 
-// Slow down password guessing and mass sign-ups (per server instance; scrypt adds cost too).
-const failures = new Map();
-function checkRate(k, max = 5) {
-  const f = failures.get(k);
+// Slow down password guessing and mass sign-ups. The counters live in the database (not in memory): on Netlify every
+// function instance has its own memory, so an in-memory counter would not hold.
+const rateKey = (k) => `rate:${crypto.createHash('sha256').update(k).digest('hex').slice(0, 40)}`;
+async function checkRate(k, max = 5) {
+  const row = await get('SELECT value FROM app_settings WHERE key = ?', rateKey(k));
+  const f = row ? JSON.parse(row.value) : null;
   if (f && f.count >= max && Date.now() - f.at < 15 * 60000) throw httpError(429, 'محاولات كثيرة. انتظر ربع ساعة ثم حاول مرة ثانية.');
 }
-function noteFailure(k) {
-  const f = failures.get(k) || { count: 0, at: 0 };
-  failures.set(k, { count: Date.now() - f.at > 15 * 60000 ? 1 : f.count + 1, at: Date.now() });
-  if (failures.size > 5000) failures.clear();
+async function noteFailure(k) {
+  const row = await get('SELECT value FROM app_settings WHERE key = ?', rateKey(k));
+  const f = row ? JSON.parse(row.value) : { count: 0, at: 0 };
+  const next = { count: Date.now() - f.at > 15 * 60000 ? 1 : f.count + 1, at: Date.now() };
+  await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', rateKey(k), JSON.stringify(next));
 }
 
 // a NEW password (sign-up, change, reset): 4 to 7 characters; any characters are fine
@@ -126,18 +130,18 @@ export async function status(user) {
 export async function register({ username, password, name, code, setup_code: setupCode }, ip, current = null) {
   if (!config.auth.required) throw httpError(400, 'تسجيل الدخول غير مطلوب في النسخة المحلية.');
   const k = `register:${ip}`;
-  checkRate(k, 10);
+  await checkRate(k, 10);
   const first = !(await ownerExists());
   const given = String(code ?? setupCode ?? '');
   if (first) {
     if (config.auth.setupCode && !sameSecret(given, config.auth.setupCode)) {
-      noteFailure(k);
+      await noteFailure(k);
       throw httpError(401, 'رمز الإعداد غير صحيح.');
     }
   } else if (config.auth.registration === 'closed') {
     throw httpError(403, 'التسجيل مغلق في هذا الموقع. اطلب من المسؤول إنشاء حساب لك.');
   } else if (config.auth.registration === 'code' && (!config.auth.registrationCode || !sameSecret(given, config.auth.registrationCode))) {
-    noteFailure(k);
+    await noteFailure(k);
     throw httpError(401, 'رمز الدعوة غير صحيح.');
   }
   const { u } = validCredentials(username, 'x');
@@ -158,8 +162,8 @@ export async function register({ username, password, name, code, setup_code: set
 export async function startGuest(ip) {
   if (!config.auth.required) throw httpError(400, 'تسجيل الدخول غير مطلوب في النسخة المحلية.');
   if (!(await ownerExists()) || config.auth.registration !== 'open') throw httpError(403, 'سجّل الدخول أولًا.');
-  checkRate(`guest:${ip}`, 5); // a few guest sessions per address and hour
-  noteFailure(`guest:${ip}`);
+  await checkRate(`guest:${ip}`, 5); // a few guest sessions per address and hour
+  await noteFailure(`guest:${ip}`);
   return createGuest();
 }
 
@@ -168,14 +172,17 @@ export const setup = (body, ip) => register({ ...body, code: body.setup_code }, 
 
 export async function login({ username, password }, ip) {
   const k = `login:${ip}:${String(username || '').toLowerCase()}`;
-  checkRate(k);
+  const who = `login-user:${String(username || '').toLowerCase()}`;
+  await checkRate(k);
+  await checkRate(who, 20); // one account cannot be guessed from many addresses either
   const user = username ? await findByLogin(String(username).trim()) : null;
   const ok = user?.password_hash ? await verifyPassword(String(password || ''), user.password_hash) : (await hashPassword('x'), false);
   if (!ok) {
-    noteFailure(k);
+    await noteFailure(k);
+    await noteFailure(who);
     throw httpError(401, 'بيانات الدخول أو كلمة المرور غير صحيحة.');
   }
-  failures.delete(k);
+  await run('DELETE FROM app_settings WHERE key = ?', rateKey(k)); // a good login clears its failures
   return user;
 }
 

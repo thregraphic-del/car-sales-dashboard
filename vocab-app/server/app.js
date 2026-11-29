@@ -3,6 +3,9 @@
 import socialRoutes from './routes/social.js';
 import { recordDeploy, creditStatus, saveCreditSettings } from './data/credits.js';
 import express from 'express';
+import crypto from 'node:crypto';
+// constant-time comparison for the operator keys (no timing hints)
+const sameKey = (given, key) => Boolean(key) && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
 import { randomUUID } from 'node:crypto';
 import { config } from './config.js';
 import { DEFAULT_USER_ID, ensureUser } from './data/users.js';
@@ -110,7 +113,7 @@ export function createApp() {
   app.get('/api/internal/youtube-probe', async (req, res, next) => {
     try {
       const key = config.youtube.internalKey();
-      if (!key || req.get('x-lexitube-key') !== key) return res.status(403).json({ error: 'forbidden' });
+      if (!key || !sameKey(req.get('x-lexitube-key') || '', key)) return res.status(403).json({ error: 'forbidden' });
       const id = parseYoutubeId(req.query.v);
       if (!id) return res.status(400).json({ error: 'invalid id' });
       const { probeYoutube } = await import('./lib/youtube-probe.js');
@@ -123,7 +126,7 @@ export function createApp() {
   app.all('/api/internal/dictionary', async (req, res, next) => {
     try {
       const key = process.env.DICTIONARY_BUILD_KEY || '';
-      if (key.length < 16 || req.get('x-dictionary-key') !== key) return res.status(403).json({ error: 'forbidden' });
+      if (key.length < 16 || !sameKey(req.get('x-dictionary-key') || '', key)) return res.status(403).json({ error: 'forbidden' });
       const dict = await import('./services/dictionary.js');
       if (req.method === 'GET') return res.json(await dict.dictionaryStatus());
       const offset = Math.max(0, Number(req.body?.offset) || 0);
@@ -138,7 +141,7 @@ export function createApp() {
   app.post('/api/internal/forms', async (req, res, next) => {
     try {
       const key = process.env.DICTIONARY_BUILD_KEY || '';
-      if (key.length < 16 || req.get('x-dictionary-key') !== key) return res.status(403).json({ error: 'forbidden' });
+      if (key.length < 16 || !sameKey(req.get('x-dictionary-key') || '', key)) return res.status(403).json({ error: 'forbidden' });
       const dict = await import('./services/dictionary.js');
       return res.json(await dict.buildFormsStep({ offset: Math.max(0, Number(req.body?.offset) || 0), count: Math.max(1, Math.min(12, Number(req.body?.count) || 8)) }));
     } catch (err) {
