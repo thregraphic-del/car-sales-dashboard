@@ -49,11 +49,16 @@ const fingerprint = (hash) => crypto.createHash('sha256').update(String(hash)).d
 
 // The owner of the site: the account with this email (set OWNER_EMAIL to change it). It gets the owner's panel when it signs in.
 export const OWNER_EMAIL = String(process.env.OWNER_EMAIL || 'thregraphic@gmail.com').trim().toLowerCase();
+// Only the owner's email is an admin: it is promoted on sign-in, and an admin account with another email is set back to a learner.
 async function ensureOwnerRole(user) {
   const row = await get('SELECT value FROM app_settings WHERE key = ?', `email:${user.id}`);
-  if (String(row?.value || '').toLowerCase() === OWNER_EMAIL && user.role !== 'admin') {
+  const isOwner = String(row?.value || '').toLowerCase() === OWNER_EMAIL;
+  if (isOwner && user.role !== 'admin') {
     await run("UPDATE users SET role = 'admin' WHERE id = ?", user.id);
     user.role = 'admin';
+  } else if (!isOwner && row?.value && user.role === 'admin') { // an admin with another email is set back to a learner (no email: unchanged)
+    await run("UPDATE users SET role = 'user' WHERE id = ?", user.id);
+    user.role = 'user';
   }
 }
 
