@@ -122,8 +122,12 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       </div>` : ''}
       </div></details>` : ''}
 
-      <button type="button" class="btn ghost set-legal" id="subLink">⭐ اشتراكي</button>
-      <button type="button" class="btn ghost set-legal" id="legalLink">📜 السياسة والخصوصية والشروط</button>
+      <details class="set-sec"><summary><span class="ss-i">⭐</span><b>اشتراكي</b></summary><div class="ss-body">
+        <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">⭐</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
+      </div></details>
+      <details class="set-sec"><summary><span class="ss-i">📜</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
+        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">📜</span><span><b>اقرئي السياسة والشروط</b><small>الخصوصية وشروط الاستخدام</small></span></button>
+      </div></details>
       ${cfg.auth?.required && !u.guest ? '<button type="button" class="btn set-logout" id="logout">تسجيل الخروج</button>' : ''}
     </div>`;
 
