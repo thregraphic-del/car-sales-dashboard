@@ -2259,7 +2259,19 @@ export async function render(view, { segments, params }) {
     tick();
     frame = playing ? requestAnimationFrame(loop) : 0;
   };
+  // ⏱ today's minutes: the seconds the video really played, counted here and sent once per pause (no timer, no per-second calls)
+  let watchFrom = null; let watchPending = 0;
+  const flushWatch = (keepalive = false) => {
+    if (watchFrom) { watchPending += (Date.now() - watchFrom) / 1000; watchFrom = Date.now(); }
+    const s = Math.round(watchPending);
+    if (s >= 1) { watchPending -= s; api.watchReport(s, keepalive); }
+  };
+  const watchTick = (on) => {
+    if (on && !watchFrom) watchFrom = Date.now();
+    if (!on && watchFrom) { watchPending += (Date.now() - watchFrom) / 1000; watchFrom = null; flushWatch(); }
+  };
   function setPlaying(isPlaying) {
+    if (isVideo) watchTick(isPlaying);
     if (playing && !isPlaying && !gapTimer) setTimeout(() => saveProgress(), 0);
     // ⏸ stopped on the YouTube player itself (not by our own pauses): it stays stopped
     if (playing && !isPlaying && Date.now() - lastSelfPause > 1500 && !gapTimer) held = true;
@@ -2307,8 +2319,8 @@ export async function render(view, { segments, params }) {
   };
   const progressTimer = isVideo ? setInterval(() => { if (playing) saveProgress(); }, 60000) : 0;
   // ⏯ the exact place is kept when the page is left, hidden or the phone is locked
-  const onHide = () => { if (document.visibilityState === 'hidden') saveProgress(true); };
-  const onLeave = () => saveProgress(true);
+  const onHide = () => { if (document.visibilityState === 'hidden') { saveProgress(true); if (isVideo) flushWatch(true); } };
+  const onLeave = () => { saveProgress(true); if (isVideo) flushWatch(true); };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', onLeave);
   // 🔊 the phone allowed only a muted start: the first touch anywhere on the page turns the sound on (no button)

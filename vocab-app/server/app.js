@@ -21,6 +21,7 @@ import ttsRoutes from './routes/tts.js';
 import feedbackRoutes from './routes/feedback.js';
 import channelRoutes from './routes/channels.js';
 import legalRoutes from './routes/legal.js';
+import watchRoutes, { subRouter } from './routes/watch.js';
 import noteRoutes from './routes/notes.js';
 import aiRoutes from './routes/ai.js';
 import grammarRoutes from './routes/grammar.js';
@@ -175,6 +176,8 @@ export function createApp() {
   app.use('/api/feedback', feedbackRoutes);
   app.use('/api/channels', channelRoutes);
   app.use('/api/legal', legalRoutes);
+  app.use('/api/watch', watchRoutes);
+  app.use('/api/subscription', subRouter);
   app.use('/api/notes', noteRoutes);
   app.use('/api/grammar', grammarRoutes);
   app.use('/api/social', socialRoutes);

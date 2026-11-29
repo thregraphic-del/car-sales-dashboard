@@ -122,6 +122,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       </div>` : ''}
       </div></details>` : ''}
 
+      <button type="button" class="btn ghost set-legal" id="subLink">⭐ اشتراكي</button>
       <button type="button" class="btn ghost set-legal" id="legalLink">📜 السياسة والخصوصية والشروط</button>
       ${cfg.auth?.required && !u.guest ? '<button type="button" class="btn set-logout" id="logout">تسجيل الخروج</button>' : ''}
     </div>`;
@@ -208,6 +209,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     return undefined;
   });
   $('#legalLink')?.addEventListener('click', () => { location.hash = '#/legal'; });
+  $('#subLink')?.addEventListener('click', () => { location.hash = '#/subscription'; });
   $('#logout')?.addEventListener('click', async () => {
     await api.logout().catch(() => {});
     location.replace('/login');

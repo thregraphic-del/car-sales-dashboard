@@ -9,6 +9,8 @@ import { TranscriptError } from '../lib/youtube.js';
 import * as service from '../services/sources.js';
 import * as sources from '../data/sources.js';
 import { guardGuest } from '../lib/guest.js';
+import { canOpenClip } from '../data/watch.js';
+import { isOwner } from '../lib/paid.js';
 
 const router = Router();
 const MAX_TRANSCRIPT = config.limits.importTextChars;
@@ -55,6 +57,8 @@ router.post('/article', wrap(async (req) => {
 router.get('/', wrap(async (req) => sources.withTextPreviews(await sources.listSources(req.userId))));
 router.get('/:id', wrap(async (req) => {
   const id = idParam(req);
+  // the owner is not limited; everyone else: a new clip only while today's minutes are left
+  if (!isOwner(req) && !(await canOpenClip(req.userId))) throw httpError(403, 'خلصت مشاهدة اليوم (١٠ دقايق للحساب المجاني). اشترك عشان تكمل، أو ارجع بكرة.');
   const v = await sources.sourceView(id, req.userId);
   return { ...v, source: { ...v.source, ar2en: await service.sourceAr2en(id) } }; // an Arabic video still being translated to English
 }));
