@@ -130,13 +130,16 @@ async function settings() {
     <section class="card"><h2>الأسعار (خطط الاشتراك)</h2><p class="muted tiny" style="margin-top:0">للتوثيق والعرض الحين؛ تُستخدم لما يُربط الدفع. اترك الاسم فاضيًا لحذف الصف.</p>
       <div id="prices">${rows.map((p) => `<div class="pr-row"><input class="input" data-k="name" placeholder="اسم الخطة" value="${esc(p.name)}"><input class="input num" data-k="price" type="number" min="0" step="0.5" placeholder="السعر (ريال)" value="${p.price}"><input class="input" data-k="period" placeholder="مثل: شهري" value="${esc(p.period)}"><input class="input" data-k="note" placeholder="ملاحظة" value="${esc(p.note)}"></div>`).join('')}</div>
       <button class="btn sm" id="addRow" type="button">＋ صف</button></section>
+    <section class="card"><h2>السياسة والخصوصية والشروط</h2><p class="muted tiny" style="margin-top:0">تظهر للناس في صفحة «السياسة والخصوصية والشروط» من الإعدادات. اكتبي فقرة وحدة، واتركي سطر فاضي بين الفقرات.</p>
+      <label class="f">سياسة الخصوصية<textarea class="input" id="lgPriv" rows="10">${esc((s.legal || {}).privacy || '')}</textarea></label>
+      <label class="f">الشروط والأحكام<textarea class="input" id="lgTerms" rows="10">${esc((s.legal || {}).terms || '')}</textarea></label></section>
     <div><button class="btn primary" id="save">حفظ الإعدادات</button></div>`);
   $('#addRow').addEventListener('click', () => { $('#prices').insertAdjacentHTML('beforeend', '<div class="pr-row"><input class="input" data-k="name" placeholder="اسم الخطة"><input class="input num" data-k="price" type="number" min="0" step="0.5" placeholder="السعر (ريال)"><input class="input" data-k="period" placeholder="مثل: شهري"><input class="input" data-k="note" placeholder="ملاحظة"></div>'); });
   $('#save').addEventListener('click', async (e) => {
     const pricing = [...app.querySelectorAll('.pr-row')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value]))).filter((p) => p.name.trim());
     e.currentTarget.disabled = true;
     try {
-      await api('PUT', '/api/admin/settings', { commission: { mode: $('#cMode').value, value: Number($('#cVal').value) }, min_payout: Number($('#cMin').value), contact: { email: $('#ctMail').value, whatsapp: $('#ctWa').value, phone: $('#ctPh').value, instagram: $('#ctIg').value, tiktok: $('#ctTk').value, youtube: $('#ctYt').value, x: $('#ctX').value, snapchat: $('#ctSn').value, telegram: $('#ctTg').value, facebook: $('#ctFb').value }, pricing });
+      await api('PUT', '/api/admin/settings', { legal: { privacy: $('#lgPriv').value, terms: $('#lgTerms').value }, commission: { mode: $('#cMode').value, value: Number($('#cVal').value) }, min_payout: Number($('#cMin').value), contact: { email: $('#ctMail').value, whatsapp: $('#ctWa').value, phone: $('#ctPh').value, instagram: $('#ctIg').value, tiktok: $('#ctTk').value, youtube: $('#ctYt').value, x: $('#ctX').value, snapchat: $('#ctSn').value, telegram: $('#ctTg').value, facebook: $('#ctFb').value }, pricing });
       toast('تم الحفظ ✓');
     } catch (err) { toast(err.message); }
     e.currentTarget.disabled = false;

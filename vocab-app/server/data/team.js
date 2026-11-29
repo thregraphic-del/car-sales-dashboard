@@ -25,6 +25,7 @@ export async function getSettings() {
     min_payout: Number.isFinite(v.min_payout) ? v.min_payout : DEFAULTS.min_payout,
     contact: { ...DEFAULTS.contact, ...(v.contact || {}) },
     pricing: Array.isArray(v.pricing) ? v.pricing : [],
+    legal: { privacy: String(v.legal?.privacy || ''), terms: String(v.legal?.terms || '') },
   };
 }
 
@@ -43,6 +44,7 @@ export async function saveSettings(patch = {}) {
     const value = Math.max(0, Math.min(mode === 'percent' ? 100 : 100000, Number(patch.commission.value) || 0));
     cur.commission = { mode, value };
   }
+  if (patch.legal) cur.legal = { privacy: String(patch.legal.privacy || '').slice(0, 30000), terms: String(patch.legal.terms || '').slice(0, 30000) };
   if (patch.min_payout !== undefined) cur.min_payout = Math.max(1, Math.min(100000, Number(patch.min_payout) || DEFAULTS.min_payout));
   if (patch.contact) {
     const c = patch.contact;

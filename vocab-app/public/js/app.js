@@ -30,6 +30,7 @@ const ROUTES = {
   '/practice': 'practice',
   '/settings': 'settings',
   '/notes': 'notes',
+  '/legal': 'legal',
 };
 // Links from the previous version keep working.
 const LEGACY = {
@@ -45,6 +46,7 @@ const pages = {
   words: () => import(`./pages/words.js?v=${BUILD_ID}`),
   practice: () => import(`./pages/practice.js?v=${BUILD_ID}`),
   settings: () => import(`./pages/settings.js?v=${BUILD_ID}`),
+  legal: () => import(`./pages/legal.js?v=${BUILD_ID}`),
   notes: () => import(`./pages/notes.js?v=${BUILD_ID}`),
 };
 

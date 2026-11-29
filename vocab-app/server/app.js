@@ -20,6 +20,7 @@ import dataRoutes from './routes/data.js';
 import ttsRoutes from './routes/tts.js';
 import feedbackRoutes from './routes/feedback.js';
 import channelRoutes from './routes/channels.js';
+import legalRoutes from './routes/legal.js';
 import noteRoutes from './routes/notes.js';
 import aiRoutes from './routes/ai.js';
 import grammarRoutes from './routes/grammar.js';
@@ -27,7 +28,7 @@ import teamRoutes from './routes/team.js';
 import twinsRoutes from './routes/twins.js';
 import adminRoutes from './routes/admin.js';
 
-const PUBLIC_PATHS = new Set(['/api/version', '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
+const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
 
 function readCookie(req, name) {
   const header = req.headers.cookie || '';
@@ -173,6 +174,7 @@ export function createApp() {
   app.use('/api/ai', aiRoutes);
   app.use('/api/feedback', feedbackRoutes);
   app.use('/api/channels', channelRoutes);
+  app.use('/api/legal', legalRoutes);
   app.use('/api/notes', noteRoutes);
   app.use('/api/grammar', grammarRoutes);
   app.use('/api/social', socialRoutes);
