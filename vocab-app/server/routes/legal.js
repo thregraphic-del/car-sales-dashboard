@@ -5,4 +5,6 @@ import { getSettings } from '../data/team.js';
 
 const router = Router();
 router.get('/', wrap(async () => (await getSettings()).legal));
+// the explainer video (a Google Drive link set by the owner): public, the page only shows the button when it is set
+router.get('/info', wrap(async () => ({ help_video: (await getSettings()).help_video || '' })));
 export default router;

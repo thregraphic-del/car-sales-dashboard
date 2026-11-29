@@ -26,6 +26,7 @@ export async function getSettings() {
     contact: { ...DEFAULTS.contact, ...(v.contact || {}) },
     pricing: Array.isArray(v.pricing) ? v.pricing : [],
     legal: { privacy: String(v.legal?.privacy || ''), terms: String(v.legal?.terms || '') },
+    help_video: String(v.help_video || ''),
   };
 }
 
@@ -43,6 +44,11 @@ export async function saveSettings(patch = {}) {
     const mode = patch.commission.mode === 'percent' ? 'percent' : 'fixed';
     const value = Math.max(0, Math.min(mode === 'percent' ? 100 : 100000, Number(patch.commission.value) || 0));
     cur.commission = { mode, value };
+  }
+  if (patch.help_video !== undefined) {
+    // only a Google Drive link (https://drive.google.com/…), otherwise nothing
+    const u = String(patch.help_video || '').trim();
+    cur.help_video = /^https:\/\/drive\.google\.com\/[^\s<>"']+$/.test(u) ? u.slice(0, 500) : '';
   }
   if (patch.legal) cur.legal = { privacy: String(patch.legal.privacy || '').slice(0, 30000), terms: String(patch.legal.terms || '').slice(0, 30000) };
   if (patch.min_payout !== undefined) cur.min_payout = Math.max(1, Math.min(100000, Number(patch.min_payout) || DEFAULTS.min_payout));

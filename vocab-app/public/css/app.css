@@ -3711,3 +3711,7 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* «كلمات اليوم» batch line inside the practice card: small and calm, not the big count */
 .wd-prac-n .bt { font-size: 13px; font-weight: 800; color: var(--ink); }
 .wd-prac-n .bt-msg { color: var(--accent); font-weight: 700; }
+/* 🎬 the explainer video button in the top bar: a soft orange so it reads apart from the teal «i» */
+.info-btn.help-vid { background: var(--orange, #FF8A24); }
+.info-btn.help-vid svg { width: 18px; height: 18px; }
+.info-btn.help-vid[hidden] { display: none; }

@@ -203,6 +203,7 @@ export const api = {
   simpleExamples: (words) => request('POST', '/api/ai/examples', { words }),
   sayArabic: (terms) => request('POST', '/api/ai/say', { terms }),
   legal: () => request('GET', '/api/legal'),
+  helpVideo: () => request('GET', '/api/legal/info'),
   channelsMore: (body) => request('POST', '/api/channels/more', body),
   channelCheck: (handles) => request('POST', '/api/channels/check', { handles }),
   vidPrefs: () => request('GET', '/api/social/vidprefs'),
