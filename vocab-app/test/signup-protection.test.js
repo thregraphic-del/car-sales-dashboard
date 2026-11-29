@@ -7,6 +7,8 @@ import { freshDatabase, startApp } from './helpers.js';
 const db = freshDatabase('lexitube-signup-');
 delete process.env.SESSION_SECRET;
 delete process.env.OPENROUTER_API_KEY;
+process.env.NETLIFY = 'true'; // production mode: accounts and sign-in are on
+process.env.SETUP_CODE = 'test-setup-code';
 let app;
 before(async () => { app = await startApp({ seed: false }); });
 after(async () => { await app?.close(); db.cleanup(); });
@@ -29,4 +31,15 @@ test('the confirmation code: right one passes; five wrong tries cancel it', asyn
   await run("INSERT INTO app_settings (key, value) VALUES ('verify:43', ?)", JSON.stringify({ h: sha('43:654321'), exp: Date.now() + 60000, tries: 0 }));
   for (let i = 0; i < 5; i += 1) await assert.rejects(() => checkVerify(43, '000000'));
   await assert.rejects(() => checkVerify(43, '654321'), (e) => e.status === 429, 'cancelled after five wrong tries');
+});
+
+test('sign-up with an email and a password only; the same email signs in', async () => {
+  const post = (url, body) => fetch(app.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await post('/api/auth/register', { code: 'test-setup-code', email: 'owner.only@example.com', password: '1234' }); // the first account is the owner (setup code)
+  const r = await post('/api/auth/register', { email: 'only.email@example.com', password: '1234' });
+  assert.equal(r.status, 200, await r.clone().text());
+  const body = await r.json();
+  assert.equal(body.user.username.startsWith('learner'), true, 'a login name is made for the account');
+  const again = await post('/api/auth/login', { username: 'only.email@example.com', password: '1234' });
+  assert.equal(again.status, 200);
 });

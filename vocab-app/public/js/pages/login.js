@@ -35,10 +35,8 @@ export async function render(view, { onDone, mode: initial, status: given }) {
         <form id="authForm" autocomplete="on">
           ${reg && needCode ? `<label class="field">${first ? 'رمز الإعداد' : 'رمز الدعوة'}<input class="input en" id="code" autocomplete="one-time-code" required></label>` : ''}
           ${reg && !first ? `<label class="field">كود فريق أو صديق <span class="tiny muted">(اختياري)</span><input class="input en" id="refcode" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABC" value="${esc(refCode())}"></label>` : ''}
-          ${reg ? '<label class="field">اسمك <span class="tiny muted">(اختياري)</span><input class="input" id="name" autocomplete="name" maxlength="60"></label>' : ''}
           ${reg ? '<label class="field">الإيميل <span class="tiny muted">(مهم: بدونه ما تقدر تسترجع حسابك إذا نسيت كلمة المرور)</span><input class="input en" id="email" type="email" autocomplete="email" maxlength="200"></label>' : ''}
-          ${reg ? '<label class="field">رقم الجوال <span class="tiny muted">(اختياري — تقدر تدخل فيه)</span><input class="input en" id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="05xxxxxxxx"></label>' : ''}
-          <label class="field">${reg ? 'اسم المستخدم' : 'اسم المستخدم أو الإيميل أو الجوال'}<input class="input en" id="user" autocomplete="username" required ${reg ? 'minlength="3" ' : ''}maxlength="${reg ? 40 : 200}"></label>
+          <label class="field">${reg ? 'الإيميل' : 'الإيميل'}<input class="input en" id="user" type="email" autocomplete="email" required maxlength="200"></label>
           <label class="field">كلمة المرور<span class="pw-wrap"><input class="input en" id="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? 'minlength="4" maxlength="7"' : ''} required><button type="button" class="pw-eye" id="pwEye" aria-label="إظهار كلمة المرور">👁</button></span></label>
           <div class="alert bad hidden" id="err" role="alert"></div>
           <button class="btn primary" type="submit" id="go">${reg ? 'إنشاء الحساب والدخول' : 'دخول'}</button>
@@ -63,7 +61,7 @@ export async function render(view, { onDone, mode: initial, status: given }) {
       btn.disabled = true;
       $('#err').classList.add('hidden');
       try {
-        const sent = reg ? await api.register({ username: $('#user').value.trim(), password: $('#pass').value, name: $('#name')?.value.trim(), code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), phone: $('#phone')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined }) : await api.login($('#user').value.trim(), $('#pass').value);
+        const sent = reg ? await api.register({ password: $('#pass').value, code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined }) : await api.login($('#user').value.trim(), $('#pass').value);
         if (sent?.verify) { verifyScreen(view, sent.email, onDone); return; } // the code is in the email: confirm first
         if (/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);
         if (reg) { try { localStorage.removeItem('lt.ref'); } catch { /* ignore */ } }

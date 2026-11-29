@@ -1,4 +1,5 @@
 // /api/auth — accounts for the website: register, login, logout, password.
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { noteReferral } from '../data/team.js';
@@ -40,7 +41,11 @@ router.post('/register', wrap(async (req, res) => {
     if (!String(req.body?.email || '').trim()) throw httpError(400, 'اكتبي الإيميل، نرسل لك كود التأكيد عليه.');
     await signupAllowed(req.ip);
   }
-  const user = await auth.register(req.body || {}, req.ip, req.user);
+  // sign-up is email + password only: the login name is made here (the email is the way in)
+  const body = { ...(req.body || {}) };
+  if (!String(body.username || '').trim()) body.username = `learner${crypto.randomBytes(5).toString('hex')}`;
+  if (!String(body.name || '').trim()) body.name = String(body.email || '').split('@')[0].slice(0, 60) || 'متعلم';
+  const user = await auth.register(body, req.ip, req.user);
   if (req.body?.email) await setEmail(user.id, req.body.email).catch(() => {});
   if (verifyRequired()) {
     await startVerify(user.id, String(req.body.email).trim()); // no session until the code is entered
