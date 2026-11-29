@@ -5,13 +5,13 @@ import { wrap, num, idList, oneOf } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import { GRADES } from '../lib/srs.js';
 import * as learning from '../data/learning.js';
-import { listWords } from '../data/words.js';
+import { listWordsLite } from '../data/words.js';
 import { all } from '../db/index.js';
 
 const router = Router();
 
 router.get('/today', wrap(async (req) => {
-  const words = await listWords(req.userId); // loaded ONCE and shared (it used to be loaded again inside stats)
+  const words = await listWordsLite(req.userId); // the light list (no examples, no answer history): the home page shows only numbers
   const [plan, stats] = [await learning.getTodayPlan(req.userId, words), await learning.stats(req.userId, words)];
   const { viewsToday } = await import('../data/goal.js');
   // the home page needs only these three fields of each word (the last-day review, the rescue) — not the whole word

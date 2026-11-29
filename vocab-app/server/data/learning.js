@@ -6,7 +6,7 @@ import { httpError } from '../lib/errors.js';
 import { applyReview, isDifficult, statusOf, isDue } from '../lib/srs.js';
 import { localDate, startOfDay, endOfTodayIso } from '../lib/time.js';
 import { ensureUser } from './users.js';
-import { listWords } from './words.js';
+import { listWords, listWordsLite } from './words.js';
 
 /* ================================================================ reviews */
 
@@ -91,7 +91,7 @@ export async function getTodayPlan(userId, words = null) {
   let plan = await get('SELECT * FROM daily_plans WHERE user_id = ? AND plan_date = ?', userId, today);
   if (!plan) {
     const user = await ensureUser(userId);
-    const sel = buildPlanSelection(words || await listWords(userId), user.daily_goal);
+    const sel = buildPlanSelection(words || await listWordsLite(userId), user.daily_goal);
     plan = await tx(async () => {
       const created = await all('INSERT INTO daily_plans (user_id, plan_date) VALUES (?,?) ON CONFLICT DO NOTHING RETURNING id', userId, today);
       if (created.length) await insertPlanItems(created[0].id, sel, 0);
@@ -201,7 +201,7 @@ export async function rescueStreak(userId, { doubled = false } = {}) {
 }
 
 export async function stats(userId, loaded = null) {
-  const words = loaded || await listWords(userId);
+  const words = loaded || await listWordsLite(userId);
   const plan = await getTodayPlan(userId, words);
   const todayStart = startOfDay(0).toISOString();
   const attention = words
@@ -230,7 +230,7 @@ export async function stats(userId, loaded = null) {
 export async function listGroups(userId) {
   const groups = await all('SELECT * FROM word_groups WHERE user_id = ? ORDER BY lower(name), id', userId);
   if (!groups.length) return [];
-  const words = await listWords(userId);
+  const words = await listWordsLite(userId);
   return groups.map((g) => {
     const ws = words.filter((w) => w.group_ids.includes(g.id));
     return {

@@ -218,6 +218,16 @@ async function hydrate(rows, userId) {
   return rows.map((r) => ({ ...toWord(r, ex, now), state: r.review_count > 0 ? answerState(logs.get(r.uv_id)) : 'new' }));
 }
 
+/**
+ * The LIGHT list for the home page, the stats, the plan and the groups: the same numbers (status, due, difficult, saved day,
+ * level, groups) without the examples and without the answer history — those two are the heavy part, and these pages do not show them.
+ */
+export async function listWordsLite(userId) {
+  const rows = await all(`${WORD_SELECT} ORDER BY uv.saved_at DESC, uv.id DESC`, userId); // the same order as the full list
+  const now = new Date();
+  return rows.map((r) => ({ ...toWord(r, new Map(), now), state: r.review_count > 0 ? 'learning' : 'new' }));
+}
+
 export async function getWord(userId, uvId) {
   const rows = await all(`${WORD_SELECT} AND uv.id = ?`, userId, uvId);
   if (!rows.length) throw httpError(404, 'ما لقينا هذه الكلمة.');
