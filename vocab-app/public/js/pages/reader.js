@@ -1742,7 +1742,10 @@ export async function render(view, { segments, params }) {
   // Player + sync.
   const startAt = params.t ? Number(params.t) : null;
   // Continue where the learner stopped last time (unless a link asks for a moment).
-  const saved = Number(source.progress_seconds) || 0;
+  // the place is also kept in this browser (free: nothing is sent), so a dropped connection or a closed tab does not lose it
+  let localBest = 0;
+  try { const l = JSON.parse(localStorage.getItem(`lt.pos.${id}`) || 'null'); if (l && Date.now() - l.at < 30 * 864e5) localBest = Number(l.t) || 0; } catch { /* storage off */ }
+  const saved = Math.max(Number(source.progress_seconds) || 0, localBest);
   const resumeAt = isVideo && hasTimes && startAt == null && !params.line && saved > 5
     && (!source.duration_seconds || saved < source.duration_seconds - 10) ? saved : null;
   if (isVideo) {
@@ -2259,6 +2262,19 @@ export async function render(view, { segments, params }) {
     tick();
     frame = playing ? requestAnimationFrame(loop) : 0;
   };
+  // 💾 this browser's own copy of the place: written every 10 s while playing (no server call), and on pause / hide / leave
+  const posKey = `lt.pos.${id}`;
+  let posTimer = 0;
+  const writeLocalPos = () => {
+    try {
+      const t = player?.time?.();
+      if (isVideo && Number.isFinite(t) && t > 3) localStorage.setItem(posKey, JSON.stringify({ t: Math.round(t), at: Date.now() }));
+    } catch { /* storage off or full: the server copy still works */ }
+  };
+  const localPosTick = (on) => {
+    if (on && !posTimer) posTimer = setInterval(writeLocalPos, 10000);
+    if (!on && posTimer) { clearInterval(posTimer); posTimer = 0; writeLocalPos(); }
+  };
   // ⏱ today's minutes: the seconds the video really played, counted here and sent once per pause (no timer, no per-second calls)
   let watchFrom = null; let watchPending = 0;
   const flushWatch = (keepalive = false) => {
@@ -2271,7 +2287,7 @@ export async function render(view, { segments, params }) {
     if (!on && watchFrom) { watchPending += (Date.now() - watchFrom) / 1000; watchFrom = null; flushWatch(); }
   };
   function setPlaying(isPlaying) {
-    if (isVideo) watchTick(isPlaying);
+    if (isVideo) { watchTick(isPlaying); localPosTick(isPlaying); }
     if (playing && !isPlaying && !gapTimer) setTimeout(() => saveProgress(), 0);
     // ⏸ stopped on the YouTube player itself (not by our own pauses): it stays stopped
     if (playing && !isPlaying && Date.now() - lastSelfPause > 1500 && !gapTimer) held = true;
@@ -2319,8 +2335,8 @@ export async function render(view, { segments, params }) {
   };
   // no timer: the place is saved when the video is paused, the page is hidden or left (setPlaying / onHide / onLeave)
   // ⏯ the exact place is kept when the page is left, hidden or the phone is locked
-  const onHide = () => { if (document.visibilityState === 'hidden') { saveProgress(true); if (isVideo) flushWatch(true); } };
-  const onLeave = () => { saveProgress(true); if (isVideo) flushWatch(true); };
+  const onHide = () => { if (document.visibilityState === 'hidden') { saveProgress(true); writeLocalPos(); if (isVideo) flushWatch(true); } };
+  const onLeave = () => { saveProgress(true); writeLocalPos(); if (isVideo) flushWatch(true); };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', onLeave);
   // 🔊 the phone allowed only a muted start: the first touch anywhere on the page turns the sound on (no button)
@@ -2817,6 +2833,7 @@ export async function render(view, { segments, params }) {
     document.removeEventListener('keydown', onKey);
     stopListening();
     clearInterval(backTimer);
+    if (posTimer) { clearInterval(posTimer); writeLocalPos(); }
     clearInterval(recapTimer);
     newObs.disconnect();
     thumbBar?.remove();
