@@ -216,6 +216,24 @@ export async function changeUsername(user, username) {
   return getUser(user.id);
 }
 
+/** The learner deletes their own account and everything in it (after the password is confirmed). */
+export async function deleteOwnAccount(user, password) {
+  if (!user?.password_hash) throw httpError(400, 'هذا الحساب ما له كلمة مرور.');
+  if (!await verifyPassword(String(password || ''), user.password_hash)) throw httpError(401, 'كلمة المرور غير صحيحة.');
+  const id = user.id;
+  const val = async (k) => (await get('SELECT value FROM app_settings WHERE key = ?', k))?.value ?? null;
+  const email = await val(`email:${id}`);
+  const phone = await val(`phone:${id}`);
+  const keys = [`email:${id}`, `phone:${id}`, `reset:${id}`, `verify:${id}`, `sub:${id}`, `paid:${id}`, `streak_rescue:${id}`, `channels:${id}`];
+  if (email) keys.push(`email-user:${String(email).toLowerCase()}`);
+  if (phone) keys.push(`phone-user:${phone}`);
+  for (const k of keys) await run('DELETE FROM app_settings WHERE key = ?', k);
+  await run('DELETE FROM app_settings WHERE key LIKE ?', `watch:${id}:%`);
+  await run('DELETE FROM app_settings WHERE key LIKE ?', `ai:${id}:%`).catch(() => {});
+  await run('DELETE FROM users WHERE id = ?', id);
+  return { ok: true };
+}
+
 export async function changePassword(user, { current, password }) {
   if (!await verifyPassword(String(current || ''), user.password_hash)) throw httpError(401, 'كلمة المرور الحالية غير صحيحة.');
   const { u } = validCredentials(user.username, 'x');

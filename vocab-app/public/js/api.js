@@ -213,6 +213,7 @@ export const api = {
   simpleExamples: (words) => request('POST', '/api/ai/examples', { words }),
   sayArabic: (terms) => request('POST', '/api/ai/say', { terms }),
   legal: () => request('GET', '/api/legal'),
+  deleteAccount: (password, confirm) => request('POST', '/api/auth/delete-account', { password, confirm }),
   curated: () => request('GET', '/api/curated'),
   curatedShare: (url, category) => request('POST', '/api/curated/share', { url, category }),
   helpVideo: () => request('GET', '/api/legal/info'),

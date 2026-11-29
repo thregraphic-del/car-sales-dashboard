@@ -65,6 +65,16 @@ router.post('/login', wrap(async (req, res) => {
 }));
 
 // ✉️ the code from the sign-up email: confirms the account and starts the session
+// 🗑️ the learner deletes their own account, its words and everything in it (password needed; no undo)
+router.post('/delete-account', wrap(async (req, res) => {
+  if (!req.user) throw httpError(401, 'سجّل الدخول أولًا.');
+  if (String(req.body?.confirm || '') !== 'حذف') throw httpError(400, 'اكتبي كلمة «حذف» للتأكيد.');
+  const row = await get('SELECT * FROM users WHERE id = ?', req.user.id);
+  await auth.deleteOwnAccount(row, req.body?.password);
+  res.append('Set-Cookie', `${config.auth.cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  return { ok: true };
+}));
+
 router.post('/verify', wrap(async (req, res) => {
   const e = String(req.body?.email || '').trim().toLowerCase();
   const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;

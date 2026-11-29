@@ -55,3 +55,16 @@ test('the owner email gets the owner role when it signs in (other accounts do no
   const o = (await other.json()).user;
   assert.equal((await get('SELECT role FROM users WHERE id = ?', o.id)).role, 'user');
 });
+
+test('an account can be deleted by its owner (password and the word «حذف»), with everything in it', async () => {
+  const { get } = await import('../server/db/index.js');
+  const r = await fetch(app.base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'gone.soon@example.com', password: '1234' }) });
+  const u = (await r.json()).user;
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const bad = await fetch(app.base + '/api/auth/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ password: '1234', confirm: 'لا' }) });
+  assert.equal(bad.status, 400);
+  const ok = await fetch(app.base + '/api/auth/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ password: '1234', confirm: 'حذف' }) });
+  assert.equal(ok.status, 200, await ok.clone().text());
+  assert.equal(await get('SELECT id FROM users WHERE id = ?', u.id), undefined);
+  assert.equal(await get('SELECT value FROM app_settings WHERE key = ?', 'email-user:gone.soon@example.com'), undefined, 'the email is free again');
+});

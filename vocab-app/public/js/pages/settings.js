@@ -128,6 +128,12 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       <details class="set-sec"><summary><span class="ss-i">📜</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
         <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">📜</span><span><b>اقرئي السياسة والشروط</b><small>الخصوصية وشروط الاستخدام</small></span></button>
       </div></details>
+      ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">🗑️</span><b>حذف الحساب</b></summary><div class="ss-body stack">
+        <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتبي كلمة المرور واكتبي «حذف» للتأكيد.</p>
+        <input class="input en" id="delPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+        <input class="input" id="delConfirm" placeholder="اكتبي: حذف">
+        <button type="button" class="btn bad" id="delAccount" style="justify-self:start">احذف حسابي نهائياً</button>
+      </div></details>` : ''}
       ${cfg.auth?.required && !u.guest ? '<button type="button" class="btn set-logout" id="logout">تسجيل الخروج</button>' : ''}
     </div>`;
 
@@ -213,6 +219,13 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     return undefined;
   });
   $('#legalLink')?.addEventListener('click', () => { location.hash = '#/legal'; });
+  $('#delAccount')?.addEventListener('click', async () => {
+    if (!confirm('متأكدة تحذفين الحساب وكل بياناته نهائياً؟')) return;
+    try {
+      await api.deleteAccount($('#delPass').value, $('#delConfirm').value.trim());
+      location.href = '/';
+    } catch (err) { toast(err.message); }
+  });
   $('#subLink')?.addEventListener('click', () => { location.hash = '#/subscription'; });
   $('#logout')?.addEventListener('click', async () => {
     await api.logout().catch(() => {});
