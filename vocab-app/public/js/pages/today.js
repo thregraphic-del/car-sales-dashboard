@@ -71,36 +71,6 @@ export function startReview(list, { label = 'lastday', rest = [], kind = 'random
   location.hash = `#/practice?mode=${kind === 'cards' ? 'cards' : 'quiz&mix=random'}&review=${label}&exact=1&ids=${list.map((w) => w.uv_id).join(',')}&n=${Date.now()}`;
 }
 
-function openReviewSetup(words) {
-  let count = Math.min(10, words.length) === words.length ? 0 : 10;
-  let level = '';
-  let kind = ls('review.kind', 'random');
-  const box = openModal('');
-  const pick = () => { const l = level ? words.filter((w) => String(w.level || '').startsWith(level)) : words; return shuffle(l); };
-  const draw = () => {
-    const n = pick().length;
-    box.innerHTML = `<div class="rv-setup stack">
-      <h3 style="margin:0">خصّص مراجعتك</h3>
-      <div class="field"><span class="small ink-2">عدد الكلمات</span><div class="segmented rv-seg" id="rvN">${[[5, '5'], [10, '10'], [20, '20'], [0, 'الكل']].map(([v, l]) => `<button type="button" data-n="${v}" class="${count === v ? 'active' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="field"><span class="small ink-2">المستوى</span><div class="segmented rv-seg" id="rvL">${[['', 'الكل'], ['A', 'مبتدئ'], ['B', 'متوسط'], ['C', 'متقدم']].map(([v, l]) => `<button type="button" data-l="${v}" class="${level === v ? 'active' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="field"><span class="small ink-2">نوع التدريب</span><div class="segmented rv-seg" id="rvK">${[['random', '🎲 ألعاب عشوائية'], ['cards', '🃏 بطاقات']].map(([v, l]) => `<button type="button" data-k="${v}" class="${kind === v ? 'active' : ''}">${l}</button>`).join('')}</div></div>
-      ${n ? '' : '<p class="tiny muted">ما فيه كلمات بهذا المستوى</p>'}
-      <button class="btn primary lg" id="rvGo" ${n ? '' : 'disabled'}>ابدأ الاختبار ←</button></div>`;
-  };
-  box.addEventListener('click', (e) => {
-    const nb = e.target.closest('[data-n]'); if (nb) { count = Number(nb.dataset.n); draw(); return; }
-    const lb = e.target.closest('[data-l]'); if (lb) { level = lb.dataset.l; draw(); return; }
-    const kb = e.target.closest('[data-k]'); if (kb) { kind = kb.dataset.k; draw(); return; }
-    if (e.target.closest('#rvGo')) {
-      const all = pick();
-      const take = count ? all.slice(0, count) : all;
-      closeModal();
-      startReview(take, { rest: all.slice(take.length), kind });
-    }
-  });
-  draw();
-}
-
 /* 🔔 what's new + a daily reminder */
 // a day that reached its goal: a small orange flame (warm, motivating) instead of the old spark
 const ORANGE_FLAME = '<svg class="th-flame-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.5c4.2 0 7.2-2.8 7.2-7.1 0-3.1-2-5.7-3.6-7.3-.3 2.1-1.5 3.2-2.6 3.2 0-3.1-1.5-6.2-4.2-8.3.2 3.1-1.7 5.2-3.1 6.9-1.3 1.6-1.8 3.4-1.8 5.5 0 4.3 3.1 7.1 8.1 7.1z" fill="#FF7A1A" stroke="none"/><path d="M12 22.5c2.4 0 4-1.5 4-3.8 0-1.8-1.1-3.1-2.2-4.1-.2 1.2-.9 1.8-1.6 1.8 0-1.8-.8-3.4-2.2-4.6.1 1.8-.9 3-1.7 3.9-.7.9-1 1.8-1 3 0 2.3 1.7 3.8 4.7 3.8z" fill="#FFC83D" stroke="none"/></svg>';
@@ -165,7 +135,7 @@ export async function render(view) {
       <div class="lost-bubble"><b>شعلتك طفت — بس عادي!</b><span>يمكنك مضاعفة هدف اليوم ليتعدّل أمس</span></div></div>
       <div class="th-lost-m"><span>${esc(dbl.line)}</span><span class="en-inline th-lost-c">${dbl.combo ? `${dbl.count}/${dbl.target}` : `${dbl.count}/${dbl.target}`}</span></div>
       <i class="th-lost-bar"><b style="width:${dbl.pct}%"></b></i>
-      <button type="button" class="btn sm ghost" id="lostQuick">أو سوّ تدريب سريع (٥ كلمات) ←</button></div>` : '';
+      </div>` : '';
   view.innerHTML = `<div class="th">
     <div class="th-top th-top-min">
       <button type="button" class="th-bell${unseen ? ' dot' : ''}" id="bell" aria-label="الجديد والتذكير">${icon.bell}</button>
@@ -180,7 +150,7 @@ export async function render(view) {
 
   const act = (a) => {
     if (a === 'rescue') return rescue();
-    if (a === 'review') return ld && openReviewSetup(ld.words);
+    if (a === 'review') return ld && startReview(ld.words, { label: 'lastday', rest: [], kind: 'random' });
     location.hash = a;
     return null;
   };
@@ -190,9 +160,9 @@ export async function render(view) {
     location.hash = `#/practice?mode=quiz&mix=random&rescue=1&exact=1&ids=${pool.slice(0, 5).map((w) => w.uv_id).join(',')}&n=${Date.now()}`;
   };
   view.querySelector('#flame').addEventListener('click', () => view.querySelector('#actBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  view.querySelector('#lostQuick')?.addEventListener('click', rescue);
   view.querySelector('#bell').addEventListener('click', () => { lsSet('bell.seen', newsSig(items)); view.querySelector('#bell').classList.remove('dot'); openBell(items, act); });
-  view.querySelector('#rvStart')?.addEventListener('click', () => openReviewSetup(ld.words));
+  // «مراجعة السابق»: straight into all of yesterday's words — no setup window, no extra choices
+  view.querySelector('#rvStart')?.addEventListener('click', () => startReview(ld.words, { label: 'lastday', rest: [], kind: 'random' }));
   if (!maybeOnboard()) maybeTour('home');
 }
 
