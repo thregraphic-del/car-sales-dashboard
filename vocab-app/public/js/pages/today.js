@@ -276,7 +276,7 @@ function mountActivity(box) {
       if (pc > 0) { cls = 'up'; sym = '▲'; txt = `+${pc}٪`; } else if (pc < 0) { cls = 'down'; sym = '▼'; txt = `−${Math.abs(pc)}٪`; }
     }
     // the same as the period before: not «٠٪» — a clear, kind line
-    if (prev && cur && cls === 'flat') return `<div class="cd-delta flat"><b>💪 أداء قوي ${String(what).replace(/^عن\s*/, 'مثل ')}</b></div>`;
+    if (prev && cur && cls === 'flat') return `<div class="cd-delta strong"><b>💪 أداء قوي ${String(what).replace(/^عن\s*/, 'مثل ')}</b></div>`;
     return `<div class="cd-delta ${cls}"><span class="cd-arr">${sym}</span><b class="en-inline">${txt}</b><small>${what}</small></div>`;
   };
   const avgBlock = (S, deltaH) => { const rs = rows4(S); const names = rs.map((x) => x.mt.label.replace(/^\S+\s/, '')).reverse().join(' و'); const a = avgOf(S); return `<div class="cd-avg cd-avg-s"><div class="cd-avg-top"><span>متوسط تحقيق الأهداف${names ? ` (${names})` : ''}</span><b class="en-inline avg-pct ${a > 50 ? 'ok' : 'low'}">${a}٪</b></div>${deltaH}</div>`; };

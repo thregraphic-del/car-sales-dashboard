@@ -19,7 +19,7 @@ function toast(msg) {
   setTimeout(() => t.remove(), 3200);
 }
 
-const TABS = [['overview', 'نظرة عامة'], ['users', 'العملاء'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['settings', 'الإعدادات والأسعار']];
+const TABS = [['overview', 'نظرة عامة'], ['users', 'العملاء'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['curated', '🎬 المقاطع'], ['settings', 'الإعدادات والأسعار']];
 const TASK_AR = { translate: 'ترجمة', summary: 'ملخص', recap: 'سوالف', words: 'كلمات', explain: 'شرح', forms: 'تصريف', synonyms: 'مرادفات', suggest: 'اقتراح', ar2en: 'عربي→إنجليزي' };
 let tab = (location.hash || '').replace('#', '') || 'overview';
 if (!TABS.some(([k]) => k === tab)) tab = 'overview';
@@ -148,7 +148,33 @@ async function settings() {
   });
 }
 
-const VIEWS = { overview, users, team, payouts, settings };
+// 🎬 the shared videos: a learner's share waits here; publish it with a category (it shows to everyone), or take one down
+async function curated() {
+  const { queue, videos, categories } = await api('GET', '/api/admin/curated');
+  const opts = (sel) => categories.map((c) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  shell(`<h1>المقاطع المقترحة <span class="muted tiny">(بانتظار المراجعة: ${queue.length})</span></h1>
+    <section class="card"><h2>بانتظار النشر</h2>
+      ${queue.length ? queue.map((q) => `<div class="row wrap" data-cv="${esc(q.id)}" style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
+        <div style="flex:1;min-width:180px"><b dir="ltr">${esc(q.title)}</b><div class="tiny muted">${esc(q.channel || '')} · <a href="https://www.youtube.com/watch?v=${esc(q.id)}" target="_blank" rel="noopener">فتح</a></div></div>
+        <select class="input" data-cat-sel style="max-width:160px">${opts(q.category)}</select>
+        <button class="btn good sm" data-cv-act="publish">نشر ✓</button><button class="btn bad sm" data-cv-act="reject">رفض</button></div>`).join('') : '<p class="muted">ما فيه شي بانتظارك.</p>'}
+    </section>
+    <section class="card"><h2>المنشورة للكل (${videos.length})</h2>
+      ${videos.length ? videos.map((v) => `<div class="row wrap" data-cv="${esc(v.id)}" style="gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee">
+        <div style="flex:1;min-width:180px"><b dir="ltr">${esc(v.title)}</b><div class="tiny muted">${esc(v.channel || '')}</div></div>
+        <span class="chip">${esc(v.category)}</span><button class="btn bad sm" data-cv-act="unpublish">إزالة</button></div>`).join('') : '<p class="muted">ما فيه مقاطع منشورة بعد.</p>'}
+    </section>`);
+  app.querySelectorAll('[data-cv-act]').forEach((b) => b.addEventListener('click', async () => {
+    const row = b.closest('[data-cv]'); const id = row.dataset.cv; const act = b.dataset.cvAct;
+    b.disabled = true;
+    try {
+      await api('POST', `/api/admin/curated/${act}`, act === 'publish' ? { id, category: row.querySelector('[data-cat-sel]').value } : { id });
+      toast(act === 'publish' ? 'انتشر ✓' : 'تم'); curated();
+    } catch (err) { b.disabled = false; toast(err.message); }
+  }));
+}
+
+const VIEWS = { overview, users, team, payouts, settings, curated };
 async function load() {
   try {
     if (tab !== 'overview' && !pendingCount) { try { pendingCount = (await api('GET', '/api/admin/payouts')).payouts.filter((p) => p.status === 'pending').length; } catch { /* the view below reports it */ } }

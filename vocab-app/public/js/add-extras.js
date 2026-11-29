@@ -378,6 +378,7 @@ export function bindSuggestWords(view) {
 /* --------------------------------------------------- suggested channels */
 
 export const channelsHtml = () => `
+  ${curatedBoxHtml()}
   <div id="favBox" class="fav-box hidden">
     <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn primary" id="chSimilar">${icon.stars} قنوات مشابهة</button><button class="btn primary" id="sugOpen">${icon.video} فيديوهات مشابهة</button><button class="btn sm ghost" id="chAdd">＋ قناة</button><button class="btn sm ghost" id="chEdit">✎ تعديل</button></div>
     ${suggestionsInner()}
@@ -531,7 +532,7 @@ const saveChk = () => { try { localStorage.setItem(CHK_KEY, JSON.stringify(chkCa
 export const fieldsHtml = () => `
   <div class="section-title"><h2 id="fdTitle">مصادر التعلم</h2></div>
   <div class="fd-tools" id="fdTools">
-    <div class="segmented fd-kind" id="fdKind"><button type="button" class="active" data-fk="channels">${icon.video} قنوات</button><button type="button" data-fk="sites">${icon.globe} مواقع</button></div>
+    <div class="segmented fd-kind" id="fdKind"><button type="button" class="active" data-fk="channels">${icon.video} قنوات</button><button type="button" data-fk="sites">${icon.globe} مواقع</button><button type="button" data-fk="videos">🎬 مقاطع</button></div>
     <span class="fd-sp"></span>
     <button type="button" class="fd-sq" id="lvBtn" aria-label="الفلتر (المستوى والمجال)" title="الفلتر">${icon.funnel}<i class="fd-badge hidden" id="lvBadge"></i></button>
     <button type="button" class="fd-sq fav-chip" id="favChip" aria-label="المفضلة">${icon.star}</button>
@@ -777,4 +778,56 @@ export function bindFields(view) {
   });
   draw();
   if (kind === 'channels') check(field);
+}
+
+/* --------------------------------------------------- 🎬 curated videos (the owner's picks, under «مقاطع») */
+function curatedBoxHtml() {
+  return `<div id="curBox" class="hidden" style="margin-top:10px">
+    <div class="row wrap" style="gap:6px;margin-bottom:8px" id="curChips"></div>
+    <div id="curList" class="stack" style="gap:8px"><p class="tiny muted"><span class="spinner"></span></p></div>
+    <div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="curShare" type="button">＋ شارك فيديو يعجبك</button></div>
+  </div>`;
+}
+
+export function bindCurated(view, { onPick }) {
+  const box = $('#curBox', view);
+  if (!box) return;
+  let data = null; let cat = '';
+  const draw = () => {
+    if (!data) return;
+    const chips = $('#curChips', view);
+    chips.innerHTML = [''].concat(data.categories).map((c) => `<button type="button" class="gchip${cat === c ? ' on' : ''}" data-cat="${esc(c)}">${c || 'الكل'}</button>`).join('');
+    const list = data.videos.filter((v) => !cat || v.category === cat);
+    $('#curList', view).innerHTML = list.length
+      ? list.map((v) => `<button type="button" class="sw-item" data-vid="${esc(v.id)}" style="text-align:start;width:100%"><div style="min-width:0"><b class="en-inline" dir="ltr">${esc(v.title)}</b><div class="tiny muted">${esc(v.channel || '')}${v.category ? ` · ${esc(v.category)}` : ''}</div></div></button>`).join('')
+      : '<p class="tiny muted">ما فيه مقاطع في هذا التصنيف بعد.</p>';
+  };
+  const load = async () => {
+    if (data) return draw();
+    try { data = await api.curated(); draw(); } catch (err) { $('#curList', view).innerHTML = `<p class="tiny muted">${esc(err.message)}</p>`; }
+  };
+  view.addEventListener('click', (e) => {
+    const fk = e.target.closest('#fdKind [data-fk]');
+    if (fk) { const on = fk.dataset.fk === 'videos'; box.classList.toggle('hidden', !on); if (on) load(); return; }
+    const c = e.target.closest('[data-cat]'); if (c && box.contains(c)) { cat = c.dataset.cat; draw(); return; }
+    const v = e.target.closest('[data-vid]'); if (v && box.contains(v)) { onPick(`https://www.youtube.com/watch?v=${v.dataset.vid}`); return; }
+    if (e.target.closest('#curShare')) openShare();
+  });
+  let kindSaved = ''; try { kindSaved = localStorage.getItem('fields.kind'); } catch { /* ignore */ }
+  if (kindSaved === 'videos') { box.classList.remove('hidden'); load(); }
+  const openShare = () => {
+    const cats = (data?.categories || []);
+    const m = openModal(`<div class="stack"><h3 style="margin:0">شارك فيديو</h3>
+      <p class="tiny muted" style="margin:0">الصقي رابط الفيديو واختاري تصنيفه. المالك يراجعه، وإذا نشره يصير ضمن المقاطع للكل.</p>
+      <input class="input en" id="shUrl" dir="ltr" placeholder="https://youtu.be/…">
+      <select class="input" id="shCat">${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+      <button class="btn primary" id="shGo">أرسل للمراجعة</button></div>`);
+    m.querySelector('#shGo').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try {
+        const r = await api.curatedShare(m.querySelector('#shUrl').value.trim(), m.querySelector('#shCat').value);
+        closeModal(); toast(r.duplicate ? 'هذا الفيديو موجود عندنا ✓' : 'وصل ✓ بيراجعه المالك وإذا نشره يطلع للكل');
+      } catch (err) { btn.disabled = false; toast(err.message); }
+    });
+  };
 }
