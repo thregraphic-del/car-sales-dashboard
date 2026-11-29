@@ -199,6 +199,7 @@ export const api = {
   login: (username, password) => request('POST', '/api/auth/login', { username, password }),
   setup: (setup_code, username, password) => request('POST', '/api/auth/setup', { setup_code, username, password }),
   register: (body) => request('POST', '/api/auth/register', body),
+  verifyEmail: (email, code) => request('POST', '/api/auth/verify', { email, code }),
   forgotPassword: (login) => request('POST', '/api/auth/forgot', { login }),
   resetPassword: (body) => request('POST', '/api/auth/reset', body),
   myEmail: () => request('GET', '/api/auth/email'),

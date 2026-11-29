@@ -1,0 +1,32 @@
+// ✉️ Sign-up protection: a few new accounts per address a day, and a 6-digit code that must be right (five tries at most).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { freshDatabase, startApp } from './helpers.js';
+
+const db = freshDatabase('lexitube-signup-');
+delete process.env.SESSION_SECRET;
+delete process.env.OPENROUTER_API_KEY;
+let app;
+before(async () => { app = await startApp({ seed: false }); });
+after(async () => { await app?.close(); db.cleanup(); });
+
+test('one address opens at most 3 new accounts a day', async () => {
+  const { signupAllowed, SIGNUPS_PER_ADDRESS_PER_DAY } = await import('../server/services/signup.js');
+  for (let i = 0; i < SIGNUPS_PER_ADDRESS_PER_DAY; i += 1) await signupAllowed('203.0.113.7');
+  await assert.rejects(() => signupAllowed('203.0.113.7'), (e) => e.status === 429);
+  await signupAllowed('198.51.100.9'); // another address is not affected
+});
+
+test('the confirmation code: right one passes; five wrong tries cancel it', async () => {
+  const { checkVerify } = await import('../server/services/signup.js');
+  const { run } = await import('../server/db/index.js');
+  const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  await run("INSERT INTO app_settings (key, value) VALUES ('verify:42', ?)", JSON.stringify({ h: sha('42:123456'), exp: Date.now() + 60000, tries: 0 }));
+  await assert.rejects(() => checkVerify(42, '000000'), (e) => e.status === 400);
+  assert.equal(await checkVerify(42, '123456'), true);
+  await assert.equal(await checkVerify(42, 'anything'), true, 'nothing pending any more');
+  await run("INSERT INTO app_settings (key, value) VALUES ('verify:43', ?)", JSON.stringify({ h: sha('43:654321'), exp: Date.now() + 60000, tries: 0 }));
+  for (let i = 0; i < 5; i += 1) await assert.rejects(() => checkVerify(43, '000000'));
+  await assert.rejects(() => checkVerify(43, '654321'), (e) => e.status === 429, 'cancelled after five wrong tries');
+});

@@ -63,8 +63,8 @@ export async function render(view, { onDone, mode: initial, status: given }) {
       btn.disabled = true;
       $('#err').classList.add('hidden');
       try {
-        if (reg) await api.register({ username: $('#user').value.trim(), password: $('#pass').value, name: $('#name')?.value.trim(), code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), phone: $('#phone')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined });
-        else await api.login($('#user').value.trim(), $('#pass').value);
+        const sent = reg ? await api.register({ username: $('#user').value.trim(), password: $('#pass').value, name: $('#name')?.value.trim(), code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), phone: $('#phone')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined }) : await api.login($('#user').value.trim(), $('#pass').value);
+        if (sent?.verify) { verifyScreen(view, sent.email, onDone); return; } // the code is in the email: confirm first
         if (/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);
         if (reg) { try { localStorage.removeItem('lt.ref'); } catch { /* ignore */ } }
         view.innerHTML = '';
@@ -111,4 +111,24 @@ export async function render(view, { onDone, mode: initial, status: given }) {
     });
   };
   draw();
+}
+
+/** Confirm the sign-up code from the email, then the account starts. */
+function verifyScreen(view, email, onDone) {
+  view.innerHTML = `<div class="card stack" style="max-width:420px;margin:24px auto">
+    <h2 style="margin:0">أكّدي إيميلك</h2>
+    <p class="small ink-2" style="margin:0">أرسلنا كود من ٦ أرقام على <b class="en-inline" dir="ltr">${esc(email)}</b>. اكتبيه هنا (صالح ٣٠ دقيقة).</p>
+    <input class="input en" id="vcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;font-size:22px;letter-spacing:6px">
+    <p class="small" id="verr" style="color:var(--bad, #c0392b);margin:0" hidden></p>
+    <button class="btn primary" id="vgo">تأكيد وادخل</button>
+  </div>`;
+  view.querySelector('#vgo').addEventListener('click', async () => {
+    const btn = view.querySelector('#vgo'); btn.disabled = true;
+    try {
+      await api.verifyEmail(email, view.querySelector('#vcode').value.trim());
+      view.innerHTML = ''; onDone();
+    } catch (err) {
+      const e = view.querySelector('#verr'); e.textContent = err.message; e.hidden = false; btn.disabled = false;
+    }
+  });
 }

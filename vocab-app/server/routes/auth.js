@@ -4,7 +4,10 @@ import { config } from '../config.js';
 import { noteReferral } from '../data/team.js';
 import { wrap } from '../http.js';
 import * as auth from '../services/auth.js';
-import { publicUser } from '../data/users.js';
+import { publicUser, getUser } from '../data/users.js';
+import { httpError } from '../lib/errors.js';
+import { get } from '../db/index.js';
+import { signupAllowed, verifyRequired, startVerify, isPendingVerify, checkVerify } from '../services/signup.js';
 import { setEmail, emailOf, setPhone, phoneOf, sendResetCode, resetWithCode } from '../services/recovery.js';
 
 const router = Router();
@@ -32,8 +35,17 @@ router.post('/setup', wrap(async (req, res) => {
 }));
 
 router.post('/register', wrap(async (req, res) => {
+  // when the server can send mail: an email is required, a few new accounts per address a day, and the email must be confirmed
+  if (verifyRequired()) {
+    if (!String(req.body?.email || '').trim()) throw httpError(400, 'اكتبي الإيميل، نرسل لك كود التأكيد عليه.');
+    await signupAllowed(req.ip);
+  }
   const user = await auth.register(req.body || {}, req.ip, req.user);
   if (req.body?.email) await setEmail(user.id, req.body.email).catch(() => {});
+  if (verifyRequired()) {
+    await startVerify(user.id, String(req.body.email).trim()); // no session until the code is entered
+    return { ok: true, verify: true, email: String(req.body.email).trim() };
+  }
   if (req.body?.phone) await setPhone(user.id, req.body.phone).catch(() => {});
   if (req.body?.ref) await noteReferral(user.id, req.body.ref).catch(() => {}); // signed up with a team member's code
   await startSession(res, user);
@@ -42,6 +54,19 @@ router.post('/register', wrap(async (req, res) => {
 
 router.post('/login', wrap(async (req, res) => {
   const user = await auth.login(req.body || {}, req.ip);
+  if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
+  await startSession(res, user);
+  return { ok: true, user: publicUser(user) };
+}));
+
+// ✉️ the code from the sign-up email: confirms the account and starts the session
+router.post('/verify', wrap(async (req, res) => {
+  const e = String(req.body?.email || '').trim().toLowerCase();
+  const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;
+  if (!owner?.value) throw httpError(400, 'الكود غير صحيح.');
+  const userId = Number(owner.value);
+  await checkVerify(userId, req.body?.code);
+  const user = await getUser(userId);
   await startSession(res, user);
   return { ok: true, user: publicUser(user) };
 }));
