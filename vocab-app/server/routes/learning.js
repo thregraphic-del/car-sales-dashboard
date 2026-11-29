@@ -25,7 +25,8 @@ router.get('/stats', wrap(async (req) => learning.stats(req.userId)));
 // 📅 Every day since the start: answers (right/wrong), words saved, words seen — from the saved logs.
 router.get('/calendar', wrap(async (req) => {
   const u = req.userId;
-  const rev = await all('SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS n, SUM(correct) AS ok FROM review_logs WHERE user_id = ? GROUP BY substr(created_at, 1, 10)', u);
+  // answers to yesterday's words (source «lastday») are not today's practice: they are left out of the day's counts
+  const rev = await all("SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS n, SUM(correct) AS ok FROM review_logs WHERE user_id = ? AND source <> 'lastday' GROUP BY substr(created_at, 1, 10)", u);
   const sav = await all("SELECT substr(saved_at, 1, 10) AS d, COUNT(*) AS n FROM user_vocabulary WHERE user_id = ? AND saved_at IS NOT NULL AND state = 'saved' GROUP BY substr(saved_at, 1, 10)", u);
   const seen = await all('SELECT day AS d, COUNT(*) AS n FROM word_views WHERE user_id = ? GROUP BY day', u);
   const days = {};
@@ -48,7 +49,7 @@ router.get('/practice', wrap(async (req) => learning.practiceSet(req.userId, {
   size: Math.max(1, Math.min(config.limits.practiceMax, num(req.query.size) || 10)),
 })));
 
-const REVIEW_SOURCE = /^(flashcard|today|listening|quiz|game:[a-z0-9-]{1,40})$/;
+const REVIEW_SOURCE = /^(flashcard|today|listening|quiz|lastday|game:[a-z0-9-]{1,40})$/;
 router.post('/review', wrap(async (req) => {
   const { uv_id: uvId, grade, source } = req.body || {};
   if (!GRADES.includes(grade)) throw httpError(400, 'grade must be hard, good or easy');

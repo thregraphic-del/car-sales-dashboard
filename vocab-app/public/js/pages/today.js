@@ -65,6 +65,12 @@ function weekMinutes() {
 }
 
 /** Start a review of the given words: random different games, each word once. */
+/** Yesterday's words in a batch of the daily goal: the first N now, the rest waits for «كمّل الباقي». */
+export function lastDayBatch(words) {
+  const n = Math.max(1, goalFor('pass'));
+  return { list: words.slice(0, n), rest: words.slice(n) };
+}
+
 export function startReview(list, { label = 'lastday', rest = [], kind = 'random' } = {}) {
   lsSet('review.rest', JSON.stringify(rest.map((w) => w.uv_id)));
   lsSet('review.kind', kind);
@@ -150,7 +156,7 @@ export async function render(view) {
 
   const act = (a) => {
     if (a === 'rescue') return rescue();
-    if (a === 'review') return ld && startReview(ld.words, { label: 'lastday', rest: [], kind: 'random' });
+    if (a === 'review') { if (!ld) return null; const b = lastDayBatch(ld.words); return startReview(b.list, { label: 'lastday', rest: b.rest, kind: 'random' }); }
     location.hash = a;
     return null;
   };
@@ -162,7 +168,7 @@ export async function render(view) {
   view.querySelector('#flame').addEventListener('click', () => view.querySelector('#actBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   view.querySelector('#bell').addEventListener('click', () => { lsSet('bell.seen', newsSig(items)); view.querySelector('#bell').classList.remove('dot'); openBell(items, act); });
   // «مراجعة السابق»: straight into all of yesterday's words — no setup window, no extra choices
-  view.querySelector('#rvStart')?.addEventListener('click', () => startReview(ld.words, { label: 'lastday', rest: [], kind: 'random' }));
+  view.querySelector('#rvStart')?.addEventListener('click', () => { const b = lastDayBatch(ld.words); startReview(b.list, { label: 'lastday', rest: b.rest, kind: 'random' }); });
   if (!maybeOnboard()) maybeTour('home');
 }
 

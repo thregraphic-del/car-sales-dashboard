@@ -34,6 +34,7 @@ function saveSeen(id, set) {
 }
 
 export async function render(view, { params }) {
+  globalThis.__lastdayReview = params.review === 'lastday'; // answers of yesterday's words are not today's practice
   const groupsP = loadGroups(); // started now, awaited where the groups are first needed (the lists load side by side)
   if (params.mode === 'twins') {
     view.innerHTML = `<div class="page-head compact"><div><h1>المتشابهة</h1></div><a class="btn sm ghost" href="#/practice">${icon.prev} عد إلى الألعاب</a></div><div id="stage"></div>`;
@@ -149,6 +150,7 @@ export async function render(view, { params }) {
   }
 
   // 📚 «مراجعة كلمات آخر يوم»: the words of this set leave the waiting rest
+  const restLeft = { n: 0 };
   const reviewNext = (() => {
     if (!params.review) return null;
     let rest = [];
@@ -156,6 +158,7 @@ export async function render(view, { params }) {
     const cur = new Set(String(params.ids || '').split(',').map(Number));
     rest = rest.filter((x) => !cur.has(Number(x)));
     try { localStorage.setItem('review.rest', JSON.stringify(rest)); } catch { /* ignore */ }
+    restLeft.n = rest.length;
     const next = rest.slice(0, Math.max(1, cur.size));
     return next.length ? `#/practice?mode=${mode}${mode === 'quiz' ? '&mix=random' : ''}&review=lastday&exact=1&ids=${next.join(',')}&n=${Date.now()}` : null;
   })();
@@ -258,12 +261,13 @@ export async function render(view, { params }) {
     }
     stage.innerHTML = `<div class="card rv-done">
       <div class="rv-check">${icon.check}</div>
-      <h2>أحسنت! 🎉</h2>
-      <p class="ink-2">${params.rescue ? 'رجّعت حماسك بتدريب بسيط.' : 'أنهيت مراجعة كلمات آخر يوم بنجاح.'}</p>
+      <h2>${params.review === 'lastday' && !params.rescue ? 'برافو عليك، حققت هدفك 🎉' : 'أحسنت! 🎉'}</h2>
+      <p class="ink-2">${params.rescue ? 'رجّعت حماسك بتدريب بسيط.' : params.review === 'lastday' ? 'هذي كلمات أمس، ما تنحسب ضمن تدريبات اليوم.' : 'أنهيت مراجعة كلمات آخر يوم بنجاح.'}</p>
       ${flame}
-      <div class="rv-score en-inline">${correct} / ${total}</div><p class="tiny muted">إجابات صحيحة</p>
+      <div class="rv-score en-inline">${correct} / ${total}</div>
+      <p class="tiny muted">أتقنت <b>${correct}</b> · يحتاج مراجعة <b>${total - correct}</b></p>
       <div class="divider"></div>
-      ${reviewNext ? `<a class="btn primary lg rv-btn" href="${reviewNext}">انتقل إلى مجموعة أخرى ←</a>` : ''}
+      ${params.review === 'lastday' && !params.rescue ? `${reviewNext ? `<a class="btn primary lg rv-btn" href="${reviewNext}">كمّل الباقي (${restLeft.n} كلمة) ←</a>` : ''}<a class="btn lg rv-btn" href="#/add">خلاص، نتعلم شي جديد</a>` : `${reviewNext ? `<a class="btn primary lg rv-btn" href="${reviewNext}">انتقل إلى مجموعة أخرى ←</a>` : ''}`}
       <a class="btn lg rv-btn" href="#/">العودة للرئيسية</a></div>`;
   }
 

@@ -186,7 +186,11 @@ export const api = {
 
   practice: (params) => request('GET', `/api/practice${qs(params)}`),
   // Words practised from a video before saving them have a negative id: not recorded.
-  review: (uv_id, grade, source) => { noteAnswer(); return Number(uv_id) > 0 ? request('POST', '/api/review', { uv_id, grade, source }) : Promise.resolve({ skipped: true }); },
+  review: (uv_id, grade, source) => {
+    const lastDay = globalThis.__lastdayReview === true; // a review of yesterday's words: tagged, and not counted as today's practice
+    if (!lastDay) noteAnswer();
+    return Number(uv_id) > 0 ? request('POST', '/api/review', { uv_id, grade, source: lastDay ? 'lastday' : source }) : Promise.resolve({ skipped: true });
+  },
 
   exportUrl: (params) => `/api/export${qs(params)}`,
 
