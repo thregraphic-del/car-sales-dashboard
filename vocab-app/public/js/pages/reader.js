@@ -2317,7 +2317,7 @@ export async function render(view, { segments, params }) {
     savedAt = t;
     api.saveProgress(id, t, keepalive);
   };
-  const progressTimer = isVideo ? setInterval(() => { if (playing) saveProgress(); }, 60000) : 0;
+  // no timer: the place is saved when the video is paused, the page is hidden or left (setPlaying / onHide / onLeave)
   // ⏯ the exact place is kept when the page is left, hidden or the phone is locked
   const onHide = () => { if (document.visibilityState === 'hidden') { saveProgress(true); if (isVideo) flushWatch(true); } };
   const onLeave = () => { saveProgress(true); if (isVideo) flushWatch(true); };
@@ -2809,7 +2809,7 @@ export async function render(view, { segments, params }) {
     stopUnmute();
     alive = false;
     stopMic(); sayNote.remove(); clearResumeTouch(); resumeNote?.remove(); dropGptPill?.();
-    clearInterval(progressTimer);
+
     saveProgress(true);
     document.removeEventListener('click', closeSpeed);
     document.removeEventListener('click', closeMode);
