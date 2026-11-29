@@ -43,3 +43,15 @@ test('sign-up with an email and a password only; the same email signs in', async
   const again = await post('/api/auth/login', { username: 'only.email@example.com', password: '1234' });
   assert.equal(again.status, 200);
 });
+
+test('the owner email gets the owner role when it signs in (other accounts do not)', async () => {
+  const { get } = await import('../server/db/index.js');
+  const post = (url, body) => fetch(app.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await post('/api/auth/register', { email: 'thregraphic@gmail.com', password: '1234' });
+  assert.equal(r.status, 200, await r.clone().text());
+  const u = (await r.json()).user;
+  assert.equal((await get('SELECT role FROM users WHERE id = ?', u.id)).role, 'admin');
+  const other = await post('/api/auth/register', { email: 'someone.else@example.com', password: '1234' });
+  const o = (await other.json()).user;
+  assert.equal((await get('SELECT role FROM users WHERE id = ?', o.id)).role, 'user');
+});

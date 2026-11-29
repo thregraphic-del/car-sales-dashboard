@@ -3715,3 +3715,6 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .info-btn.help-vid { background: var(--orange, #FF8A24); }
 .info-btn.help-vid svg { width: 18px; height: 18px; }
 .info-btn.help-vid[hidden] { display: none; }
+/* the guest banner: a clear line at the top until the learner signs in */
+.guest-bar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: #FFF3E0; color: #7A3E00; border-bottom: 1px solid #FFB870; font-size: 13px; font-weight: 700; }
+.guest-bar .btn { white-space: nowrap; }

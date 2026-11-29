@@ -47,7 +47,18 @@ async function key() {
 const sign = async (data) => crypto.createHmac('sha256', await key()).update(data).digest('base64url');
 const fingerprint = (hash) => crypto.createHash('sha256').update(String(hash)).digest('base64url').slice(0, 12);
 
+// The owner of the site: the account with this email (set OWNER_EMAIL to change it). It gets the owner's panel when it signs in.
+export const OWNER_EMAIL = String(process.env.OWNER_EMAIL || 'thregraphic@gmail.com').trim().toLowerCase();
+async function ensureOwnerRole(user) {
+  const row = await get('SELECT value FROM app_settings WHERE key = ?', `email:${user.id}`);
+  if (String(row?.value || '').toLowerCase() === OWNER_EMAIL && user.role !== 'admin') {
+    await run("UPDATE users SET role = 'admin' WHERE id = ?", user.id);
+    user.role = 'admin';
+  }
+}
+
 export async function createSessionToken(user) {
+  await ensureOwnerRole(user);
   const payload = b64(JSON.stringify({ uid: user.id, fp: fingerprint(user.password_hash ?? `guest:${user.id}`), exp: Date.now() + config.auth.sessionDays * 86400000 }));
   return `${payload}.${await sign(payload)}`;
 }

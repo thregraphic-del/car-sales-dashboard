@@ -197,6 +197,7 @@ async function route() {
     }
     if (typeof out === 'function') cleanup = out;
     guestReminder(base);
+    guestBanner();
     if (!params.t && !params.line) window.scrollTo({ top: 0 });
   } catch (err) {
     clearTimeout(skel);
@@ -265,6 +266,20 @@ function askToRegister(text) {
 }
 
 /** A gentle reminder for guests, at most once per visit, after they have used the site a bit. */
+/** 🔔 a guest's words live on this device only: a clear banner on every page until the learner signs in */
+function guestBanner() {
+  const on = Boolean(state.user?.guest && state.config?.auth?.required);
+  let bar = document.getElementById('guestBar');
+  if (!on) { bar?.remove(); return; }
+  if (bar) return;
+  bar = document.createElement('div');
+  bar.id = 'guestBar';
+  bar.className = 'guest-bar';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>⚠️ أنتِ غير مسجّلة دخول — كلماتك محفوظة على هذا الجهاز بس، وممكن تضيع.</span><a class="btn sm" href="/login">سجّلي دخول</a>';
+  document.body.prepend(bar);
+}
+
 function guestReminder(base) {
   if (!state.user?.guest || !['/words', '/practice', '/source'].includes(base)) return;
   try {
