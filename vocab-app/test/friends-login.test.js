@@ -27,10 +27,10 @@ before(async () => { app = await startApp({ seed: false }); });
 after(async () => { await app?.close(); db.cleanup(); for (const k of ['NETLIFY', 'SETUP_CODE']) delete process.env[k]; });
 
 test('add a friend by username, email, or phone number', async () => {
-  await A('POST', '/api/auth/register', { username: 'sara', password: 'a-long-password-1', code: 'frl-setup-code' });
-  await B('POST', '/api/auth/register', { username: 'noura', password: 'a-long-password-2', email: 'Noura@Example.com', phone: '0551234567' });
-  await C('POST', '/api/auth/register', { username: 'huda', password: 'a-long-password-3', email: 'huda@example.com' });
-  await D('POST', '/api/auth/register', { username: 'reem', password: 'a-long-password-4', phone: '0561112233' });
+  await A('POST', '/api/auth/register', { username: 'sara', password: 'pw1123', code: 'frl-setup-code' });
+  await B('POST', '/api/auth/register', { username: 'noura', password: 'pw2123', email: 'Noura@Example.com', phone: '0551234567' });
+  await C('POST', '/api/auth/register', { username: 'huda', password: 'pw3123', email: 'huda@example.com' });
+  await D('POST', '/api/auth/register', { username: 'reem', password: 'pw4123', phone: '0561112233' });
   const byName = await A('POST', '/api/social/friends', { login: '@noura' });
   assert.equal(byName.status, 200);
   const byEmail = await A('POST', '/api/social/friends', { login: ' HUDA@example.com ' });

@@ -48,13 +48,13 @@ after(async () => {
 
 let a = {};
 test('accounts: first is admin (setup code), the next registers as a normal user', async () => {
-  assert.equal((await A('POST', '/api/auth/register', { username: 'sara', password: 'a-long-password-1' })).status, 401, 'first account needs the setup code');
-  const ra = await A('POST', '/api/auth/register', { username: 'sara', password: 'a-long-password-1', code: 'iso-setup-code' });
+  assert.equal((await A('POST', '/api/auth/register', { username: 'sara', password: 'pw1123' })).status, 401, 'first account needs the setup code');
+  const ra = await A('POST', '/api/auth/register', { username: 'sara', password: 'pw1123', code: 'iso-setup-code' });
   assert.equal(ra.status, 200);
   assert.equal(ra.body.user.role, 'admin');
-  const dup = await B('POST', '/api/auth/register', { username: 'SARA', password: 'a-long-password-2' });
+  const dup = await B('POST', '/api/auth/register', { username: 'SARA', password: 'pw2123' });
   assert.equal(dup.status, 409, 'usernames are unique regardless of case');
-  const rb = await B('POST', '/api/auth/register', { username: 'noura', password: 'a-long-password-2', name: 'Noura' });
+  const rb = await B('POST', '/api/auth/register', { username: 'noura', password: 'pw2123', name: 'Noura' });
   assert.equal(rb.status, 200);
   assert.equal(rb.body.user.role, 'user');
   assert.notEqual(rb.body.user.id, ra.body.user.id);
@@ -162,7 +162,7 @@ test("B importing a backup only replaces B's data", async () => {
 test('logout ends the session; signing in again restores the same account', async () => {
   await B('POST', '/api/auth/logout');
   assert.equal((await B('GET', '/api/words')).status, 401);
-  assert.equal((await B('POST', '/api/auth/login', { username: 'Noura', password: 'a-long-password-2' })).status, 200, 'username is case-insensitive');
+  assert.equal((await B('POST', '/api/auth/login', { username: 'Noura', password: 'pw2123' })).status, 200, 'username is case-insensitive');
   assert.deepEqual((await B('GET', '/api/groups')).body.map((g) => g.name), ['Mine']);
 });
 

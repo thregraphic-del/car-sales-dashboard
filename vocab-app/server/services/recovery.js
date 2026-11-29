@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { get, run } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { findByLogin, getUser, setCredentials, normPhone } from '../data/users.js';
-import { hashPassword } from './auth.js';
+import { hashPassword, checkNewPassword } from './auth.js';
 import { sendMail, mailConfigured } from './mail.js';
 
 const set = (k, v) => run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', k, v);
@@ -85,8 +85,7 @@ export async function resetWithCode(login, code, password) {
     await set(`reset:${user.id}`, JSON.stringify(r));
     throw httpError(400, 'الكود غير صحيح.');
   }
-  const p = String(password || '');
-  if (!p || p.length > 200) throw httpError(400, 'اكتب كلمة مرور جديدة.');
+  const p = checkNewPassword(password);
   await setCredentials(user.id, user.username, await hashPassword(p));
   await del(`reset:${user.id}`);
   return getUser(user.id);

@@ -22,7 +22,7 @@ after(async () => { await app?.close(); db.cleanup(); delete process.env.NETLIFY
 test('guests: allowed only after the administrator exists; trial limits; sign-up keeps the data', async () => {
   assert.equal((await call('GET', '/api/auth/status')).body.guest_allowed, false, 'no guests before the first (admin) account');
   assert.equal((await call('POST', '/api/auth/guest')).status, 403);
-  await call('POST', '/api/auth/register', { username: 'owner1', password: 'a-long-password' });
+  await call('POST', '/api/auth/register', { username: 'owner1', password: 'pw0123' });
   assert.equal((await call('GET', '/api/auth/status')).body.guest_allowed, true);
 
   const g = await call('POST', '/api/auth/guest');
@@ -54,7 +54,7 @@ test('guests: allowed only after the administrator exists; trial limits; sign-up
   assert.equal(before, 10);
 
   // sign up as the guest: same learner, everything kept; the guest session is replaced
-  const up = await call('POST', '/api/auth/register', { username: 'was_guest', password: 'another-long-pass' }, ck);
+  const up = await call('POST', '/api/auth/register', { username: 'was_guest', password: 'ano123' }, ck);
   assert.equal(up.status, 200);
   assert.equal(up.body.user.id, g.body.user.id);
   assert.equal(up.body.user.guest, false);

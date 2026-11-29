@@ -83,6 +83,16 @@ function noteFailure(k) {
   if (failures.size > 5000) failures.clear();
 }
 
+// a NEW password (sign-up, change, reset): 4 to 7 characters; any characters are fine
+export const PASSWORD_MIN = 4;
+export const PASSWORD_MAX = 7;
+export function checkNewPassword(password) {
+  const p = String(password || '');
+  const n = [...p].length; // characters, not bytes (Arabic and emoji count as one each)
+  if (n < PASSWORD_MIN || n > PASSWORD_MAX) throw httpError(400, `كلمة المرور من ${PASSWORD_MIN} إلى ${PASSWORD_MAX} حروف.`);
+  return p;
+}
+
 export function validCredentials(username, password) {
   const u = String(username || '').trim();
   const p = String(password || '');
@@ -130,7 +140,8 @@ export async function register({ username, password, name, code, setup_code: set
     noteFailure(k);
     throw httpError(401, 'رمز الدعوة غير صحيح.');
   }
-  const { u, p } = validCredentials(username, password);
+  const { u } = validCredentials(username, 'x');
+  const p = checkNewPassword(password);
   if (await findByUsername(u)) throw httpError(409, 'اسم المستخدم مستخدم بالفعل. اختر اسمًا آخر.');
   const displayName = String(name || '').trim().slice(0, 60) || u;
   try {
@@ -184,7 +195,8 @@ export async function changeUsername(user, username) {
 
 export async function changePassword(user, { current, password }) {
   if (!await verifyPassword(String(current || ''), user.password_hash)) throw httpError(401, 'كلمة المرور الحالية غير صحيحة.');
-  const { p } = validCredentials(user.username, password);
-  await setCredentials(user.id, user.username, await hashPassword(p));
+  const { u } = validCredentials(user.username, 'x');
+  const p = checkNewPassword(password);
+  await setCredentials(user.id, u, await hashPassword(p));
   return getUser(user.id);
 }

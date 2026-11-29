@@ -39,7 +39,7 @@ export async function render(view, { onDone, mode: initial, status: given }) {
           ${reg ? '<label class="field">الإيميل <span class="tiny muted">(مهم: بدونه ما تقدر تسترجع حسابك إذا نسيت كلمة المرور)</span><input class="input en" id="email" type="email" autocomplete="email" maxlength="200"></label>' : ''}
           ${reg ? '<label class="field">رقم الجوال <span class="tiny muted">(اختياري — تقدر تدخل فيه)</span><input class="input en" id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="05xxxxxxxx"></label>' : ''}
           <label class="field">${reg ? 'اسم المستخدم' : 'اسم المستخدم أو الإيميل أو الجوال'}<input class="input en" id="user" autocomplete="username" required ${reg ? 'minlength="3" ' : ''}maxlength="${reg ? 40 : 200}"></label>
-          <label class="field">كلمة المرور<span class="pw-wrap"><input class="input en" id="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required><button type="button" class="pw-eye" id="pwEye" aria-label="إظهار كلمة المرور">👁</button></span></label>
+          <label class="field">كلمة المرور<span class="pw-wrap"><input class="input en" id="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? 'minlength="4" maxlength="7"' : ''} required><button type="button" class="pw-eye" id="pwEye" aria-label="إظهار كلمة المرور">👁</button></span></label>
           <div class="alert bad hidden" id="err" role="alert"></div>
           <button class="btn primary" type="submit" id="go">${reg ? 'إنشاء الحساب والدخول' : 'دخول'}</button>
         </form>
@@ -85,7 +85,7 @@ export async function render(view, { onDone, mode: initial, status: given }) {
           <button class="btn primary" id="send">أرسل الكود</button></form>
         <form id="f2" class="hidden"><p class="small">✉️ إذا كان للحساب إيميل، وصلك كود (شيّك على السبام بعد).</p>
           <label class="field">الكود<input class="input en" id="rcode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
-          <label class="field">كلمة المرور الجديدة<input class="input en" id="npass" type="password" autocomplete="new-password" required></label>
+          <label class="field">كلمة المرور الجديدة<input class="input en" id="npass" type="password" autocomplete="new-password" minlength="4" maxlength="7" required></label>
           <button class="btn primary" id="reset">غيّر كلمة المرور وادخل</button></form>
         <div class="alert bad hidden" id="ferr" role="alert"></div>
         <button type="button" class="link-btn" id="back" style="justify-self:start">↩ رجوع لتسجيل الدخول</button></div></div>`;

@@ -20,23 +20,23 @@ before(async () => { app = await startApp({ seed: false }); });
 after(async () => { await app?.close(); db.cleanup(); delete process.env.NETLIFY; });
 
 test('username can be changed (unique, valid) and the user can sign in with it', async () => {
-  const a = await call('POST', '/api/auth/register', { username: 'owner1', password: 'a-long-password' });
-  const b = await call('POST', '/api/auth/register', { username: 'sara', password: 'a-long-password' });
+  const a = await call('POST', '/api/auth/register', { username: 'owner1', password: 'pw0123' });
+  const b = await call('POST', '/api/auth/register', { username: 'sara', password: 'pw0123' });
   assert.equal((await call('POST', '/api/auth/username', { username: 'x' }, b.cookie)).status, 400);
   assert.equal((await call('POST', '/api/auth/username', { username: 'Owner1' }, b.cookie)).status, 409);
   assert.equal((await call('POST', '/api/auth/username', { username: 'sara' })).status, 401);
   const r = await call('POST', '/api/auth/username', { username: 'sara_new' }, b.cookie);
   assert.equal(r.status, 200);
   assert.equal(r.body.username, 'sara_new');
-  assert.equal((await call('POST', '/api/auth/login', { username: 'sara_new', password: 'a-long-password' })).status, 200);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'sara', password: 'a-long-password' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'sara_new', password: 'pw0123' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'sara', password: 'pw0123' })).status, 401);
   assert.ok(a.cookie);
 });
 
 test('joining the team needs no form: automatic from the account; guests are refused', async () => {
   const g = await call('POST', '/api/auth/guest');
   assert.equal((await call('POST', '/api/team/join', {}, g.cookie)).status, 403);
-  const l = await call('POST', '/api/auth/login', { username: 'sara_new', password: 'a-long-password' });
+  const l = await call('POST', '/api/auth/login', { username: 'sara_new', password: 'pw0123' });
   const j = await call('POST', '/api/team/join', {}, l.cookie);
   assert.equal(j.status, 200);
   assert.ok(j.body.member.code);

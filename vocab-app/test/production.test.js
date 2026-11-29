@@ -48,11 +48,11 @@ test('everything except login is closed before the owner signs in', async () => 
 });
 
 test('the first account needs the setup code and becomes the administrator', async () => {
-  const bad = await call('POST', '/api/auth/setup', { setup_code: 'wrong', username: 'owner', password: 'a-long-password' });
+  const bad = await call('POST', '/api/auth/setup', { setup_code: 'wrong', username: 'owner', password: 'pw0123' });
   assert.equal(bad.status, 401);
   const empty = await call('POST', '/api/auth/setup', { setup_code: 'test-setup-code', username: 'owner', password: '' });
   assert.equal(empty.status, 400); // any password is fine, but not an empty one
-  const ok = await call('POST', '/api/auth/setup', { setup_code: 'test-setup-code', username: 'owner', password: 'a-long-password' });
+  const ok = await call('POST', '/api/auth/setup', { setup_code: 'test-setup-code', username: 'owner', password: 'pw0123' });
   assert.equal(ok.status, 200);
   assert.match(ok.set, /HttpOnly/);
   assert.match(ok.set, /Secure/);
@@ -68,8 +68,8 @@ test('login / logout / wrong password', async () => {
   await call('POST', '/api/auth/logout');
   assert.equal(cookie, '');
   assert.equal((await call('GET', '/api/words')).status, 401);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'owner', password: 'nope-nope-nope' })).status, 401);
-  assert.equal((await call('POST', '/api/auth/login', { username: 'owner', password: 'a-long-password' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'owner', password: 'nope12' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'owner', password: 'pw0123' })).status, 200);
   assert.equal((await call('GET', '/api/words')).status, 200);
   const forged = await fetch(`${app.base}/api/words`, { headers: { Cookie: 'lt_session=eyJ1aWQiOjF9.forged' } });
   assert.equal(forged.status, 401);
@@ -139,7 +139,7 @@ test('backup → import (replace) restores exactly the same data, with a server 
 
 test('the owner can change the password; old sessions stop working', async () => {
   const old = cookie;
-  const r = await call('POST', '/api/auth/password', { current: 'a-long-password', password: 'a-new-long-password' });
+  const r = await call('POST', '/api/auth/password', { current: 'pw0123', password: 'new123' });
   assert.equal(r.status, 200);
   const stale = await fetch(`${app.base}/api/words`, { headers: { Cookie: old } });
   assert.equal(stale.status, 401);
