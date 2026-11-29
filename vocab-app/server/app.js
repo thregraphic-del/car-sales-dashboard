@@ -3,6 +3,7 @@
 import socialRoutes from './routes/social.js';
 import { recordDeploy, creditStatus, saveCreditSettings } from './data/credits.js';
 import express from 'express';
+import compression from 'compression';
 import crypto from 'node:crypto';
 // constant-time comparison for the operator keys (no timing hints)
 const sameKey = (given, key) => Boolean(key) && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
@@ -86,6 +87,7 @@ const aiCtx = (req) => ({ userId: req.userId, reqId: randomUUID(), sourceId: Num
 
 export function createApp() {
   const app = express();
+app.use(compression({ threshold: 1024 })); // gzip the big JSON (the word list) and the pages: far fewer bytes on a phone
   app.disable('x-powered-by');
   app.set('trust proxy', true);
   app.use('/api', (_req, res, next) => {
