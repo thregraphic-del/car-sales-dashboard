@@ -351,6 +351,13 @@ export async function render(view, { params }) {
             ${it.examples.map((e) => `<div class="small en ink-2" style="margin-top:4px">“${esc(e.sentence)}”</div>`).join('')}
           </div>
         </div>`;
+      // the list shows about 10 words; the rest scroll inside its box (not the whole page)
+      const box = result.querySelector('.import-list');
+      if (box && box.children.length > 10) {
+        const kids = [...box.children].slice(0, 10);
+        box.style.maxHeight = `${kids.reduce((s, k) => s + k.offsetHeight, 0) + 8 * 9 + 6}px`;
+        box.style.overflowY = 'auto';
+      }
     };
     draw();
     // 🔊 the pasted words are read aloud once (up to 10), one after another
