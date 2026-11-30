@@ -18,6 +18,7 @@ export async function createDriver() {
 
   return {
     dialect: 'postgres',
+    concurrency: 1,
     async query(sql, params, client) {
       if (client) return run(client, sql, params);
       if (inTx) await chain;

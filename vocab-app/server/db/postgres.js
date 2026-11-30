@@ -31,6 +31,7 @@ export async function createDriver(url) {
 
   return {
     dialect: 'postgres',
+    concurrency: 4, // pool max is 5: a few words can be saved side by side
     query: (sql, params, client) => run(client || pool, sql, params),
     async transaction(fn) {
       const client = await pool.connect();

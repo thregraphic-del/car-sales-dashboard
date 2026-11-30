@@ -12,6 +12,7 @@ import { matchKey, quickTier, sentenceKey, singularCandidates, sameArabicMeaning
 import { findVocabulary, upsertVocabulary, addExample, examplesOf } from '../data/vocabulary.js';
 import { userStateFor, saveWord } from '../data/words.js';
 import { sourceView } from '../data/sources.js';
+import { driver } from '../db/index.js';
 
 export const ENRICH_BATCH = 10;
 const needsDetails = (r) => !r.arabic || !r.level || !r.simple_english;
@@ -135,9 +136,32 @@ export async function enrich(rows) {
  * @returns {Promise<Array<{term, result: 'added'|'updated'|'unchanged', uv_id}>>}
  */
 export async function save(items, { groupIds = [] } = {}, userId) {
-  const results = [];
+  // one copy of each word per batch (the same word twice would race itself)
+  const seen = new Set();
+  const list = [];
   for (const it of items.slice(0, config.limits.importItems)) {
-    if (!it?.term || !matchKey(it.term)) continue;
+    const key = it?.term && matchKey(it.term);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    list.push(it);
+  }
+  // Each word needs many small database calls, so the words are saved a few at a time
+  // (the database pool allows that on Postgres; other drivers stay one by one).
+  const width = (await driver()).concurrency || 1;
+  const out = new Array(list.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const i = next;
+      next += 1;
+      try { out[i] = await saveOne(list[i], groupIds, userId); } catch { out[i] = null; }
+    }
+  };
+  await Promise.all(Array.from({ length: width }, worker));
+  return out.filter(Boolean);
+}
+
+async function saveOne(it, groupIds, userId) {
     const before = await findVocabulary(it.term);
     const stateBefore = before ? await userStateFor(userId, before.id) : { state: null };
     const { id: vocabId, created } = await upsertVocabulary({
@@ -165,7 +189,5 @@ export async function save(items, { groupIds = [] } = {}, userId) {
     const joinedGroup = groupIds.some((g) => !groupsBefore.has(Number(g)));
     let result = 'added';
     if (already) result = addedExample || (userArabic && !hadUserArabic) || joinedGroup ? 'updated' : 'unchanged';
-    results.push({ term: it.term, result, uv_id, created });
-  }
-  return results;
+    return { term: it.term, result, uv_id, created };
 }

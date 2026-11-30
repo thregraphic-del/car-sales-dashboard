@@ -55,6 +55,7 @@ export async function createDriver(file) {
 
   return {
     dialect: 'sqlite',
+    concurrency: 1,
     file: dbPath,
     async query(sql, params, client) {
       if (client) {
