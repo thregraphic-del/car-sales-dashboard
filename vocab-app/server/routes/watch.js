@@ -5,7 +5,7 @@ import { wrap } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import { getSettings } from '../data/team.js';
 import * as watch from '../data/watch.js';
-import { get, run } from '../db/index.js';
+import * as promo from '../data/promo.js';
 
 const router = Router();
 router.get('/', wrap(async (req) => watch.watchStatus(req.userId)));
@@ -23,15 +23,7 @@ subRouter.get('/', wrap(async (req) => {
   };
 }));
 subRouter.post('/trial', wrap(async () => { throw httpError(503, 'الدفع ما انربط بعد، فما نقدر نفعّل التجربة الحين. جرّب لاحقاً.'); }));
-// a discount code: one month free, once per account (the code is the PROMO_CODE setting, «000» by default)
-subRouter.post('/code', wrap(async (req) => {
-  const code = String(req.body?.code || '').trim();
-  if (!code) throw httpError(400, 'اكتبي الكود.');
-  if (code !== (process.env.PROMO_CODE || '000')) throw httpError(400, 'الكود غير صحيح.');
-  const used = await get('SELECT value FROM app_settings WHERE key = ?', `promo:${req.userId}`);
-  if (used?.value) throw httpError(409, 'استخدمتِ هذا الكود قبل.');
-  await run('INSERT INTO app_settings (key, value) VALUES (?, ?)', `promo:${req.userId}`, code);
-  return { status: await watch.startSubscription(req.userId, { days: 30 }) };
-}));
+// a discount code (the owner's list in the admin panel)
+subRouter.post('/code', wrap(async (req) => ({ status: await promo.redeem(req.userId, req.body?.code) })));
 subRouter.post('/cancel', wrap(async (req) => ({ status: await watch.cancelSubscription(req.userId) })));
 export default router;

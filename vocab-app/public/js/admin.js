@@ -19,7 +19,7 @@ function toast(msg) {
   setTimeout(() => t.remove(), 3200);
 }
 
-const TABS = [['overview', 'نظرة عامة'], ['users', 'العملاء'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['curated', '🎬 المقاطع'], ['settings', 'الإعدادات والأسعار']];
+const TABS = [['overview', 'نظرة عامة'], ['users', 'العملاء'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['curated', '🎬 المقاطع'], ['promos', '🎟️ الأكواد'], ['settings', 'الإعدادات والأسعار']];
 const TASK_AR = { translate: 'ترجمة', summary: 'ملخص', recap: 'سوالف', words: 'كلمات', explain: 'شرح', forms: 'تصريف', synonyms: 'مرادفات', suggest: 'اقتراح', ar2en: 'عربي→إنجليزي' };
 let tab = (location.hash || '').replace('#', '') || 'overview';
 if (!TABS.some(([k]) => k === tab)) tab = 'overview';
@@ -174,7 +174,36 @@ async function curated() {
   }));
 }
 
-const VIEWS = { overview, users, team, payouts, settings, curated };
+// 🎟️ discount codes: how many days each gives, a use limit, on/off, and how many times each was used
+async function promos() {
+  const { codes } = await api('GET', '/api/admin/promos');
+  const row = (c = {}) => `<div class="row wrap" data-pr style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
+    <input class="input en" data-f="code" value="${esc(c.code || '')}" placeholder="الكود" style="max-width:130px">
+    <input class="input" data-f="days" type="number" min="1" max="365" value="${esc(c.days ?? 30)}" style="max-width:90px"><span class="tiny muted">يوم</span>
+    <input class="input" data-f="limit" type="number" min="0" value="${esc(c.limit ?? 0)}" style="max-width:110px"><span class="tiny muted">حد (٠ = بدون حد)</span>
+    <label class="tiny"><input type="checkbox" data-f="active" ${c.active === false ? '' : 'checked'}> مفعّل</label>
+    <span class="chip">استُخدم ${c.used ?? 0}${c.limit ? ` من ${c.limit}` : ''}</span>
+    <button class="btn bad sm" data-pr-del type="button">حذف</button></div>`;
+  shell(`<h1>أكواد الخصم</h1>
+    <section class="card"><p class="muted small">كل كود يعطي عدد أيام اشتراك مجانية. كل حساب يستخدم الكود مرة وحدة.</p>
+      <div id="prList">${codes.map((c) => row(c)).join('')}</div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="prAdd" type="button">＋ كود جديد</button><button class="btn good" id="prSave" type="button">حفظ الأكواد</button></div>
+    </section>`);
+  const list = app.querySelector('#prList');
+  app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ days: 30, limit: 0, active: true })));
+  list.addEventListener('click', (e) => { if (e.target.matches('[data-pr-del]')) e.target.closest('[data-pr]').remove(); });
+  app.querySelector('#prSave').addEventListener('click', async () => {
+    const rows = [...list.querySelectorAll('[data-pr]')].map((r) => ({
+      code: r.querySelector('[data-f=code]').value.trim(),
+      days: Number(r.querySelector('[data-f=days]').value),
+      limit: Number(r.querySelector('[data-f=limit]').value) || 0,
+      active: r.querySelector('[data-f=active]').checked,
+    }));
+    try { await api('PUT', '/api/admin/promos', { codes: rows }); toast('انحفظت الأكواد ✓'); promos(); } catch (err) { toast(err.message); }
+  });
+}
+
+const VIEWS = { overview, users, team, payouts, settings, curated, promos };
 async function load() {
   try {
     if (tab !== 'overview' && !pendingCount) { try { pendingCount = (await api('GET', '/api/admin/payouts')).payouts.filter((p) => p.status === 'pending').length; } catch { /* the view below reports it */ } }
