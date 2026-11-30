@@ -5,6 +5,7 @@ import { wrap, idList } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import * as importer from '../services/import-words.js';
 import { guardGuest } from '../lib/guest.js';
+import { parseWordsXlsx, XLSX_MAX_BYTES } from '../lib/xlsx-read.js';
 
 const router = Router();
 
@@ -19,6 +20,19 @@ router.post('/enrich', wrap(async (req) => {
   const items = req.body?.items;
   if (!Array.isArray(items)) throw httpError(400, 'items must be an array');
   return importer.enrich(items.slice(0, importer.ENRICH_BATCH));
+}));
+
+// An Excel words file → items; nothing is saved here (the page saves them in batches).
+router.post('/xlsx', wrap(async (req) => {
+  const data = String(req.body?.file || '');
+  const b64 = data.includes(',') ? data.slice(data.indexOf(',') + 1) : data;
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length) throw httpError(400, 'الملف فاضي.');
+  if (buf.length > XLSX_MAX_BYTES) throw httpError(413, 'الملف كبير. الحد ٣ ميغابايت.');
+  let items;
+  try { items = parseWordsXlsx(buf); } catch { throw httpError(400, 'ما قدرنا نقرأ ملف Excel. احفظيه كـ xlsx من Excel وجرّبي مرة ثانية.'); }
+  if (!items.length) throw httpError(400, 'ما لقينا عمود الكلمات (Word أو English) في أول الجدول.');
+  return { items };
 }));
 
 router.post('/save', wrap(async (req) => {

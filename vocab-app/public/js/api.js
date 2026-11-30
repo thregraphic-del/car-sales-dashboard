@@ -178,6 +178,7 @@ export const api = {
   importPreview: (text) => request('POST', '/api/import/preview', { text }),
   importEnrich: (items) => request('POST', '/api/import/enrich', { items }),
   importSave: (items, group_ids) => afterSave(request('POST', '/api/import/save', { items, group_ids }), { wait: true }),
+  importXlsx: (file) => request('POST', '/api/import/xlsx', { file }),
 
   groups: () => request('GET', '/api/groups'),
   createGroup: (name) => request('POST', '/api/groups', { name }),
