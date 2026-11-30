@@ -89,10 +89,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 // so is a word's family (asked once per word, then shared).
 const VIDEO_TASKS = new Set(['translate_lines', 'translate_lines_v2', 'translate_lines_v3', 'align_lines', 'word_forms_v2', 'word_forms_v3', 'easy_synonyms', 'easy_synonyms_v2', 'say_ar_v1', 'simple_example_v1', 'recap_saudi']);
 
+// word meanings (the popup of a word, the import's dictionary): saved once for everyone, so they are not counted against the daily limit
+const NO_LIMIT_TASKS = new Set([...VIDEO_TASKS, 'word_in_context', 'dictionary_batch']);
+
 async function useQuota(task) {
   const userId = aiContext.getStore()?.userId;
   const limit = config.ai.dailyLimitPerUser;
-  if (!userId || !(limit > 0) || VIDEO_TASKS.has(task)) return;
+  if (!userId || !(limit > 0) || NO_LIMIT_TASKS.has(task)) return;
   const rows = await all(
     'INSERT INTO ai_usage (user_id, day, calls) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET calls = ai_usage.calls + 1 RETURNING calls',
     userId, today(),
