@@ -298,7 +298,9 @@ export async function render(view, { params }) {
 
   function renderPreview(p) {
     // Uncertain items start unticked: the learner decides, we don't guess.
-    const items = p.items.map((it) => ({ ...it, keep: (it.status !== 'saved' && !it.unsure) || it.new_info.length > 0 }));
+    // Words already in «كلماتي» are not suggested at all: only the new ones are listed.
+    const hiddenSaved = p.items.filter((it) => it.status === 'saved').length;
+    const items = p.items.filter((it) => it.status !== 'saved').map((it) => ({ ...it, keep: !it.unsure }));
     let groupIds = [];
     // Missing details are completed by AI in small batches (one short request each).
     const needsDetails = (it) => !it.arabic || !it.level || !it.simple_english;
@@ -315,7 +317,8 @@ export async function render(view, { params }) {
         ${items.length ? `
         <div class="card" style="margin-top:14px">
           <div class="row between wrap" style="gap:8px;margin-bottom:12px">
-            <b>${items.length} ${items.length === 1 ? 'كلمة' : 'كلمات'} من قائمتك</b>
+            <b>${items.length} ${items.length === 1 ? 'كلمة جديدة عليك' : 'كلمات جديدة عليك'}</b>
+            ${hiddenSaved ? `<span class="tiny muted" style="width:100%">${hiddenSaved} كلمة موجودة في كلماتك، ما اقترحناها.</span>` : ''}
             ${!p.ai ? '<span class="tiny muted">بدون الذكاء الاصطناعي: المعاني من قاموس مختار فقط.</span>' : ''}
           </div>
           <div class="import-list">${items.map((it, i) => rowHtml(it, i)).join('')}</div>
