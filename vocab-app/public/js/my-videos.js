@@ -69,7 +69,7 @@ export function bindMyVideos(box, list, { onPrefs, onPick } = {}) {
       ${items.length > 1 ? `<button type="button" class="link-btn mv-more" data-mv="more">${open ? 'أقل ▴' : `المزيد ▾ (${items.length})`}</button>` : ''}`;
     onPick?.(picking);
     // collapsed: the first row only; open: about three rows, scrolling inside
-    requestAnimationFrame(() => {
+    const fitWrap = () => requestAnimationFrame(() => {
       const wrap = box.querySelector('.mv-wrap');
       const first = box.querySelector('.mv');
       if (!wrap || !first) return;
@@ -81,6 +81,11 @@ export function bindMyVideos(box, list, { onPrefs, onPick } = {}) {
       const more = box.querySelector('.mv-more');
       if (more) more.hidden = items.length <= 2 * cols;
     });
+    // the first card is measured again once its picture has loaded (a card measured
+    // before that came out too short, so the next card was cut off)
+    fitWrap();
+    setTimeout(fitWrap, 600);
+    box.querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', fitWrap, { once: true }); });
   }
 
   const act = async (k) => {

@@ -11,7 +11,7 @@ import { analyzeText, isArabicText } from './sources.js';
 import { matchKey, quickTier, sentenceKey, singularCandidates, sameArabicMeaning, BASIC_WORDS } from '../../public/js/shared/text.js';
 import { findVocabulary, upsertVocabulary, addExample, examplesOf, newVocabRow } from '../data/vocabulary.js';
 import { userStateFor, saveWord } from '../data/words.js';
-import { sourceView } from '../data/sources.js';
+import { sourceView, saveSource } from '../data/sources.js';
 import { driver, all, tx, bulkInsert } from '../db/index.js';
 
 export const ENRICH_BATCH = 10;
@@ -73,7 +73,8 @@ export async function preview(text, userId, { defer = false } = {}) {
   let source = null;
   // an Arabic text (no English words list): it is translated to English and kept as a text to learn from
   const arabicText = !parsed.items.length && !parsed.passage && isArabicText(text) && text.trim().split(/\s+/).length >= 6;
-  const isText = arabicText || (parsed.passage && parsed.passage.split(/\s+/).length >= 6);
+  // a list of 3+ words is kept as a text too (its words are the list)
+  const isText = arabicText || (parsed.passage && parsed.passage.split(/\s+/).length >= 6) || parsed.items.length >= 3;
   // deferred: the words are shown now and the text is kept by a second request (importText)
   const textPending = defer && isText;
   if (isText && !defer) {
@@ -92,6 +93,37 @@ export async function preview(text, userId, { defer = false } = {}) {
     enrich_batch: ENRICH_BATCH,
     ai_error: pending && !aiAvailable() ? unavailableMessage() : null,
   };
+}
+
+/**
+ * Keep a pasted text in «نصوصي». A list of words is kept as it is: its lines are the text and
+ * its words (with the meanings given) are the word list — no AI. Anything else goes through the
+ * usual text analysis.
+ */
+export async function keepText(text, userId) {
+  const parsed = parseInput(text);
+  if (parsed.items.length < 3 || parsed.passage) {
+    const { source_id } = await analyzeText(text, userId);
+    return source_id;
+  }
+  const rowsText = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = rowsText.map((t, idx) => ({ idx, start: null, text: t }));
+  const items = parsed.items.map((it) => {
+    const low = String(it.term).toLowerCase();
+    const line = Math.max(0, lines.findIndex((l) => l.text.toLowerCase().includes(low)));
+    return {
+      term: String(it.term).slice(0, 120),
+      arabic: it.meaning_from === 'you' ? null : (it.arabic || null),
+      part_of_speech: it.part_of_speech || null,
+      level: it.level || null,
+      item_type: it.item_type || 'word',
+      origin: 'user',
+      line,
+    };
+  });
+  const title = `${rowsText[0].slice(0, 50)}${rowsText[0].length > 50 ? '…' : ''}`;
+  const wordCount = rowsText.join(' ').split(/\s+/).length;
+  return saveSource({ kind: 'text', title, url: null, transcript_source: 'text', extractor: 'list', word_count: wordCount }, lines, items, userId);
 }
 
 /** Complete missing details of up to ENRICH_BATCH preview rows with AI. */
