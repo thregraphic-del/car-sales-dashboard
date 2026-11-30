@@ -108,6 +108,29 @@ router.post('/verify', wrap(async (req, res) => {
 router.get('/email', wrap(async (req, res) => (req.user ? { email: await emailOf(req.user.id) } : res.status(401).json({ error: 'سجّل الدخول أولًا.', code: 'auth' }))));
 router.post('/email', wrap(async (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'سجّل الدخول أولًا.', code: 'auth' });
+  // An email that belongs to another account: its password opens that account, and the words
+  // of this one move to it. Without the password nothing changes.
+  const e = String(req.body?.email || '').trim().toLowerCase();
+  const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;
+  const holder = owner?.value && Number(owner.value) !== req.user.id ? await get('SELECT username FROM users WHERE id = ?', Number(owner.value)) : null;
+  if (holder?.username) {
+    if (!req.body?.password) {
+      const err = httpError(409, 'هذا الإيميل مسجّل في حساب ثاني. اكتبي كلمة مروره وبننقل كلماتك له.');
+      err.code = 'need_password';
+      throw err;
+    }
+    let user;
+    try {
+      user = await auth.login({ username: holder.username, password: req.body.password }, req.ip);
+    } catch (err) {
+      if (err.status === 429) throw err;
+      throw httpError(409, 'كلمة المرور غير صحيحة لهذا الإيميل.');
+    }
+    if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
+    await auth.moveGuestWords(req.user.id, user.id);
+    await startSession(res, user);
+    return { ok: true, email: e, switched: true };
+  }
   return { ok: true, email: await setEmail(req.user.id, req.body?.email) };
 }));
 // 📱 the account's phone number (another way to sign in)

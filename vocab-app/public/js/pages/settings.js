@@ -47,7 +47,7 @@ export async function render(view) {
         ${cfg.auth?.required && u.guest ? `<section class="set-card guest-settings"><b>أنت ضيف</b><a class="btn primary" href="/register" style="justify-self:start">سجّل حسابك المجاني</a><a class="link-btn small" href="/login" style="justify-self:start">عندي حساب</a></section>` : ''}
       ${cfg.auth?.required && !u.guest ? `<section class="set-card acc">
         <form id="unForm" class="acc-form"><label for="unIn">اسم المستخدم</label><input class="input en" id="unIn" autocomplete="username" maxlength="40" value="${esc(u.username || '')}"><button class="btn sm" type="submit">حفظ</button></form>
-        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button></form>
+        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button><div id="emPwWrap" class="hidden" style="margin-top:8px"><input class="input en" type="password" id="emPw" autocomplete="current-password" placeholder="كلمة مرور الإيميل ده"></div></form>
         <form id="phForm" class="acc-form"><label for="phIn">الجوال</label><input class="input en" type="tel" inputmode="tel" id="phIn" autocomplete="tel" placeholder="05xxxxxxxx"><button class="btn sm" type="submit">حفظ</button></form>
         <details class="acc-pw"><summary>تغيير كلمة المرور</summary>
           <form id="pwForm" class="stack" autocomplete="on">
@@ -168,7 +168,17 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     api.myEmail().then((r) => { if (r.email) $('#emIn').value = r.email; }).catch(() => {});
     $('#emForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      try { await api.saveEmail($('#emIn').value.trim()); toast('تم حفظ الإيميل ✓'); } catch (err) { toast(err.message); }
+      const pw = $('#emPw').value;
+      try {
+        const r = await api.saveEmail($('#emIn').value.trim(), pw || undefined);
+        if (r.switched) { toast('دخلتِ على الحساب ونقلنا كلماتك له ✓'); setTimeout(() => location.reload(), 800); return; }
+        $('#emPwWrap').classList.add('hidden'); $('#emPw').value = '';
+        toast('تم حفظ الإيميل ✓');
+      } catch (err) {
+        if (err.data?.code === 'need_password') $('#emPwWrap').classList.remove('hidden'); // ask for the other account's password
+        if (err.data?.code === 'need_password') $('#emPw').focus();
+        toast(err.message);
+      }
     });
   }
   if ($('#phForm')) {
