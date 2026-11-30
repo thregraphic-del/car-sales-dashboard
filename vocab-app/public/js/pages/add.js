@@ -2,7 +2,6 @@
 import { bindMyVideos } from '../my-videos.js';
 import { bindMyTexts } from '../my-texts.js';
 import { api } from '../api.js';
-import { speak } from '../audio.js';
 import { state, loadGroups } from '../state.js';
 import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal, closeModal } from '../ui.js';
 import { groupPickerHtml, bindGroupPicker } from '../components.js';
@@ -360,13 +359,7 @@ export async function render(view, { params }) {
       }
     };
     draw();
-    // 🔊 the pasted words are read aloud once (up to 10), one after another
-    (async () => {
-      for (const it of items.slice(0, 10)) {
-        if (!result.isConnected || !document.contains(result)) break;
-        await speak(it.term).catch(() => {});
-      }
-    })();
+    // No automatic reading aloud: a word is said only when the learner taps it.
 
     (async () => {
       const size = p.enrich_batch || 10;
