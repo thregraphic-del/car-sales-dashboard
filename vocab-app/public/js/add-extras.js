@@ -108,6 +108,8 @@ export function bindAttach(view, { input, go, status }) {
       // Words files (our JSON or Excel export): saved directly, no AI, in batches.
       const saveWords = async (items) => {
         let added = 0;
+        let unchanged = 0; // already in «كلماتي» (or updated)
+        let saved = 0; // the server answered for these
         const since = Date.now();
         const STEP = 100; // small steps: each one stays well inside the server's time limit
         // A step that hangs (the phone paused the page, the network dropped) is tried again.
@@ -131,6 +133,8 @@ export function bindAttach(view, { input, go, status }) {
             busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`, since);
             const r = await sendStep(items.slice(i, i + STEP), i + STEP >= items.length);
             added += r.results.filter((x) => x.result === 'added').length;
+            unchanged += r.results.filter((x) => x.result !== 'added').length;
+            saved += r.results.length;
             done = Math.min(i + STEP, items.length);
           }
         } catch {
@@ -140,7 +144,8 @@ export function bindAttach(view, { input, go, status }) {
         busy('');
         status.innerHTML = '';
         await loadGroups?.();
-        toast(`تمت إضافة ${added} كلمة من ${items.length}`);
+        const notSaved = items.length - saved; // skipped by the server (duplicates in the file or a failed word)
+        toast(`أُضيفت ${added} · موجودة عندك ${unchanged} · ما انحفظت ${notSaved} · من ${items.length}`, 9000);
       };
       if (ext === 'xlsx' || file.type.includes('spreadsheetml')) {
         if (file.size > 600 * 1024) return fail('ملف Excel كبير. الحد ٦٠٠ كيلوبايت.');
