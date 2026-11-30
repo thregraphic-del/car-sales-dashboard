@@ -3,7 +3,7 @@
 // English column («Word», «English» or «term»), so title rows above it are fine.
 import { inflateRawSync } from 'node:zlib';
 
-export const XLSX_MAX_BYTES = 3 * 1024 * 1024;
+export const XLSX_MAX_BYTES = 600 * 1024;
 export const XLSX_MAX_ROWS = 20000;
 
 function zipEntries(buf) {

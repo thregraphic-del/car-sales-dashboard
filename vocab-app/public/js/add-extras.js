@@ -107,7 +107,7 @@ export function bindAttach(view, { input, go, status }) {
         toast(`تمت إضافة ${added} كلمة من ${items.length}`);
       };
       if (ext === 'xlsx' || file.type.includes('spreadsheetml')) {
-        if (file.size > 3 * 1024 * 1024) return fail('ملف Excel كبير. الحد ٣ ميغابايت.');
+        if (file.size > 600 * 1024) return fail('ملف Excel كبير. الحد ٦٠٠ كيلوبايت.');
         busy('نقرأ ملف Excel…');
         const r = await api.importXlsx(await fileDataUrl(file));
         if (!r.items.length) { busy(''); return fail('ما لقينا كلمات في الملف.'); }

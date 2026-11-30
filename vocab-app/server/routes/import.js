@@ -28,7 +28,7 @@ router.post('/xlsx', wrap(async (req) => {
   const b64 = data.includes(',') ? data.slice(data.indexOf(',') + 1) : data;
   const buf = Buffer.from(b64, 'base64');
   if (!buf.length) throw httpError(400, 'الملف فاضي.');
-  if (buf.length > XLSX_MAX_BYTES) throw httpError(413, 'الملف كبير. الحد ٣ ميغابايت.');
+  if (buf.length > XLSX_MAX_BYTES) throw httpError(413, 'الملف كبير. الحد ٦٠٠ كيلوبايت.');
   let items;
   try { items = parseWordsXlsx(buf); } catch { throw httpError(400, 'ما قدرنا نقرأ ملف Excel. احفظيه كـ xlsx من Excel وجرّبي مرة ثانية.'); }
   if (!items.length) throw httpError(400, 'ما لقينا عمود الكلمات (Word أو English) في أول الجدول.');
