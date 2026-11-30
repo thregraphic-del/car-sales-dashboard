@@ -177,7 +177,10 @@ export const api = {
 
   importPreview: (text) => request('POST', '/api/import/preview', { text }),
   importEnrich: (items) => request('POST', '/api/import/enrich', { items }),
-  importSave: (items, group_ids) => afterSave(request('POST', '/api/import/save', { items, group_ids }), { wait: true }),
+  // the tidy-up runs once, after the last batch (not after every batch)
+  importSave: (items, group_ids, last = true) => (last
+    ? afterSave(request('POST', '/api/import/save', { items, group_ids }), { wait: true })
+    : request('POST', '/api/import/save', { items, group_ids })),
   importXlsx: (file) => request('POST', '/api/import/xlsx', { file }),
 
   groups: () => request('GET', '/api/groups'),

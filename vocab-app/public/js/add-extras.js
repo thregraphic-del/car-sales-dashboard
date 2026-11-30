@@ -96,9 +96,10 @@ export function bindAttach(view, { input, go, status }) {
       // Words files (our JSON or Excel export): saved directly, no AI, in batches.
       const saveWords = async (items) => {
         let added = 0;
-        for (let i = 0; i < items.length; i += 200) {
-          busy(`نحفظ الكلمات… ${Math.min(i + 200, items.length)} من ${items.length}`);
-          const r = await api.importSave(items.slice(i, i + 200));
+        const STEP = 100; // small steps: each one stays well inside the server's time limit
+        for (let i = 0; i < items.length; i += STEP) {
+          busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`);
+          const r = await api.importSave(items.slice(i, i + STEP), undefined, i + STEP >= items.length);
           added += r.results.filter((x) => x.result === 'added').length;
         }
         busy('');
