@@ -247,7 +247,7 @@ async function post(body, timeoutMs) {
  * Cached by (task, user input). Throws AiError (with an Arabic message) when
  * AI is not configured, paused, unreachable or returns something unusable.
  */
-export async function jsonCall({ task, system, user, attachments = null, extra = {}, schema, zod, maxTokens = 4000, timeoutMs = config.ai.timeoutMs, cache = true }) {
+export async function jsonCall({ task, system, user, attachments = null, extra = {}, schema, zod, maxTokens = 4000, timeoutMs = config.ai.timeoutMs, cache = true, slowMessage = null }) {
   if (!aiConfigured()) throw new AiError(MISSING_KEY_MESSAGE);
   const key = cacheKey(task, attachments ? `${user}\n${JSON.stringify(attachments)}` : user);
   if (cache) {
@@ -287,7 +287,7 @@ export async function jsonCall({ task, system, user, attachments = null, extra =
       if (err.name === 'AbortError' || err.name === 'TimeoutError') {
         // Slow answer: not a reason to stop using AI for the next request.
         lastError = 'timeout';
-        throw new AiError('تأخر رد الذكاء الاصطناعي — نستخدم القاموس المحلي.', 504);
+        throw new AiError(slowMessage || 'تأخر رد الذكاء الاصطناعي — نستخدم القاموس المحلي.', 504);
       }
       pause(config.ai.pauseAfterNetworkErrorMs, 'network');
       throw new AiError(OFFLINE_MESSAGE);
