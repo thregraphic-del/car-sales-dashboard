@@ -10,7 +10,7 @@ import { SITES } from './site-fields.js';
 
 export const attachButtonHtml = () => `
   <label class="btn ghost" id="attachBtn" title="صورة لصفحة كلمات، PDF، Word أو ملف نصي">📎 إرفاق
-    <input type="file" id="attachInput" accept="image/*,.pdf,.txt,.csv,.md,.srt,.vtt,.docx" hidden></label>`;
+    <input type="file" id="attachInput" accept="image/*,.pdf,.txt,.csv,.md,.srt,.vtt,.docx,.json,application/json" hidden></label>`;
 
 const MAX_PDF = 4 * 1024 * 1024;
 
@@ -93,6 +93,34 @@ export function bindAttach(view, { input, go, status }) {
     const name = file.name || 'file';
     const ext = name.toLowerCase().split('.').pop();
     try {
+      // Our own words export (JSON): saved directly, no AI, in batches.
+      if (ext === 'json' || file.type === 'application/json') {
+        let data;
+        try { data = JSON.parse(await file.text()); } catch { return fail('ملف JSON غير صالح.'); }
+        const list = Array.isArray(data) ? data : data?.words;
+        if (!Array.isArray(list) || !list.length) return fail('ما لقينا كلمات في الملف. لازم يكون ملف التصدير من «كلماتي».');
+        const items = list.filter((w) => w && w.term).map((w) => ({
+          term: w.term,
+          arabic: w.arabic || null,
+          level: w.level || null,
+          part_of_speech: w.part_of_speech || null,
+          simple_english: w.simple_english || null,
+          topic: w.topic || null,
+          item_type: w.item_type || 'word',
+          examples: (w.examples || []).filter((e) => e?.sentence).slice(0, 10)
+            .map((e) => ({ sentence: e.sentence, arabic: e.arabic || null })),
+        }));
+        let added = 0;
+        for (let i = 0; i < items.length; i += 200) {
+          busy(`نحفظ الكلمات… ${Math.min(i + 200, items.length)} من ${items.length}`);
+          const r = await api.importSave(items.slice(i, i + 200));
+          added += r.results.filter((x) => x.result === 'added').length;
+        }
+        busy('');
+        status.innerHTML = '';
+        await loadGroups?.();
+        return toast(`تمت إضافة ${added} كلمة من ${items.length}`);
+      }
       if (file.type.startsWith('image/')) {
         if (!state.config?.ai?.configured) return fail('قراءة الصور تحتاج الذكاء الاصطناعي، وهو غير مفعّل.');
         busy('نقرأ الكلمات من الصورة…');
