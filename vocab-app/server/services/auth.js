@@ -13,7 +13,7 @@ import { config } from '../config.js';
 import { httpError } from '../lib/errors.js';
 import { getUser, findByUsername, findByLogin, setCredentials, ownerExists, createAccount, createGuest, upgradeGuest } from '../data/users.js';
 import { getOrCreateSetting } from '../data/settings.js';
-import { get, run } from '../db/index.js';
+import { get, run, tx } from '../db/index.js';
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -240,4 +240,21 @@ export async function changePassword(user, { current, password }) {
   const p = checkNewPassword(password);
   await setCredentials(user.id, u, await hashPassword(p));
   return getUser(user.id);
+}
+
+/**
+ * A guest who signs in to an account that already exists keeps their words there: the guest's
+ * words, groups, texts and examples move to that account. A word the account already has stays as it is.
+ */
+export async function moveGuestWords(fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return;
+  await tx(async () => {
+    await run(
+      'UPDATE user_vocabulary SET user_id = ? WHERE user_id = ? AND vocabulary_id NOT IN (SELECT vocabulary_id FROM user_vocabulary WHERE user_id = ?)',
+      toId, fromId, toId,
+    );
+    await run('UPDATE word_groups SET user_id = ? WHERE user_id = ?', toId, fromId);
+    await run('UPDATE sources SET user_id = ? WHERE user_id = ?', toId, fromId);
+    await run('UPDATE examples SET user_id = ? WHERE user_id = ?', toId, fromId);
+  });
 }

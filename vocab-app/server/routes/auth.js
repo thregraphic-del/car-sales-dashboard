@@ -50,6 +50,7 @@ router.post('/register', wrap(async (req, res) => {
       throw httpError(409, 'هذا الإيميل مسجّل. إذا هو حسابك اكتبي كلمة مروره وبندخلك عليه، وإذا ما تذكرينها استخدمي «نسيت كلمة المرور».');
     }
     if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
+    if (req.user?.role === 'guest') await auth.moveGuestWords(req.user.id, user.id); // the guest's words come along
     await startSession(res, user);
     return { ok: true, user: publicUser(user), signed_in: true };
   }
