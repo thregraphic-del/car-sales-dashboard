@@ -37,8 +37,9 @@ export async function fetchTranscript(videoId, origin) {
     budgetMs: yt.budgetMs, timeoutMs: yt.timeoutMs, transcriptProvider: yt.transcriptProvider, transcriptApiUrl: yt.transcriptApiUrl, transcriptApiKey: yt.transcriptApiKey(),
   };
   const details = [];
-  // Everything must fit in one hosting request (about 30 s): the transcript gets ~18 s.
-  const deadline = Date.now() + 18000;
+  // The hosting cuts a request that runs too long (then the learner sees a bare «صار خطأ»). So the transcript gets 8 s at most:
+  // when it is slower, the learner is asked to paste the transcript instead (a clear message, no cut request).
+  const deadline = Date.now() + 8000;
   const left = () => deadline - Date.now();
   const jobs = {
     get: async (v) => (await get('SELECT value FROM app_settings WHERE key = ?', `ytjob:${v}`))?.value || null,
