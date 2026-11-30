@@ -129,6 +129,7 @@ export const api = {
   subscription: () => request('GET', '/api/subscription'),
   subscribeTrial: () => request('POST', '/api/subscription/trial'),
   cancelSubscription: () => request('POST', '/api/subscription/cancel'),
+  redeemCode: (code) => request('POST', '/api/subscription/code', { code }),
   saveProgress: (id, seconds, keepalive = false) => fetch(`/api/sources/${id}/progress`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }), keepalive }).catch(() => {}),
   deleteSource: (id) => request('DELETE', `/api/sources/${id}`),
   translation: (id) => request('GET', `/api/sources/${id}/translation`),
