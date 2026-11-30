@@ -36,6 +36,23 @@ router.post('/setup', wrap(async (req, res) => {
 }));
 
 router.post('/register', wrap(async (req, res) => {
+  // An email that already has an account: if the password written is that account's password, the
+  // learner is signed in to it (e.g. the same account on a second phone). Otherwise nothing is created.
+  const existingEmail = String(req.body?.email || '').trim().toLowerCase();
+  const owner = existingEmail ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${existingEmail}`) : null;
+  if (owner?.value) {
+    const holder = await get('SELECT username FROM users WHERE id = ?', Number(owner.value));
+    let user;
+    try {
+      user = await auth.login({ username: holder?.username, password: req.body?.password }, req.ip);
+    } catch (err) {
+      if (err.status === 429) throw err; // too many tries: say so
+      throw httpError(409, 'هذا الإيميل مسجّل. إذا هو حسابك اكتبي كلمة مروره وبندخلك عليه، وإذا ما تذكرينها استخدمي «نسيت كلمة المرور».');
+    }
+    if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
+    await startSession(res, user);
+    return { ok: true, user: publicUser(user), signed_in: true };
+  }
   // when the server can send mail: an email is required, a few new accounts per address a day, and the email must be confirmed
   if (verifyRequired()) {
     if (!String(req.body?.email || '').trim()) throw httpError(400, 'اكتبي الإيميل، نرسل لك كود التأكيد عليه.');
