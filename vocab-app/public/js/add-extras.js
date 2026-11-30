@@ -97,10 +97,32 @@ export function bindAttach(view, { input, go, status }) {
       const saveWords = async (items) => {
         let added = 0;
         const STEP = 100; // small steps: each one stays well inside the server's time limit
-        for (let i = 0; i < items.length; i += STEP) {
-          busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`);
-          const r = await api.importSave(items.slice(i, i + STEP), undefined, i + STEP >= items.length);
-          added += r.results.filter((x) => x.result === 'added').length;
+        // A step that hangs (the phone paused the page, the network dropped) is tried again.
+        // Saving the same words twice is safe: the second time they show as «unchanged».
+        const sendStep = async (part, last) => {
+          for (let attempt = 1; ; attempt += 1) {
+            try {
+              return await Promise.race([
+                api.importSave(part, undefined, last),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000)),
+              ]);
+            } catch (err) {
+              if (attempt >= 3) throw err;
+              await new Promise((res) => setTimeout(res, 1500));
+            }
+          }
+        };
+        let done = 0;
+        try {
+          for (let i = 0; i < items.length; i += STEP) {
+            busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`);
+            const r = await sendStep(items.slice(i, i + STEP), i + STEP >= items.length);
+            added += r.results.filter((x) => x.result === 'added').length;
+            done = Math.min(i + STEP, items.length);
+          }
+        } catch {
+          busy('');
+          return fail(`توقف الحفظ عند ${done} من ${items.length}. ارفعي الملف مرة ثانية، والكلمات اللي انحفظت ما تتكرر.`);
         }
         busy('');
         status.innerHTML = '';
