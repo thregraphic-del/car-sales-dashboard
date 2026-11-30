@@ -9,10 +9,10 @@ import { aiAvailable, AiError, OFFLINE_MESSAGE, unavailableMessage } from './ai.
 import { parseInput } from './parse-input.js';
 import { analyzeText, isArabicText } from './sources.js';
 import { matchKey, quickTier, sentenceKey, singularCandidates, sameArabicMeaning, BASIC_WORDS } from '../../public/js/shared/text.js';
-import { findVocabulary, upsertVocabulary, addExample, examplesOf } from '../data/vocabulary.js';
+import { findVocabulary, upsertVocabulary, addExample, examplesOf, newVocabRow } from '../data/vocabulary.js';
 import { userStateFor, saveWord } from '../data/words.js';
 import { sourceView } from '../data/sources.js';
-import { driver } from '../db/index.js';
+import { driver, all, tx, bulkInsert } from '../db/index.js';
 
 export const ENRICH_BATCH = 10;
 const needsDetails = (r) => !r.arabic || !r.level || !r.simple_english;
@@ -145,20 +145,96 @@ export async function save(items, { groupIds = [] } = {}, userId) {
     seen.add(key);
     list.push(it);
   }
-  // Each word needs many small database calls, so the words are saved a few at a time
-  // (the database pool allows that on Postgres; other drivers stay one by one).
+  // Brand-new words are saved in bulk (a few statements for the whole batch). If the bulk
+  // step fails it is rolled back, and those words go through the one-by-one path below.
+  let bulk = { results: [], done: new Set() };
+  if (!groupIds.length) {
+    try {
+      const fresh = await freshWords(list);
+      if (fresh.length) bulk = await tx(() => saveNewBulk(fresh, userId));
+    } catch { bulk = { results: [], done: new Set() }; }
+  }
+  const rest = list.filter((it) => !bulk.done.has(it));
+  // Everything else: a few words side by side (the pool allows that on Postgres).
   const width = (await driver()).concurrency || 1;
-  const out = new Array(list.length);
+  const out = new Array(rest.length);
   let next = 0;
   const worker = async () => {
-    while (next < list.length) {
+    while (next < rest.length) {
       const i = next;
       next += 1;
-      try { out[i] = await saveOne(list[i], groupIds, userId); } catch { out[i] = null; }
+      try { out[i] = await saveOne(rest[i], groupIds, userId); } catch { out[i] = null; }
     }
   };
   await Promise.all(Array.from({ length: width }, worker));
-  return out.filter(Boolean);
+  return [...bulk.results, ...out.filter(Boolean)];
+}
+
+// Words that could be an inflection or a phrase keep the careful one-by-one path.
+const MAYBE_INFLECTED = /(s|ed|ing|er|or|ion|ment|ance|ence|al|ness|ly|ous)$|\s/;
+
+/** Words whose exact spelling is not in the shared dictionary yet and that need no simple-form lookup. */
+async function freshWords(list) {
+  const pick = list.filter((it) => {
+    const t = String(it.term).trim().toLowerCase();
+    return !MAYBE_INFLECTED.test(t) && !matchKey(it.term).includes(' ');
+  });
+  if (!pick.length) return [];
+  const keys = pick.map((it) => matchKey(it.term));
+  const found = new Set((await all(
+    `SELECT match_key FROM vocabulary WHERE match_key IN (${keys.map(() => '?').join(',')})`, ...keys,
+  )).map((r) => r.match_key));
+  return pick.filter((_, i) => !found.has(keys[i]));
+}
+
+/** Insert rows in steps of 100 and return what the database gave back (RETURNING). */
+async function insertReturning(table, cols, rows, ret) {
+  const out = [];
+  for (let i = 0; i < rows.length; i += 100) {
+    const part = rows.slice(i, i + 100);
+    const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES ${part.map(() => `(${cols.map(() => '?').join(',')})`).join(',')} ON CONFLICT DO NOTHING RETURNING ${ret}`;
+    out.push(...await all(sql, ...part.flatMap((r) => cols.map((c) => r[c]))));
+  }
+  return out;
+}
+
+async function saveNewBulk(items, userId) {
+  const rows = items.map((it) => newVocabRow(it));
+  const vCols = Object.keys(rows[0]);
+  const vocabId = new Map(); // match_key → id
+  for (const r of await insertReturning('vocabulary', vCols, rows, 'id, match_key')) vocabId.set(r.match_key, Number(r.id));
+  // a word another request created at the same moment is left for the one-by-one path
+  const made = items.filter((it) => vocabId.has(matchKey(it.term)));
+  const exRows = [];
+  for (const it of made) {
+    const vid = vocabId.get(matchKey(it.term));
+    const seenSentence = new Set();
+    for (const ex of (it.examples || []).slice(0, 10)) {
+      const s = String(ex?.sentence || '').trim();
+      const k = s && sentenceKey(s);
+      if (!k || seenSentence.has(k)) continue;
+      seenSentence.add(k);
+      exRows.push({ vocabulary_id: vid, kind: 'user', sentence: s, sentence_key: k, arabic: ex.arabic || null, user_id: userId });
+    }
+    const easy = String(it.easy_example || '').trim();
+    if (easy) exRows.push({ vocabulary_id: vid, kind: 'easy', sentence: easy, sentence_key: sentenceKey(easy), arabic: it.easy_example_arabic || null, user_id: null });
+  }
+  await bulkInsert('examples', ['vocabulary_id', 'kind', 'sentence', 'sentence_key', 'arabic', 'user_id'], exRows, { chunk: 100, conflict: 'ON CONFLICT DO NOTHING' });
+  const now = new Date().toISOString();
+  const uvRows = made.map((it) => ({
+    user_id: userId,
+    vocabulary_id: vocabId.get(matchKey(it.term)),
+    occurrence_id: null,
+    source_id: null,
+    state: 'saved',
+    // the learner's own meaning is private, as in saveWord
+    user_arabic: it.meaning_from === 'you' && it.arabic ? it.arabic : null,
+    saved_at: now,
+  }));
+  const uvIds = new Map();
+  for (const r of await insertReturning('user_vocabulary', Object.keys(uvRows[0] || {}), uvRows, 'id, vocabulary_id')) uvIds.set(Number(r.vocabulary_id), Number(r.id));
+  const results = made.map((it) => ({ term: it.term, result: 'added', uv_id: uvIds.get(vocabId.get(matchKey(it.term))) ?? null, created: true }));
+  return { results, done: new Set(made) };
 }
 
 async function saveOne(it, groupIds, userId) {

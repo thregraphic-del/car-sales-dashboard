@@ -86,6 +86,26 @@ export async function upsertVocabulary(item) {
  * userId = null → shared example (dictionary / AI); otherwise the learner's own.
  * Returns true if added.
  */
+/** The columns a brand-new vocabulary row gets (same values as upsertVocabulary). */
+export function newVocabRow(item) {
+  const term = String(item.term || '').trim();
+  return {
+    term,
+    match_key: matchKey(term),
+    item_type: item.item_type || (term.includes(' ') ? 'expression' : 'word'),
+    part_of_speech: item.part_of_speech || item.pos || null,
+    level: LEVELS.includes(item.level) ? item.level : null,
+    band: item.band || BAND_FOR[item.level] || null,
+    usefulness: Number.isFinite(item.usefulness) ? Math.round(item.usefulness) : null,
+    pronunciation: item.pronunciation || null,
+    arabic: item.arabic || null,
+    simple_english: item.simple_english || null,
+    similar_json: JSON.stringify(item.similar || []),
+    topic: item.topic || null,
+    origin: item.origin || null,
+  };
+}
+
 export async function addExample(vocabularyId, sentence, arabic, kind = 'example', userId = null) {
   const s = String(sentence || '').trim();
   if (!s) return false;
