@@ -54,7 +54,7 @@ export const config = {
     pauseAfterServerErrorMs: 60 * 1000,
     maxCallsPerMinute: int('AI_MAX_CALLS_PER_MINUTE', 30),
     // Cost control: AI requests per learner per day (answers from the cache are free).
-    get dailyLimitPerUser() { return int('AI_DAILY_LIMIT_PER_USER', 60); }, // 60 a day per learner (was 1000): a clip costs AI once, so 60 is plenty
+    get dailyLimitPerUser() { return int('AI_DAILY_LIMIT_PER_USER', 100); }, // 100 commands a day per learner; word meanings are not counted
     // Longest text the learner can select for "explain with AI".
     explainMaxChars: 300,
   },

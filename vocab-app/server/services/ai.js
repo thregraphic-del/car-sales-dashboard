@@ -101,7 +101,7 @@ async function useQuota(task) {
     userId, today(),
   );
   if (Number(rows[0]?.calls) > limit) {
-    throw new AiError(`وصلت إلى حد استخدام الذكاء الاصطناعي اليوم (${limit} طلب). القاموس المحلي يعمل، ويتجدد الحد غدًا.`, 429, { offline: false });
+    throw new AiError(`انتهى رصيدك اليومي (${limit} أمر)، بكرة يتجدد.`, 429, { offline: false });
   }
 }
 

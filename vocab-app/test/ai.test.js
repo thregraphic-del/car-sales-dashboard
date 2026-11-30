@@ -119,7 +119,7 @@ test('per-learner daily limit (cached answers are free)', async () => {
   for (let i = 0; i < 6; i += 1) statuses.push((await post(`limit test phrase ${i}`)).status);
   assert.ok(statuses.includes(429), statuses.join(','));
   const last = await post('limit test phrase 99');
-  assert.match(last.body.error, /حد استخدام الذكاء الاصطناعي اليوم/);
+  assert.match(last.body.error, /انتهى رصيدك اليومي/);
   assert.equal((await post('limit test phrase 0')).status, 200, 'already answered → from cache');
 });
 
