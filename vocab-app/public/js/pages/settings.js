@@ -47,7 +47,7 @@ export async function render(view) {
         ${cfg.auth?.required && u.guest ? `<section class="set-card guest-settings"><b>أنت ضيف</b><a class="btn primary" href="/register" style="justify-self:start">سجّل حسابك المجاني</a><a class="link-btn small" href="/login" style="justify-self:start">عندي حساب</a></section>` : ''}
       ${cfg.auth?.required && !u.guest ? `<section class="set-card acc">
         
-        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button><div id="emPwWrap" class="hidden" style="grid-column:1 / -1;display:grid;gap:6px"><span class="small ink-2">هذا الإيميل مسجّل في حساب ثاني. اكتبي كلمة المرور ثم اضغطي «حفظ» فوق.</span><input class="input en" type="password" id="emPw" autocomplete="current-password" placeholder="كلمة المرور"><button type="button" class="link-btn" id="emForgot" style="justify-self:start">نسيت كلمة المرور؟</button><div id="emResetWrap" class="hidden" style="display:grid;gap:6px"><span class="small ink-2">أرسلنا كود على الإيميل فوق. اكتبيه واكتبي كلمة المرور الجديدة.</span><input class="input en" id="emCode" inputmode="numeric" maxlength="6" placeholder="الكود"><input class="input en" id="emNewPw" type="password" minlength="4" maxlength="7" placeholder="كلمة المرور الجديدة"><button class="btn sm" id="emResetBtn" type="button" style="justify-self:start">غيّر وادخل</button></div></div></form>
+        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button><div id="emPwWrap" class="hidden" style="grid-column:1 / -1;display:grid;gap:6px"><span class="small ink-2">هذا الإيميل مسجّل في حساب ثاني. إذا هو حسابك اضغطي «نسيت كلمة المرور؟».</span><button type="button" class="link-btn" id="emForgot" style="justify-self:start">نسيت كلمة المرور؟</button><div id="emResetWrap" class="hidden" style="display:grid;gap:6px"><span class="small ink-2">أرسلنا كود على الإيميل فوق. اكتبيه واكتبي كلمة المرور الجديدة.</span><input class="input en" id="emCode" inputmode="numeric" maxlength="6" placeholder="الكود"><input class="input en" id="emNewPw" type="password" minlength="4" maxlength="7" placeholder="كلمة المرور الجديدة"><button class="btn sm" id="emResetBtn" type="button" style="justify-self:start">غيّر وادخل</button></div></div></form>
         
         <details class="acc-pw"><summary>تغيير كلمة المرور</summary>
           <form id="pwForm" class="stack" autocomplete="on">
@@ -168,15 +168,13 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     api.myEmail().then((r) => { if (r.email) $('#emIn').value = r.email; }).catch(() => {});
     $('#emForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pw = $('#emPw').value;
       try {
-        const r = await api.saveEmail($('#emIn').value.trim(), pw || undefined);
+        const r = await api.saveEmail($('#emIn').value.trim());
         if (r.switched) { toast('دخلتِ على الحساب ونقلنا كلماتك له ✓'); setTimeout(() => location.reload(), 800); return; }
-        $('#emPwWrap').classList.add('hidden'); $('#emPw').value = '';
+        $('#emPwWrap').classList.add('hidden');
         toast('تم حفظ الإيميل ✓');
       } catch (err) {
         if (err.data?.code === 'need_password') $('#emPwWrap').classList.remove('hidden'); // ask for the other account's password
-        if (err.data?.code === 'need_password') $('#emPw').focus();
         toast(err.message);
       }
     });
