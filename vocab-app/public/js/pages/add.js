@@ -265,11 +265,13 @@ export async function render(view, { params }) {
   async function analyzeInput() {
     const stop = steps(isArabicProse(input.value) ? ['قراءة النص العربي', 'نترجمه للإنجليزي', 'نستخرج الكلمات المفيدة'] : ['قراءة ما كتبته', 'التعرّف على الكلمات والمعاني', 'مقارنتها بكلماتك']);
     try {
-      const preview = await api.importPreview(input.value);
+      const pasted = input.value;
+      const preview = await api.importPreview(pasted, true);
       stop();
       status.innerHTML = '';
       renderPreview(preview);
       if (preview.source) refreshLists(); // a pasted text joins «نصوص» right away
+      if (preview.text_pending) saveTextLater(pasted);
     } catch (err) {
       stop();
       status.innerHTML = `<div class="alert" style="margin-top:14px"><b>${esc(err.message)}</b></div>`;
@@ -295,6 +297,21 @@ export async function render(view, { params }) {
   });
 
   /* ------------------------------------------------------- import preview */
+
+  // The words are already on the screen; the text is kept in «نصوصي» after them (the page stays open).
+  async function saveTextLater(text) {
+    try {
+      const r = await api.importText(text);
+      if (!r.source) return;
+      refreshLists();
+      status.innerHTML = `<div class="card source-ready" style="margin-top:14px">
+        <div class="row" style="gap:12px"><div><b>نصك انحفظ في «نصوصي»</b>
+        <div class="small ink-2">${r.source.items} كلمة مقترحة</div></div></div>
+        <a class="btn sm primary" href="#/source/${r.source.id}">افتح ←</a></div>`;
+    } catch {
+      status.innerHTML = '<div class="alert" style="margin-top:14px"><b>ما انحفظ النص في «نصوصي». الصقيه مرة ثانية.</b></div>';
+    }
+  }
 
   function renderPreview(p) {
     // Uncertain items start unticked: the learner decides, we don't guess.

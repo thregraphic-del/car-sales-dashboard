@@ -175,7 +175,8 @@ export const api = {
   deleteWords: (uv_ids) => request('POST', '/api/words/delete', { uv_ids }),
   removeFromGroup: (id, uv_ids) => request('DELETE', `/api/groups/${id}/words`, { uv_ids }),
 
-  importPreview: (text) => request('POST', '/api/import/preview', { text }),
+  importPreview: (text, defer = false) => request('POST', '/api/import/preview', { text, defer }),
+  importText: (text) => request('POST', '/api/import/text', { text }),
   importEnrich: (items) => request('POST', '/api/import/enrich', { items }),
   // the tidy-up runs once, after the last batch (not after every batch)
   importSave: (items, group_ids, last = true) => (last

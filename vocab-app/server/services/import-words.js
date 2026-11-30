@@ -66,14 +66,17 @@ async function previewRow(it, userId) {
 }
 
 /** Understand pasted input: listed words plus running text (which becomes a readable source). */
-export async function preview(text, userId) {
+export async function preview(text, userId, { defer = false } = {}) {
   const parsed = parseInput(text);
   const rows = [];
   for (const it of parsed.items) rows.push(await previewRow(it, userId));
   let source = null;
   // an Arabic text (no English words list): it is translated to English and kept as a text to learn from
   const arabicText = !parsed.items.length && !parsed.passage && isArabicText(text) && text.trim().split(/\s+/).length >= 6;
-  if (arabicText || (parsed.passage && parsed.passage.split(/\s+/).length >= 6)) {
+  const isText = arabicText || (parsed.passage && parsed.passage.split(/\s+/).length >= 6);
+  // deferred: the words are shown now and the text is kept by a second request (importText)
+  const textPending = defer && isText;
+  if (isText && !defer) {
     const { source_id } = await analyzeText(arabicText ? text : parsed.passage, userId);
     const view = await sourceView(source_id, userId);
     source = { id: source_id, title: view.source.title, items: view.items.length };
@@ -82,6 +85,7 @@ export async function preview(text, userId) {
   return {
     items: rows,
     source,
+    text_pending: textPending,
     unclear: arabicText ? [] : parsed.unclear,
     ai: aiAvailable(),
     needs_ai: aiAvailable() ? pending : 0,
