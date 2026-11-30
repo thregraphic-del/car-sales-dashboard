@@ -99,6 +99,16 @@ function guessType(term) {
   return 'expression';
 }
 
+/** The same search as findSpan, but the pattern is built ONCE per word (it was rebuilt for every line: slow on long videos). */
+export function spanFinder(term, { pos, type } = {}) {
+  const t = type && type !== 'word' && type !== 'expression' ? type : guessType(term);
+  const re = buildPattern(term, pos, t); // not global: safe to reuse
+  return (text) => {
+    const m = re.exec(text);
+    return m ? { start: m.index, end: m.index + m[0].length, text: m[0] } : null;
+  };
+}
+
 export function findSpan(term, text, { pos, type } = {}) {
   const t = type && type !== 'word' && type !== 'expression' ? type : guessType(term);
   const re = buildPattern(term, pos, t);

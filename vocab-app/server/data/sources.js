@@ -10,7 +10,7 @@ import { isSimplified } from './simplest.js';
 import { usageOf } from '../lib/usage.js';
 import { all, get, run, insert, tx } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
-import { findSpan } from '../lib/matcher.js';
+import { findSpan, spanFinder } from '../lib/matcher.js';
 import { upsertVocabulary, examplesFor, vocabularyPublic } from './vocabulary.js';
 
 const floorOrNull = (n) => (n !== null && n !== undefined ? Math.floor(n) : null);
@@ -305,9 +305,10 @@ export async function linkSavedWords(sourceId, userId, { perWord = 3 } = {}) {
   const firstOf = new Map(); // uv_id → the first new context, for words that have none yet
   for (const w of saved) {
     let count = 0;
+    const find = spanFinder(w.term, { pos: w.part_of_speech, type: w.item_type }); // pattern built once for this word
     for (const l of lines) {
       if (count >= perWord) break;
-      const sp = findSpan(w.term, l.text, { pos: w.part_of_speech, type: w.item_type });
+      const sp = find(l.text);
       if (!sp) continue;
       count += 1;
       const key = `${w.vocabulary_id}:${l.id}`;
