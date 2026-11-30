@@ -92,7 +92,7 @@ router.post('/:id/recap', wrap(async (req, res) => {
   }
 }));
 router.post('/:id/repair-translation', wrap(async (req) => service.repairTranslation(idParam(req), req.userId)));
-router.post('/:id/translation', wrap(async (req) => service.translateSource(idParam(req), req.userId)));
+router.post('/:id/translation', wrap(async (req) => service.translateSource(idParam(req), req.userId, Math.max(0, Number(req.body?.from) || 0))));
 
 router.post('/:id/align', wrap(async (req) => service.alignSource(idParam(req), req.userId, req.body?.from, req.body?.skip)));
 

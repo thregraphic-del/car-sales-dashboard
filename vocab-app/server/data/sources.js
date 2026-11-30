@@ -138,7 +138,10 @@ export async function setTranslationStatus(sourceId, status) {
   await run('UPDATE sources SET translation_status = ? WHERE id = ?', status, sourceId);
 }
 
-export async function untranslatedLines(sourceId, limit) {
+// from: the line the learner is at — the lines after it come first (then the rest from the start)
+export async function untranslatedLines(sourceId, limit, from = 0) {
+  const after = await all('SELECT id, idx, text FROM transcript_lines WHERE source_id = ? AND text_ar IS NULL AND idx >= ? ORDER BY idx LIMIT ?', sourceId, from, limit);
+  if (after.length || !from) return after;
   return all('SELECT id, idx, text FROM transcript_lines WHERE source_id = ? AND text_ar IS NULL ORDER BY idx LIMIT ?', sourceId, limit);
 }
 

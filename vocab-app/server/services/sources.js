@@ -343,7 +343,7 @@ export async function refineSource(sourceId, userId) {
 }
 
 /** One step of subtitle translation. {complete, total, done, status, ai_error, lines} */
-export async function translateSource(sourceId, userId) {
+export async function translateSource(sourceId, userId, from = 0) {
   const src = await requireSource(sourceId, userId);
   if (await sourceAr2en(sourceId)) return arabicToEnglishStep(sourceId, userId, src);
   const progress = async () => {
@@ -360,7 +360,7 @@ export async function translateSource(sourceId, userId) {
     return { complete: true, ...before, status: 'unavailable', ai_error: OFFLINE_MESSAGE };
   }
   if (!aiAvailable()) return { complete: true, ...before, status: src.translation_status, ai_error: unavailableMessage() };
-  const batch = await sources.untranslatedLines(sourceId, config.ai.translateBatch);
+  const batch = await sources.untranslatedLines(sourceId, config.ai.translateBatch, from);
   let map;
   try {
     map = await translateWithAi(batch, src.title);

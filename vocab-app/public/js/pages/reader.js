@@ -1588,7 +1588,9 @@ export async function render(view, { segments, params }) {
         // a step that timed out or lost its connection is tried again quietly (3 times)
         let r;
         for (let t = 0; ; t++) {
-          try { r = await api.translateStep(id); break; } catch (err) {
+          // the lines at the learner's place come first (so a jump in the video is translated next)
+          const here = data.lines.find((l) => l.id === currentId)?.idx ?? 0;
+          try { r = await api.translateStep(id, here); break; } catch (err) {
             if (t >= 3 || !alive || (err.status && err.status < 500)) throw err;
             await sleep(1500 * (t + 1));
           }
