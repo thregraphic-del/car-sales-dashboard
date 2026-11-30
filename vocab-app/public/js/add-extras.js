@@ -76,10 +76,22 @@ export async function docxText(buffer) {
 export function bindAttach(view, { input, go, status }) {
   const fileInput = $('#attachInput', view);
   if (!fileInput) return;
-  const busy = (msg) => {
-    status.innerHTML = msg ? `<div class="loading-steps"><div class="loading-step active"><span class="dot"></span>${msg}</div></div>` : '';
+  // A shown counter (seconds) and a reminder to stay on the page. It only paints the screen:
+  // it does not call the server.
+  let tick = 0;
+  const STAY = 'خلّك على الصفحة عشان ما ينقطع الرفع.';
+  const busy = (msg, since = Date.now()) => {
+    clearInterval(tick);
+    if (!msg) { status.innerHTML = ''; return; }
+    const paint = () => {
+      const s = Math.floor((Date.now() - since) / 1000);
+      status.innerHTML = `<div class="loading-steps"><div class="loading-step active"><span class="dot"></span>${esc(msg)} · ${s} ث</div></div>`
+        + `<div class="hint" style="margin-top:8px">⏳ ${STAY}</div>`;
+    };
+    paint();
+    tick = setInterval(paint, 1000);
   };
-  const fail = (msg) => { status.innerHTML = `<div class="alert" style="margin-top:14px"><b>${esc(msg)}</b></div>`; };
+  const fail = (msg) => { clearInterval(tick); status.innerHTML = `<div class="alert" style="margin-top:14px"><b>${esc(msg)}</b></div>`; };
   const useText = (text) => {
     input.value = text.slice(0, 50000);
     input.dispatchEvent(new Event('input'));
@@ -96,6 +108,7 @@ export function bindAttach(view, { input, go, status }) {
       // Words files (our JSON or Excel export): saved directly, no AI, in batches.
       const saveWords = async (items) => {
         let added = 0;
+        const since = Date.now();
         const STEP = 100; // small steps: each one stays well inside the server's time limit
         // A step that hangs (the phone paused the page, the network dropped) is tried again.
         // Saving the same words twice is safe: the second time they show as «unchanged».
@@ -115,7 +128,7 @@ export function bindAttach(view, { input, go, status }) {
         let done = 0;
         try {
           for (let i = 0; i < items.length; i += STEP) {
-            busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`);
+            busy(`نحفظ الكلمات… ${Math.min(i + STEP, items.length)} من ${items.length}`, since);
             const r = await sendStep(items.slice(i, i + STEP), i + STEP >= items.length);
             added += r.results.filter((x) => x.result === 'added').length;
             done = Math.min(i + STEP, items.length);
