@@ -20,7 +20,7 @@ export async function render(view, { params }) {
   // 📚 «القواعد» lives beside the words in the same library
   if (params.tab === 'grammar' && grammarOn()) return (await import('../grammar-library.js')).render(view, { params });
   let [all] = await Promise.all([api.words(), loadGroups()]); // both at once
-  const f = { filter: params.filter || 'all', group: params.group ? Number(params.group) : null, q: '', levels: [], when: params.when !== undefined ? params.when : 'today', source: params.source ? Number(params.source) : null, sort: 'new', count: 0, view: 'list' };
+  const f = { filter: params.filter || 'all', group: params.group ? Number(params.group) : null, q: '', levels: [], when: params.when !== undefined ? params.when : (params.tab === 'practice' ? 'today' : ''), source: params.source ? Number(params.source) : null, sort: 'new', count: 0, view: 'list' };
   // switching between «الكلمات» and «تدرّب» keeps the same filters (the page is drawn again: they travel through the session)
   try { const c = sessionStorage.getItem('words.carry'); if (c) { Object.assign(f, JSON.parse(c)); sessionStorage.removeItem('words.carry'); } } catch { /* ignore */ }
   let tab = params.tab === 'practice' ? 'practice' : 'words'; // كلماتي = الكلمات | تدرّب (| القواعد when the grammar mode is on)
@@ -134,11 +134,15 @@ export async function render(view, { params }) {
     $('#wCount').textContent = shown.length ? `(${shown.length.toLocaleString('en-US')})` : '';
   }
 
+  let panelChecked = false;
   function draw() {
+    // a filter that is on when the page opens: its panel opens too, so it is not missed
+    if (!panelChecked) { panelChecked = true; if (barSet() && !panel) panel = 'filter'; }
     { const fl = view.querySelector('#filters'); if (fl && fl.parentElement !== view) view.insertBefore(fl, view.querySelector('#groups')); } // back to its place (in «تدرّب» it sits under the count)
     // which icon is lit, and which panel is open under the row
     view.querySelectorAll('[data-wt]').forEach((b) => {
       const k = b.dataset.wt;
+      b.classList.toggle('set', k === 'filter' && barSet()); // orange dot: a filter is on
       b.classList.toggle('on', k === 'view' ? f.view === 'clear' : panel === k || (k === 'filter' && fbOpen && panel === 'filter'));
       b.classList.toggle('clr', k === 'filter' && panel === 'filter' && barSet()); // lit with filters set: a tap clears them all (shown by a small ×)
     });

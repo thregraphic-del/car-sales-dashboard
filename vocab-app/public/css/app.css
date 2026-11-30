@@ -3724,3 +3724,7 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* curated videos under «مقاطع»: the same look as «نشاطي» (picture on the right, title on the left), no fade */
 .cur-list { -webkit-mask-image: none; mask-image: none; max-height: none; overflow: visible; }
 .cur-item { width: 100%; text-align: start; font: inherit; color: inherit; }
+
+/* a filter is on: an orange dot on its button (so the filter is never on unnoticed) */
+.wd-tools .wd-t, .wd-t { position: relative; }
+.wd-tools .wd-t.set::after, .wd-t.set::after { content: ''; position: absolute; top: 6px; inset-inline-end: 6px; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px var(--surface, #fff); }
