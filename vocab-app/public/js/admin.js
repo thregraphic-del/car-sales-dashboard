@@ -179,7 +179,8 @@ async function promos() {
   const { codes } = await api('GET', '/api/admin/promos');
   const row = (c = {}) => `<div class="row wrap" data-pr style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
     <input class="input en" data-f="code" value="${esc(c.code || '')}" placeholder="الكود" style="max-width:130px">
-    <input class="input" data-f="days" type="number" min="1" max="365" value="${esc(c.days ?? 30)}" style="max-width:90px"><span class="tiny muted">يوم</span>
+    <input class="input" data-f="days" type="number" min="0" max="365" value="${esc(c.days ?? 30)}" style="max-width:90px"><span class="tiny muted">يوم (٠ = غير منتهي)</span>
+    <input class="input" data-f="per_account" type="number" min="0" value="${esc(c.per_account ?? 1)}" style="max-width:90px"><span class="tiny muted">مرات لكل حساب (٠ = بلا حد)</span>
     <input class="input" data-f="limit" type="number" min="0" value="${esc(c.limit ?? 0)}" style="max-width:110px"><span class="tiny muted">حد (٠ = بدون حد)</span>
     <label class="tiny"><input type="checkbox" data-f="active" ${c.active === false ? '' : 'checked'}> مفعّل</label>
     <span class="chip">استُخدم ${c.used ?? 0}${c.limit ? ` من ${c.limit}` : ''}</span>
@@ -190,12 +191,13 @@ async function promos() {
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="prAdd" type="button">＋ كود جديد</button><button class="btn good" id="prSave" type="button">حفظ الأكواد</button></div>
     </section>`);
   const list = app.querySelector('#prList');
-  app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ days: 30, limit: 0, active: true })));
+  app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ days: 30, limit: 0, per_account: 1, active: true })));
   list.addEventListener('click', (e) => { if (e.target.matches('[data-pr-del]')) e.target.closest('[data-pr]').remove(); });
   app.querySelector('#prSave').addEventListener('click', async () => {
     const rows = [...list.querySelectorAll('[data-pr]')].map((r) => ({
       code: r.querySelector('[data-f=code]').value.trim(),
       days: Number(r.querySelector('[data-f=days]').value),
+      per_account: Number(r.querySelector('[data-f=per_account]').value) || 0,
       limit: Number(r.querySelector('[data-f=limit]').value) || 0,
       active: r.querySelector('[data-f=active]').checked,
     }));

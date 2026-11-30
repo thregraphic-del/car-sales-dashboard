@@ -15,7 +15,7 @@ async function savedList() {
 /** The codes with how many times each was used. Until the owner adds one, the default «000» works. */
 export async function listCodes() {
   let list = await savedList();
-  if (!list.length) list = [{ code: process.env.PROMO_CODE || '000', days: 30, limit: 0, active: true }];
+  if (!list.length) list = [{ code: process.env.PROMO_CODE || '000', days: 30, limit: 0, per_account: 1, active: true }];
   const uses = await all("SELECT key FROM app_settings WHERE key LIKE 'promo-use:%'");
   const count = new Map();
   for (const { key } of uses) {
@@ -32,11 +32,15 @@ export async function saveCodes(rows) {
     const code = String(r?.code || '').trim();
     if (!CODE_RE.test(code)) throw httpError(400, 'الكود لازم يكون أحرف إنجليزية أو أرقام (حتى ٢٠ حرف).');
     if (clean.some((c) => c.code === code)) throw httpError(400, `الكود «${code}» مكرر.`);
+    // days: 0 = no end (غير منتهي); up to a year otherwise
     const days = Math.round(Number(r.days));
-    if (!(days >= 1 && days <= 365)) throw httpError(400, 'عدد الأيام لازم يكون بين ١ و٣٦٥.');
+    if (!(days >= 0 && days <= 365)) throw httpError(400, 'عدد الأيام لازم يكون بين ٠ و٣٦٥ (٠ = غير منتهي).');
     const limit = Math.round(Number(r.limit) || 0);
     if (limit < 0) throw httpError(400, 'الحد ما يكون سالب.');
-    clean.push({ code, days, limit, active: r.active !== false });
+    // per_account: how many times one account may use it (0 = as many times as you like)
+    const perAccount = Math.round(Number(r.per_account ?? 1));
+    if (perAccount < 0) throw httpError(400, 'عدد مرات الحساب ما يكون سالب.');
+    clean.push({ code, days, limit, per_account: perAccount, active: r.active !== false });
   }
   await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', KEY, JSON.stringify(clean));
   return listCodes();
@@ -49,8 +53,11 @@ export async function redeem(uid, typed) {
   const found = list.find((c) => c.code === code);
   if (!found || !found.active) throw httpError(400, 'الكود غير صحيح.');
   if (found.limit > 0 && found.used >= found.limit) throw httpError(409, 'انتهى هذا الكود.');
-  const mine = await get('SELECT key FROM app_settings WHERE key = ?', `promo-use:${code}:${uid}`);
-  if (mine) throw httpError(409, 'استخدمتِ هذا الكود قبل.');
-  await run('INSERT INTO app_settings (key, value) VALUES (?, ?)', `promo-use:${code}:${uid}`, new Date().toISOString());
-  return startSubscription(uid, { days: found.days });
+  const mine = (await get('SELECT COUNT(*) AS n FROM app_settings WHERE key LIKE ?', `promo-use:${code}:${uid}:%`))?.n || 0;
+  if (found.per_account > 0 && mine >= found.per_account) {
+    throw httpError(409, found.per_account === 1 ? 'استخدمتِ هذا الكود قبل.' : `استخدمتِ هذا الكود ${found.per_account} مرات، وما يتكرر أكثر.`);
+  }
+  await run('INSERT INTO app_settings (key, value) VALUES (?, ?)', `promo-use:${code}:${uid}:${mine + 1}`, new Date().toISOString());
+  // «غير منتهي» = a hundred years
+  return startSubscription(uid, { days: found.days === 0 ? 36500 : found.days });
 }
