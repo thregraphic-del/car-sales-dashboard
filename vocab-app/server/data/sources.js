@@ -163,7 +163,7 @@ async function addOccurrence(sourceId, vocabId, line, span, extra = {}) {
   }
   return insert(
     `INSERT INTO occurrences (vocabulary_id, source_id, line_id, char_start, char_end, sentence, sentence_ar, contextual_meaning, timestamp_seconds, suggested, rank)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (source_id, vocabulary_id, line_id) DO UPDATE SET rank = occurrences.rank`,
     vocabId, sourceId, line.id, span?.start ?? null, span?.end ?? null, line.text, extra.sentence_ar || line.text_ar || null,
     extra.contextual_meaning || null, floorOrNull(line.start), extra.suggested ? 1 : 0, extra.rank ?? 0,
   );
@@ -322,7 +322,7 @@ export async function linkSavedWords(sourceId, userId, { perWord = 3 } = {}) {
     const part = add.slice(i, i + 300);
     const got = await all(
       `INSERT INTO occurrences (vocabulary_id, source_id, line_id, char_start, char_end, sentence, sentence_ar, contextual_meaning, timestamp_seconds, suggested, rank)
-       VALUES ${part.map(() => '(?,?,?,?,?,?,?,?,?,?,?)').join(',')} RETURNING id, vocabulary_id, line_id`,
+       VALUES ${part.map(() => '(?,?,?,?,?,?,?,?,?,?,?)').join(',')} ON CONFLICT (source_id, vocabulary_id, line_id) DO UPDATE SET rank = occurrences.rank RETURNING id, vocabulary_id, line_id`,
       ...part.flatMap((x) => x.row),
     );
     for (const r of got) idOf.set(`${r.vocabulary_id}:${r.line_id}`, r.id);

@@ -113,7 +113,9 @@ router.post('/:id/summary', wrap(async (req, res) => {
   }
 }));
 
-router.post('/:id/dictionary-words', wrap(async (req) => {
+// two requests writing the same video at once can clash inside the database: a clash is retried once, a real error is not hidden
+const retryClash = async (fn) => { try { return await fn(); } catch (err) { if (!/deadlock/i.test(String(err?.message))) throw err; await new Promise((r) => setTimeout(r, 300)); return fn(); } };
+router.post('/:id/dictionary-words', wrap(async (req) => retryClash(async () => {
   const id = idParam(req);
   const src = await sources.getSource(id, req.userId);
   if (!src) throw httpError(404, 'المقطع غير موجود.');
@@ -134,7 +136,7 @@ router.post('/:id/dictionary-words', wrap(async (req) => {
   // a few seconds of simplifying per call; the reader calls again while "more" is true
   const s = await simplifySourceWords(id, { budgetMs: Math.max(3000, 16000 - (Date.now() - t0)) });
   return { ...r, ...s };
-}));
+})));
 
 router.put('/:id/progress', wrap(async (req) => {
   const id = idParam(req);
