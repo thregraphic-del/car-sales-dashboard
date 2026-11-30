@@ -3721,3 +3721,6 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* «أداء قوي مثل اليوم السابق» — green, with the flexed-biceps emoji */
 .cd-delta.strong { color: #1f9d55; }
 .cd-delta.strong b { font-weight: 800; }
+/* curated videos under «مقاطع»: the same look as «نشاطي» (picture on the right, title on the left), no fade */
+.cur-list { -webkit-mask-image: none; mask-image: none; max-height: none; overflow: visible; }
+.cur-item { width: 100%; text-align: start; font: inherit; color: inherit; }

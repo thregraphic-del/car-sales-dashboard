@@ -784,7 +784,7 @@ export function bindFields(view) {
 function curatedBoxHtml() {
   return `<div id="curBox" class="hidden" style="margin-top:10px">
     <div class="row wrap" style="gap:6px;margin-bottom:8px" id="curChips"></div>
-    <div id="curList" class="stack" style="gap:8px"><p class="tiny muted"><span class="spinner"></span></p></div>
+    <div id="curList" class="stack cur-list" style="gap:8px"><p class="tiny muted"><span class="spinner"></span></p></div>
     <div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="curShare" type="button">＋ شارك فيديو يعجبك</button></div>
   </div>`;
 }
@@ -799,7 +799,7 @@ export function bindCurated(view, { onPick }) {
     chips.innerHTML = [''].concat(data.categories).map((c) => `<button type="button" class="gchip${cat === c ? ' on' : ''}" data-cat="${esc(c)}">${c || 'الكل'}</button>`).join('');
     const list = data.videos.filter((v) => !cat || v.category === cat);
     $('#curList', view).innerHTML = list.length
-      ? list.map((v) => `<button type="button" class="sw-item" data-vid="${esc(v.id)}" style="text-align:start;width:100%"><div style="min-width:0"><b class="en-inline" dir="ltr">${esc(v.title)}</b><div class="tiny muted">${esc(v.channel || '')}${v.category ? ` · ${esc(v.category)}` : ''}</div></div></button>`).join('')
+      ? list.map((v) => `<button type="button" class="video-mini cur-item" data-vid="${esc(v.id)}"><div class="thumb"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy"></div><div style="min-width:0"><div class="en small clamp2" style="font-weight:600" dir="ltr">${esc(v.title)}</div><div class="tiny muted">${esc(v.channel || '')}${v.category ? ` · ${esc(v.category)}` : ''}</div></div></button>`).join('')
       : '<p class="tiny muted">ما فيه مقاطع في هذا التصنيف بعد.</p>';
   };
   const load = async () => {
