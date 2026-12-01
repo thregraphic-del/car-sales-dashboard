@@ -775,6 +775,8 @@ export async function render(view, { segments, params }) {
       <div class="lt-words">${list.map((w) => `<div class="lt-w u-${esc(w.usage || '')}"><b class="en">${esc(w.term)}</b><span>${esc(w.arabic || '')}</span></div>`).join('')}</div>
       <div class="lt-actions"><a class="btn primary sm" href="${href}">🎮 العبها</a><button type="button" class="btn sm" data-back>${actionLabel}</button></div>`, { cls: 'lt-words-card lt-contrast' });
     n.querySelector('[data-back]').addEventListener('click', () => { n.remove(); held = false; player?.play?.(); });
+    // ✕ also carries on with the video (it used to just close the card and stay paused)
+    n.querySelector('.lt-x')?.addEventListener('click', () => { held = false; player?.play?.(); });
   }
   let previewDone = false;
   const previewSet = new Set(); // words announced and not yet heard
