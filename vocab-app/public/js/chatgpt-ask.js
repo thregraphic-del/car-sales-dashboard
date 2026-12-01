@@ -1,6 +1,7 @@
 // 🧠 «اسأل ChatGPT»: a ready message («لخّص لي النص») with the whole text attached is copied, and ChatGPT opens in a new tab
 // (the learner is already signed in there): paste, send, then ask anything about the text. Nothing is sent from our side.
 import { toast, openModal, copyText } from './ui.js';
+import { openLinkApp } from './open-app.js';
 
 /** @param {string[]} lines the text, one sentence per item @param {{onTap?: () => void}} o */
 export async function askChatGpt(lines, { onTap } = {}) {
@@ -14,10 +15,9 @@ export async function askChatGpt(lines, { onTap } = {}) {
     const url = fits ? `https://chatgpt.com/?q=${encodeURIComponent(full)}` : 'https://chatgpt.com/';
     if (fits && body.length <= 3500) {
       // a short text: straight to ChatGPT with the whole message in the box (also copied, in case the box stays empty)
-      const win = window.open(url, '_blank'); // opened first, inside the tap
-      if (win) win.opener = null;
-      copyText(full);
-      toast(win ? '✓ فتحنا ChatGPT والرسالة جاهزة فيه — اضغط إرسال' : 'المتصفح منع فتح ChatGPT — افتحه والصق (الرسالة منسوخة)');
+      copyText(full); // copied first: the app opens without the text, so it is pasted there
+      const opened = openLinkApp(url); // the ChatGPT app first; the website if the app is not there
+      toast(opened ? '✓ فتحنا ChatGPT — الرسالة منسوخة، الصقها واضغط إرسال' : 'المتصفح منع فتح ChatGPT — افتحه والصق (الرسالة منسوخة)');
       return;
     }
     // a long text: the message is copied; one short card pair says what to do, one button opens ChatGPT
