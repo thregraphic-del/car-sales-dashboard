@@ -258,3 +258,15 @@ export async function moveGuestWords(fromId, toId) {
     await run('UPDATE examples SET user_id = ? WHERE user_id = ?', toId, fromId);
   });
 }
+
+/** Copy (not move) the words of another account into this one: the words it already has are left as they are. */
+export async function copyWordsFrom(fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return;
+  await run(
+    `INSERT INTO user_vocabulary (user_id, vocabulary_id, state, user_arabic, saved_at)
+     SELECT ?, vocabulary_id, state, user_arabic, saved_at FROM user_vocabulary
+     WHERE user_id = ? AND state <> 'trashed'
+       AND vocabulary_id NOT IN (SELECT vocabulary_id FROM user_vocabulary WHERE user_id = ?)`,
+    toId, fromId, toId,
+  );
+}

@@ -120,7 +120,7 @@ router.post('/merge', wrap(async (req) => {
     if (err.status === 429) throw err;
     throw httpError(409, 'كلمة المرور غير صحيحة لهذا الحساب.');
   }
-  await auth.moveGuestWords(other.id, req.user.id);
+  await auth.copyWordsFrom(other.id, req.user.id); // a copy: the other account keeps its words
   return { ok: true };
 }));
 
