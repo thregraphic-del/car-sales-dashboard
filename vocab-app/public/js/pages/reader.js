@@ -2260,7 +2260,13 @@ export async function render(view, { segments, params }) {
       dragAt = null;
       strip.classList.remove('drag');
       if (!player?.seek) return;
-      const go = () => { player.seek(t); lastT = null; tick(); };
+      const go = () => {
+        player.seek(t); lastT = null; tick();
+        // the text jumps to the new place (the list keeps its old scroll otherwise)
+        const near = data.lines.filter((l) => (Number(l.start_seconds) || 0) <= t + 0.5).pop();
+        const el = near && linesEl.querySelector(`.line[data-id="${near.id}"]`);
+        if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'auto' }));
+      };
       // a place whose lines are not on screen yet: they are fetched first, so the text follows the video
       const covered = data.lines.some((l) => Math.abs((Number(l.start_seconds) || 0) - t) < 40);
       if (covered) go();
