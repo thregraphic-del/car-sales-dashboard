@@ -377,7 +377,8 @@ export async function lookupWithAi({ word, sentence }) {
     zod: LookupZ,
     maxTokens: 1500,
   });
-  return { ...r, contextual_meaning: r.arabic, arabic: r.arabic_general || r.arabic, similar: cleanSimilar(r.similar), origin: 'ai' };
+  // the meaning of THIS sentence is never saved as the word's general meaning (that caused «take» = «notice»)
+  return { ...r, contextual_meaning: r.arabic, arabic: r.arabic_general || null, similar: cleanSimilar(r.similar), origin: 'ai' };
 }
 
 /* ------------------------------------------------- 3. import enrichment */
