@@ -14,6 +14,7 @@ import { startReminder } from './reminder.js';
 import { startTooltips } from './tooltips.js';
 import { startInfo } from './info.js';
 import './help-video.js';
+import './open-app.js';
 import { socialRow } from './social.js';
 
 const NAV = [
