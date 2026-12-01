@@ -106,6 +106,24 @@ router.post('/verify', wrap(async (req, res) => {
 
 // ✉️ the account's email (for password reset codes)
 router.get('/email', wrap(async (req, res) => (req.user ? { email: await emailOf(req.user.id) } : res.status(401).json({ error: 'سجّل الدخول أولًا.', code: 'auth' }))));
+// 🔀 bring the words of ANOTHER account into the one you are on: its email and password are needed
+router.post('/merge', wrap(async (req) => {
+  if (!req.user || req.user.role === 'guest') throw httpError(401, 'سجّل الدخول أولًا.');
+  const e = String(req.body?.email || '').trim().toLowerCase();
+  const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;
+  if (!owner?.value || Number(owner.value) === req.user.id) throw httpError(404, 'ما لقينا حسابًا بهذا الإيميل.');
+  const holder = await get('SELECT username FROM users WHERE id = ?', Number(owner.value));
+  let other;
+  try {
+    other = await auth.login({ username: holder?.username, password: req.body?.password }, req.ip);
+  } catch (err) {
+    if (err.status === 429) throw err;
+    throw httpError(409, 'كلمة المرور غير صحيحة لهذا الحساب.');
+  }
+  await auth.moveGuestWords(other.id, req.user.id);
+  return { ok: true };
+}));
+
 router.post('/email', wrap(async (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'سجّل الدخول أولًا.', code: 'auth' });
   // An email that belongs to another account: its password opens that account, and the words

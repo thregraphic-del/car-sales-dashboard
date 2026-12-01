@@ -212,6 +212,7 @@ export const api = {
   forgotPassword: (login) => request('POST', '/api/auth/forgot', { login }),
   resetPassword: (body) => request('POST', '/api/auth/reset', body),
   myEmail: () => request('GET', '/api/auth/email'),
+  mergeAccount: (email, password) => request('POST', '/api/auth/merge', { email, password }),
   saveEmail: (email, password) => request('POST', '/api/auth/email', { email, password }),
   myPhone: () => request('GET', '/api/auth/phone'),
   savePhone: (phone) => request('POST', '/api/auth/phone', { phone }),
