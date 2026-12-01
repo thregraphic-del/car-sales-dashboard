@@ -457,13 +457,17 @@ export async function render(view, { params }) {
         const updated = r.results.filter((x) => x.result === 'updated').length;
         toast([added ? `حُفظت ${added} كلمات` : '', updated ? `حُدّثت ${updated}` : ''].filter(Boolean).join(' · ') || 'كلها موجودة عندك ✓');
         await loadGroups();
-        draw();
+        // after saving, the list closes (it comes back only for a new paste)
+        lastPaste = null;
+        result.innerHTML = '';
       } catch (err) {
         toast(err.message);
         draw();
       }
     });
   }
+  // opening a text or video from here: the old list is not shown again when coming back
+  view.addEventListener('click', (e) => { if (e.target.closest?.('a[href^="#/source/"]')) lastPaste = null; });
   // coming back to this page: the list or text pasted a moment ago is shown again
   if (lastPaste && Date.now() - lastPaste.at < 30 * 60 * 1000) renderPreview(lastPaste.p);
   return () => {};
