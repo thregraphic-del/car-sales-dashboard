@@ -1545,7 +1545,7 @@ export async function render(view, { segments, params }) {
     // a part that did not arrive (a dropped request): the whole text is asked for once more
     else if (alive && byIdx.size < total) refresh().catch(() => {});
   };
-  if (partial) loadRest().catch(() => {});
+  const restLoaded = partial ? loadRest().catch(() => {}) : Promise.resolve();
   // merge lines and words of a part of the video into what is on screen
   const mergeLines = (part) => {
     const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
@@ -1706,6 +1706,24 @@ export async function render(view, { segments, params }) {
   }
   // Translations made before the fix could slip to the wrong line (a whole sentence put into
   // its first fragment): such windows are translated again, line by line, and redrawn.
+  // the learner touching the page: background steps wait for a quiet moment
+  let lastTouch = Date.now();
+  for (const ev of ['pointerdown', 'touchstart', 'keydown', 'wheel']) view.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true });
+  const idleFor = async (ms = 3500) => { while (alive && Date.now() - lastTouch < ms) await sleep(700); };
+  // new words found in the background redraw the page at most every 15 s, and only while the learner is not touching it
+  let lastRefresh = 0;
+  let refreshTimer = 0;
+  function refreshSoon() {
+    if (refreshTimer) return;
+    const tryNow = async () => {
+      if (!alive) { refreshTimer = 0; return; }
+      if (Date.now() - lastTouch < 3500) { refreshTimer = setTimeout(tryNow, 2000); return; }
+      refreshTimer = 0;
+      lastRefresh = Date.now();
+      try { await refresh(); } catch { /* the next one */ }
+    };
+    refreshTimer = setTimeout(tryNow, Math.max(0, 15000 - (Date.now() - lastRefresh)));
+  }
   let repairing = false;
   async function repairTranslation() {
     if (repairing || source.is_demo || !ai()) return;
@@ -1724,9 +1742,6 @@ export async function render(view, { segments, params }) {
     setTrNote('');
     if (fixed) { await refresh(); ensureAlignment(); }
   }
-  ensureAlignment();
-  ensureTranslation();
-  if (!missingAr()) repairTranslation();
   // 🌐 «ترجمة أدق»: translate this video again with the newer rules (once, then saved)
   $('#retrBtn', view)?.addEventListener('click', async () => {
     toggleSet(false);
@@ -1741,17 +1756,17 @@ export async function render(view, { segments, params }) {
 
   // 2) Smarter word choice: AI reads the transcript in chunks and adds the
   //    useful words / expressions with their meaning in context.
-  // ⚡ the rest of the words found in the site index arrive in short steps right after opening
-  (async () => {
+  // ⚡ the rest of the words found in the site index arrive in short steps (started by the background lanes below)
+  const indexRest = async () => {
     if (source.is_demo) return;
     try {
       for (let i = 0; alive && i < 40; i++) {
         const r = await api.indexStep(id);
-        if (r.added) await refresh();
+        if (r.added) refreshSoon();
         if (!r.more) break;
       }
     } catch { /* the first words are already there */ }
-  })();
+  };
   let refining = false;
   async function refineWords() {
     if (source.is_demo || source.extractor === 'ai' || !ai()) return;
@@ -1761,7 +1776,7 @@ export async function render(view, { segments, params }) {
       for (let step = 0; alive && step < APP_CONFIG.maxAiSteps; step += 1) {
         const r = await api.refineStep(id);
         if (!alive) return;
-        if (r.added) await refresh();
+        if (r.added) refreshSoon();
         const n = note();
         if (r.done) {
           if (n) n.innerHTML = r.ai_error ? `${esc(r.ai_error)}` : '';
@@ -1779,7 +1794,23 @@ export async function render(view, { segments, params }) {
       /* the dictionary words stay; nothing lost */
     }
   }
-  refineWords();
+  // ⚡ BACKGROUND WORK, two lanes (it used to be five AI loops started at once, fighting over the connections and slowing the
+  // text, the seeking and the page). Nothing starts before the text is on screen, and every step waits while the learner is touching.
+  (async () => {
+    await restLoaded;
+    await sleep(2500);
+    const lane = async (steps) => {
+      for (const step of steps) {
+        if (!alive) return;
+        await idleFor();
+        try { await step(); } catch { /* the next step still runs */ }
+      }
+    };
+    await Promise.all([
+      lane([() => ensureTranslation(), () => ensureAlignment(), () => { if (!missingAr()) return repairTranslation(); return undefined; }]),
+      lane([() => indexRest(), () => refineWords()]),
+    ]);
+  })();
   // 🎯 Today's goal (target from the learner's settings; the count is the words gone through).
   // the goal the learner chose (words that went by / minutes watched / answers) — reached here
   const onGoal = (e) => {
