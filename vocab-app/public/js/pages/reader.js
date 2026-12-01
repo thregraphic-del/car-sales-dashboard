@@ -2578,11 +2578,6 @@ export async function render(view, { segments, params }) {
   const selBar = document.createElement('div');
   selBar.className = 'sel-fab hidden';
   selBar.innerHTML = '<button type="button" class="btn sm" id="keepSel">📌 احفظ في «أفكار»</button>';
-  const explainBtn = document.createElement('button');
-  explainBtn.className = 'btn sm primary';
-  explainBtn.type = 'button';
-  explainBtn.innerHTML = '✨ اشرح';
-  selBar.append(explainBtn);
   document.body.append(selBar);
   let selection = null;
   const hideExplain = () => selBar.classList.add('hidden');
@@ -2603,8 +2598,7 @@ export async function render(view, { segments, params }) {
     const picked = text.replace(/[\u0600-\u06FF\u0750-\u077F]+[^A-Za-z]*/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
     const en = covered.length > 1 ? covered.map((l) => l.text).join(' ') : (picked.length >= 2 ? picked : covered[0]?.text || text);
     selection = { text: picked || text, en, lineId: ids[0], t: Math.floor(Number(covered[0]?.start_seconds) || 0), ar: covered.map((l) => l.text_ar || '').filter(Boolean).join(' ') };
-    explainBtn.classList.toggle('hidden', text.length > 300);
-    selBar.style.top = `${Math.max(8, r.top + window.scrollY - 46)}px`;
+    selBar.style.top = `${Math.max(8, r.bottom + window.scrollY + 10)}px`; // under the selected text
     selBar.style.left = `${Math.max(8, Math.min(window.innerWidth - 290, r.left + window.scrollX))}px`;
     selBar.classList.remove('hidden');
     return undefined;
@@ -2624,45 +2618,6 @@ export async function render(view, { segments, params }) {
       window.getSelection()?.removeAllRanges();
       toast('📌 انحفظت في «أفكار»');
     } catch (err) { toast(err.message); }
-  });
-  explainBtn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  explainBtn.addEventListener('click', async () => {
-    if (!selection) return;
-    hideExplain();
-    const { text, lineId } = selection;
-    openModal(`<div class="stack"><b class="en" dir="ltr">${esc(text)}</b><p class="small muted"><span class="spinner"></span> الذكاء الاصطناعي يشرح…</p></div>`);
-    const box = document.querySelector('.modal .stack') || document.querySelector('.modal');
-    try {
-      const r = await api.explain(text, lineId);
-      const words = r.key_words || [];
-      box.innerHTML = `
-        <b class="en" dir="ltr" style="font-size:18px">${esc(text)}</b>
-        <p style="font-size:17px;margin:0">${esc(r.arabic)}</p>
-        <p class="small ink-2" style="margin:0">${esc(r.explanation)}</p>
-        ${r.simple_english ? `<p class="small en" dir="ltr" style="margin:0">${esc(r.simple_english)}</p>` : ''}
-        ${r.grammar_note ? `<p class="tiny muted" style="margin:0">📝 ${esc(r.grammar_note)}</p>` : ''}
-        ${words.length ? `<div class="stack" style="gap:8px"><b class="small">كلمات مفيدة</b>${words.map((w, i) => `
-          <div class="row between" style="gap:8px"><div><b class="en">${esc(w.term)}</b> ${levelChip(w.level)} <span class="small ink-2">${esc(w.arabic)}</span>
-            ${w.note ? `<div class="tiny muted">${esc(w.note)}</div>` : ''}</div>
-            <button class="btn sm" data-ai-save="${i}">حفظ</button></div>`).join('')}</div>` : ''}
-        <p class="tiny muted" style="margin:0">✨ OpenRouter · ${esc(state.config.ai.model || '')}</p>`;
-      box.querySelectorAll('[data-ai-save]').forEach((b) => b.addEventListener('click', async () => {
-        b.disabled = true;
-        try {
-          const w = words[Number(b.dataset.aiSave)];
-          const info = await api.lookup({ word: w.term, line_id: lineId });
-          if (!info.found) throw new Error('ما قدرنا نحفظ هذي الكلمة.');
-          await api.saveWord(info.vocabulary_id, info.occurrence_id || undefined);
-          b.textContent = '✓ محفوظة';
-          refresh();
-        } catch (err) {
-          b.disabled = false;
-          toast(err.message);
-        }
-      }));
-    } catch (err) {
-      box.innerHTML = `<b class="en" dir="ltr">${esc(text)}</b><div class="alert" role="alert">${esc(err.message)}</div>`;
-    }
   });
 
   $('#arToggle', view).addEventListener('change', (e) => {
