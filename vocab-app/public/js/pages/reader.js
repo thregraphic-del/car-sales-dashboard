@@ -2655,6 +2655,7 @@ export async function render(view, { segments, params }) {
       btn.classList.remove('is-busy');
       btn.classList.add('is-done');
       btn.textContent = '✓ انحفظت في «أفكار»';
+      toast('📌 انحفظت في «أفكار»'); // the notice stays (it was dropped by mistake when the button got its own feedback)
       setTimeout(() => { hideExplain(); btn.classList.remove('is-done'); btn.textContent = '📌 احفظ في «أفكار»'; }, 900);
     } catch (err) {
       btn.classList.remove('is-busy');
