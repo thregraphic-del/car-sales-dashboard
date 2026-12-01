@@ -74,12 +74,15 @@ function loadYouTubeApi() {
 /** Real YouTube player (IFrame API). onState(playing) is called on play/pause/seek. */
 async function youtubePlayer(el, videoId, start, onState = () => {}) {
   const YT = await loadYouTubeApi();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    // if the player never reports ready (a phone or network that blocks it), show the fallback instead of a black box
+    const timer = setTimeout(() => reject(new Error('YouTube player not ready')), 10000);
     const p = new YT.Player(el, {
       videoId,
       playerVars: { playsinline: 1, autoplay: 1, rel: 0, modestbranding: 1, start: Math.floor(start || 0), cc_load_policy: 0 },
       events: {
         onReady: () => {
+          clearTimeout(timer);
           // ▶ starts by itself; if the phone blocks sound, it plays muted and offers «شغّل الصوت»
           try { p.playVideo(); p.unMute?.(); p.setVolume?.(100); } catch { /* ignore */ }
           // 🔇 phones may block the sound start, or start the video muted on their own (iPhone):
