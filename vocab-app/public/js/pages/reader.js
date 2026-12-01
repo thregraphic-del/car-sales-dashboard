@@ -1506,11 +1506,13 @@ export async function render(view, { segments, params }) {
     const total = data.source.total_lines || 0;
     const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
     const seenOcc = new Set(data.items.map((i) => i.occurrence_id));
+    let loadFails = 0;
     const have = () => { for (let i = 0; i < total; i += 1) if (!byIdx.has(i)) return i; return -1; };
     while (alive) {
       const from = have();
       if (from < 0) break;
-      const part = await api.source(id, { from, to: from + 299 });
+      let part;
+      try { part = await api.source(id, { from, to: from + 299 }); } catch { if (++loadFails > 5) break; await sleep(2000); continue; } // the same part again, a few times
       for (const l of part.lines || []) byIdx.set(l.idx, l);
       for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
       data.marks = [...(data.marks || []), ...(part.marks || [])];
@@ -1523,6 +1525,18 @@ export async function render(view, { segments, params }) {
     if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
   };
   if (partial) loadRest().catch(() => {});
+  // merge lines and words of a part of the video into what is on screen
+  const mergeLines = (part) => {
+    const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
+    for (const l of part.lines || []) byIdx.set(l.idx, l);
+    const seenOcc = new Set(data.items.map((i) => i.occurrence_id));
+    for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
+    data.marks = [...(data.marks || []), ...(part.marks || [])];
+    data.lines = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
+    timeline = buildTimeline(data.lines, syncShift);
+    drawLines();
+    drawSide();
+  };
   // the words of the rest of the video, in steps, in the background (the page is already open)
   const finishWords = async () => {
     for (let i = 0; alive && i < 400; i += 1) {
@@ -2246,7 +2260,12 @@ export async function render(view, { segments, params }) {
       const t = dragAt * durOf();
       dragAt = null;
       strip.classList.remove('drag');
-      if (player?.seek) { player.seek(t); lastT = null; tick(); }
+      if (!player?.seek) return;
+      const go = () => { player.seek(t); lastT = null; tick(); };
+      // a place whose lines are not on screen yet: they are fetched first, so the text follows the video
+      const covered = data.lines.some((l) => Math.abs((Number(l.start_seconds) || 0) - t) < 40);
+      if (covered) go();
+      else api.source(id, { at: t }).then((part) => { mergeLines(part); go(); }).catch(go);
     };
     bar.addEventListener('pointerup', end);
     bar.addEventListener('pointercancel', end);
@@ -2323,9 +2342,13 @@ export async function render(view, { segments, params }) {
       if (isVideo && Number.isFinite(t) && t > 3) localStorage.setItem(posKey, JSON.stringify({ t: Math.round(t), at: Date.now() }));
     } catch { /* storage off or full: the server copy still works */ }
   };
+  let srvPosTimer = 0;
   const localPosTick = (on) => {
     if (on && !posTimer) posTimer = setInterval(writeLocalPos, 10000);
     if (!on && posTimer) { clearInterval(posTimer); posTimer = 0; writeLocalPos(); }
+    // the place also goes to the server every 30 s while playing: another device (iPad, phone) resumes from it
+    if (on && !srvPosTimer) srvPosTimer = setInterval(() => saveProgress(), 30000);
+    if (!on && srvPosTimer) { clearInterval(srvPosTimer); srvPosTimer = 0; }
   };
   // ⏱ today's minutes: the seconds the video really played, counted here and sent once per pause (no timer, no per-second calls)
   let watchFrom = null; let watchPending = 0;
