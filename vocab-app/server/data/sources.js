@@ -369,6 +369,25 @@ export async function sourceView(sourceId, userId, range = null) {
   const marks = occ
     .filter((o) => o.char_start !== null && (o.suggested || o.user_state === 'saved'))
     .map((o) => ({ line_id: o.line_id, start: o.char_start, end: o.char_end, vocabulary_id: o.vocabulary_id, occurrence_id: o.id, state: o.user_state || null, light: o.suggested && o.rank >= 1000, usage: usageOf(o.term, o.level) }));
+  // every line where a word the learner saved appears gets its color (not only the line it was first found on)
+  const savedWords = await all(
+    `SELECT v.id AS vocabulary_id, v.term, v.item_type, v.part_of_speech FROM user_vocabulary uv
+     JOIN vocabulary v ON v.id = uv.vocabulary_id WHERE uv.user_id = ? AND uv.state = 'saved' LIMIT 1500`,
+    userId,
+  );
+  if (savedWords.length && lines.length) {
+    const have = new Set(marks.map((m) => `${m.line_id}:${m.vocabulary_id}`));
+    for (const w of savedWords) {
+      const find = spanFinder(w.term, { pos: w.part_of_speech, type: w.item_type });
+      // a quick check first (the start of the word must be in the line), then the exact match
+      const stem = String(w.term || '').toLowerCase().slice(0, Math.max(3, String(w.term || '').length - 2));
+      for (const l of lines) {
+        if (have.has(`${l.id}:${w.vocabulary_id}`) || !l.text.toLowerCase().includes(stem)) continue;
+        const sp = find(l.text);
+        if (sp) marks.push({ line_id: l.id, start: sp.start, end: sp.end, vocabulary_id: w.vocabulary_id, occurrence_id: null, state: 'saved', light: false, usage: null });
+      }
+    }
+  }
   const seen = new Set();
   const ex = await examplesFor([...new Set(occ.map((o) => o.vocabulary_id))], userId);
   const ref = sourceRef(source);
