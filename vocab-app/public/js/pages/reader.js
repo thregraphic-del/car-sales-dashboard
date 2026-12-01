@@ -1512,7 +1512,7 @@ export async function render(view, { segments, params }) {
       const from = have();
       if (from < 0) break;
       let part;
-      try { part = await api.source(id, { from, to: from + 299 }); } catch { if (++loadFails > 5) break; await sleep(2000); continue; } // the same part again, a few times
+      try { part = await api.source(id, { from, to: from + 1499 }); } catch { if (++loadFails > 5) break; await sleep(2000); continue; } // the same part again, a few times
       for (const l of part.lines || []) byIdx.set(l.idx, l);
       for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
       data.marks = [...(data.marks || []), ...(part.marks || [])];
@@ -1520,7 +1520,6 @@ export async function render(view, { segments, params }) {
       timeline = buildTimeline(data.lines, syncShift);
       drawLines();
       drawSide();
-      await sleep(150);
     }
     if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
   };
