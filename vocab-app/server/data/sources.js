@@ -343,11 +343,21 @@ export function sourceRef(s) {
 }
 
 /** Everything the reader needs: lines, word marks and the suggested list. */
-export async function sourceView(sourceId, userId) {
+// range: { from, to } line numbers — only those lines (and their words) are sent; the page asks for the rest in steps
+export async function sourceView(sourceId, userId, range = null) {
   const source = await getSource(sourceId, userId);
   if (!source) throw httpError(404, 'ما لقينا هذا المقطع.');
-  const lines = await sourceLines(sourceId);
-  const occ = await all(
+  const allLines = await sourceLines(sourceId);
+  if (range && range.atSec !== undefined) {
+    // a window around the second the learner stopped at (about 20 lines before, 80 after)
+    let c = 0;
+    allLines.forEach((l, i) => { if ((l.start_seconds ?? 0) <= range.atSec) c = i; });
+    range = { from: Math.max(0, c - 20), to: c + 80 };
+  }
+  const lines = range ? allLines.filter((l) => l.idx >= range.from && l.idx <= range.to) : allLines;
+  source.total_lines = allLines.length;
+  const inRange = new Set(lines.map((l) => l.id));
+  const occAll = await all(
     `SELECT o.*, v.term, v.item_type, v.part_of_speech, v.level, v.band, v.pronunciation, v.arabic AS arabic_general, v.simple_english,
        v.similar_json, v.topic, uv.id AS uv_id, uv.state AS user_state, uv.user_arabic, uv.source_id AS uv_source_id
      FROM occurrences o JOIN vocabulary v ON v.id = o.vocabulary_id
@@ -355,6 +365,7 @@ export async function sourceView(sourceId, userId) {
      WHERE o.source_id = ? ORDER BY o.rank, o.id`,
     userId, sourceId,
   );
+  const occ = range ? occAll.filter((o) => inRange.has(o.line_id)) : occAll;
   const marks = occ
     .filter((o) => o.char_start !== null && (o.suggested || o.user_state === 'saved'))
     .map((o) => ({ line_id: o.line_id, start: o.char_start, end: o.char_end, vocabulary_id: o.vocabulary_id, occurrence_id: o.id, state: o.user_state || null, light: o.suggested && o.rank >= 1000, usage: usageOf(o.term, o.level) }));

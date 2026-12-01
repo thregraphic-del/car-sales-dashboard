@@ -286,9 +286,16 @@ export async function render(view, { segments, params }) {
   const copy = await readSourceCache(cacheKey);
   const fromCache = !!copy;
   let data;
+  let partial = false; // only the part around the learner's place came; the rest follows in steps
   try {
     if (copy) data = dedupeLines(copy);
-    else { data = dedupeLines(await api.source(id)); writeSourceCache(cacheKey, data); }
+    else {
+      let at = 0;
+      try { at = Number(localStorage.getItem(`lt.pos.${id}`)) || 0; } catch { /* no storage */ }
+      data = dedupeLines(await api.source(id, { at }));
+      partial = (data.source.total_lines || 0) > data.lines.length;
+      if (!partial) writeSourceCache(cacheKey, data);
+    }
   } catch (err) {
     view.innerHTML = emptyState('🔎', 'ما لقينا هذا المقطع', err.message, '<a class="btn" href="#/add">أضف مصدرًا</a>');
     return;
@@ -1491,6 +1498,28 @@ export async function render(view, { segments, params }) {
     refreshStats();
   };
   if (fromCache) refresh().catch(() => {}); // the server's version, quietly, after the page is on screen
+  // the rest of the video, in steps, while the learner watches (the page does not wait for it)
+  const loadRest = async () => {
+    const total = data.source.total_lines || 0;
+    const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
+    const seenOcc = new Set(data.items.map((i) => i.occurrence_id));
+    const have = () => { for (let i = 0; i < total; i += 1) if (!byIdx.has(i)) return i; return -1; };
+    while (alive) {
+      const from = have();
+      if (from < 0) break;
+      const part = await api.source(id, { from, to: from + 299 });
+      for (const l of part.lines || []) byIdx.set(l.idx, l);
+      for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
+      data.marks = [...(data.marks || []), ...(part.marks || [])];
+      data.lines = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
+      timeline = buildTimeline(data.lines, syncShift);
+      drawLines();
+      drawSide();
+      await sleep(150);
+    }
+    if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
+  };
+  if (partial) loadRest().catch(() => {});
 
   await loadMastered(); // only does anything when «أخفِ الكلمات المتقنة» is on
   drawLines();

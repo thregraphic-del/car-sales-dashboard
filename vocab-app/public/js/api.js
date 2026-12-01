@@ -123,7 +123,7 @@ export const api = {
   analyzeArticle: (url) => request('POST', '/api/sources/article', { url }),
   analyzeText: (text, title) => request('POST', '/api/sources/text', { text, title }),
   sources: () => request('GET', '/api/sources'),
-  source: (id) => request('GET', `/api/sources/${id}`),
+  source: (id, opts) => request('GET', `/api/sources/${id}${opts?.at !== undefined ? `?at=${Number(opts.at) || 0}` : opts?.from !== undefined ? `?from=${opts.from}&to=${opts.to}` : ''}`),
   watchStatus: () => request('GET', '/api/watch'),
   watchReport: (seconds, keepalive = false) => fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }), keepalive }).catch(() => {}),
   subscription: () => request('GET', '/api/subscription'),

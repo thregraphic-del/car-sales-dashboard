@@ -59,7 +59,10 @@ router.get('/:id', wrap(async (req) => {
   const id = idParam(req);
   // the owner is not limited; everyone else: a new clip only while today's minutes are left
   if (!isOwner(req) && !(await canOpenClip(req.userId))) throw httpError(403, 'خلصت مشاهدة اليوم (١٠ دقايق للحساب المجاني). اشترك عشان تكمل، أو ارجع بكرة.');
-  const v = await sources.sourceView(id, req.userId);
+  const q = req.query || {};
+  const range = q.at !== undefined ? { atSec: Math.max(0, Number(q.at) || 0) }
+    : q.from !== undefined && q.to !== undefined ? { from: Math.max(0, Number(q.from) || 0), to: Math.max(0, Number(q.to) || 0) } : null;
+  const v = await sources.sourceView(id, req.userId, range);
   return { ...v, source: { ...v.source, ar2en: await service.sourceAr2en(id) } }; // an Arabic video still being translated to English
 }));
 router.delete('/:id', wrap(async (req) => {
