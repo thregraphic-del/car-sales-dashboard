@@ -145,9 +145,10 @@ router.post('/email', wrap(async (req, res) => {
       throw httpError(409, 'كلمة المرور غير صحيحة لهذا الإيميل.');
     }
     if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
-    await auth.moveGuestWords(req.user.id, user.id);
+    // the learner's choice: merge (their words are copied to that account) or just switch (nothing is touched)
+    if (req.body?.merge === true) await auth.copyWordsFrom(req.user.id, user.id);
     await startSession(res, user);
-    return { ok: true, email: e, switched: true };
+    return { ok: true, email: e, switched: true, merged: req.body?.merge === true };
   }
   return { ok: true, email: await setEmail(req.user.id, req.body?.email) };
 }));
