@@ -1524,6 +1524,8 @@ export async function render(view, { segments, params }) {
       drawSide();
     }
     if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
+    // a part that did not arrive (a dropped request): the whole text is asked for once more
+    else if (alive && byIdx.size < total) refresh().catch(() => {});
   };
   if (partial) loadRest().catch(() => {});
   // merge lines and words of a part of the video into what is on screen
