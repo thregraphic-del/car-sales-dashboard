@@ -21,6 +21,7 @@ import { openWordPanel, closeWordPanel, isPanelOpen, bindSpeech, celebrateGoal }
 import { tokenize, quickTier, normalizeArabic } from '../shared/text.js';
 import { buildTimeline, positionAt, steadyPosition, wordIndexByChar, dedupeLines, speechEnd } from '../shared/sync.js';
 import { refreshStats } from '../app.js';
+import { readSourceCache, writeSourceCache } from '../source-cache.js';
 import { APP_CONFIG } from '../config.js';
 import { speak, stop as stopSpeech } from '../audio.js';
 import { attachGrammar } from '../grammar-mode.js';
@@ -280,9 +281,14 @@ export async function render(view, { segments, params }) {
   // 🔒 the full summary and the periodic recaps are owner-only and off unless she switched them on (they spend AI credit)
   const paid = (state.config || await api.config().catch(() => null))?.paid || { summary: false, recap: false };
   const id = Number(segments[1]);
+  // the copy kept on this phone opens at once; the server's version replaces it in the background
+  const cacheKey = `${state.user?.id || 0}:${id}`;
+  const copy = await readSourceCache(cacheKey);
+  const fromCache = !!copy;
   let data;
   try {
-    data = dedupeLines(await api.source(id));
+    if (copy) data = dedupeLines(copy);
+    else { data = dedupeLines(await api.source(id)); writeSourceCache(cacheKey, data); }
   } catch (err) {
     view.innerHTML = emptyState('🔎', 'ما لقينا هذا المقطع', err.message, '<a class="btn" href="#/add">أضف مصدرًا</a>');
     return;
@@ -1470,6 +1476,7 @@ export async function render(view, { segments, params }) {
 
   const refresh = async () => {
     data = dedupeLines(await api.source(id));
+    writeSourceCache(cacheKey, data);
     noteKnown?.();
     if (autoSaveAll) {
       const later = data.items.filter((it) => !it.user_state && newSet.has(it.vocabulary_id));
@@ -1483,6 +1490,7 @@ export async function render(view, { segments, params }) {
     drawSide();
     refreshStats();
   };
+  if (fromCache) refresh().catch(() => {}); // the server's version, quietly, after the page is on screen
 
   await loadMastered(); // only does anything when «أخفِ الكلمات المتقنة» is on
   drawLines();
