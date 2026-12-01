@@ -3735,3 +3735,6 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* the «احفظ في أفكاري» button under a selected passage: tiffany, white text and a pin */
 .sel-fab { background: transparent; border: 0; box-shadow: none; padding: 0; }
 .sel-keep { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 14px; padding: 10px 16px; background: var(--tiffany, #0ABAB5); color: #fff; font: inherit; font-weight: 700; font-size: 14px; box-shadow: 0 6px 18px rgba(10,186,181,.35); cursor: pointer; }
+
+/* the «احفظ في أفكاري» button: a fixed place above the tabs (it does not move with the text) */
+.sel-fab { position: fixed !important; left: 50% !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important; transform: translateX(-50%); z-index: 90; }

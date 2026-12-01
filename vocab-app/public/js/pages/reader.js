@@ -2607,6 +2607,8 @@ export async function render(view, { segments, params }) {
   selBar.className = 'sel-fab hidden';
   selBar.innerHTML = '<button type="button" class="sel-keep" id="keepSel">📌 احفظ في «أفكار»</button>';
   document.body.append(selBar);
+  // a tap on the button must not clear the selection first (it took two taps before)
+  for (const ev of ['mousedown', 'pointerdown', 'touchstart']) selBar.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   let selection = null;
   const hideExplain = () => selBar.classList.add('hidden');
   const lineOf = (node) => (node && linesEl.contains(node) ? (node.nodeType === 1 ? node : node.parentElement)?.closest('.line') : null);
@@ -2626,8 +2628,7 @@ export async function render(view, { segments, params }) {
     const picked = text.replace(/[\u0600-\u06FF\u0750-\u077F]+[^A-Za-z]*/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
     const en = covered.length > 1 ? covered.map((l) => l.text).join(' ') : (picked.length >= 2 ? picked : covered[0]?.text || text);
     selection = { text: picked || text, en, lineId: ids[0], t: Math.floor(Number(covered[0]?.start_seconds) || 0), ar: covered.map((l) => l.text_ar || '').filter(Boolean).join(' ') };
-    selBar.style.top = `${Math.max(8, r.bottom + window.scrollY + 10)}px`; // under the selected text
-    selBar.style.left = `${Math.max(8, Math.min(window.innerWidth - 290, r.left + window.scrollX))}px`;
+    // a fixed place (above the tabs), not moving with the text
     selBar.classList.remove('hidden');
     return undefined;
   }, 10);
