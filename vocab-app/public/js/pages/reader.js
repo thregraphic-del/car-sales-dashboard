@@ -1236,6 +1236,23 @@ export async function render(view, { segments, params }) {
   // Focus mode stays on — only the ✕ / shrink button takes the learner back.
   const onFsChange = () => { if (focusFs && !document.fullscreenElement) focusFs = false; };
   document.addEventListener('fullscreenchange', onFsChange);
+  // Turning the iPad (or leaving/entering full screen) while the screen is expanded: Safari changes the page size late and may
+  // leave the old scroll position, so the page showed an empty cream screen. The layout is set again a few times after the turn.
+  const settleLayout = () => {
+    if (!document.body.classList.contains('reader-focus')) return;
+    for (const ms of [150, 500, 1100]) {
+      setTimeout(() => {
+        if (!view.isConnected) return;
+        window.scrollTo(0, 0);
+        try { applySplit(splitPct); } catch { /* not ready */ } // the video/transcript split is measured again for the new size
+        window.dispatchEvent(new Event('resize'));
+        placeFloat?.();
+      }, ms);
+    }
+  };
+  window.addEventListener('orientationchange', settleLayout);
+  document.addEventListener('fullscreenchange', settleLayout);
+  try { screen.orientation?.addEventListener('change', settleLayout); } catch { /* old browser */ }
   // Draggable divider: bigger video ↔ more transcript (remembered).
   const mainEl = $('.reader-main', view);
   const applySplit = (pct) => {
@@ -2909,6 +2926,9 @@ export async function render(view, { segments, params }) {
     window.removeEventListener('resize', onResize);
     cancelGap();
     document.removeEventListener('fullscreenchange', onFsChange);
+    window.removeEventListener('orientationchange', settleLayout);
+    document.removeEventListener('fullscreenchange', settleLayout);
+    try { screen.orientation?.removeEventListener('change', settleLayout); } catch { /* old browser */ }
     setFocus(false);
     selBar.remove();
     clearInterval(syncTimer);

@@ -20,5 +20,9 @@ The site runs on a credit-based Netlify plan. Running out of credits takes the w
 6. AI results (word levels, word forms, translations) are computed once, saved, and reused for
    everyone — never recomputed.
 
+7. **Before every push to the preview, run `npm test` AND `npm run ui-check`** (the second opens the main pages at phone, tablet
+   (upright and sideways) and desktop sizes and fails on a page error, sideways scrolling, an empty page, or a cut-off transcript).
+   A fix is only «done» after it was seen working in a real browser (Playwright is installed), not just after the tests.
+
 ## Handoff
 `HANDOFF.md` = the full project summary (rules, stack, keys without values, pages, current batch). Read it first in a new chat.
