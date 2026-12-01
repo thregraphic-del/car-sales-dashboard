@@ -3738,3 +3738,8 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 
 /* the «احفظ في أفكاري» button: a fixed place above the tabs (it does not move with the text) */
 .sel-fab { position: fixed !important; left: 50% !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important; transform: translateX(-50%); z-index: 90; }
+
+/* pressing «احفظ في أفكاري» shows it at once: darker while saving, then «✓ انحفظت» */
+.sel-keep:active { background: #078a86; transform: scale(.97); }
+.sel-keep.is-busy { background: #078a86; opacity: .85; }
+.sel-keep.is-done { background: #0B7F7B; }

@@ -2640,15 +2640,25 @@ export async function render(view, { segments, params }) {
     if (!window.getSelection()?.toString().trim()) setTimeout(hideExplain, 150);
   });
   selBar.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  selBar.querySelector('#keepSel').addEventListener('click', async () => {
+  selBar.querySelector('#keepSel').addEventListener('click', async (e) => {
     if (!selection) return;
-    hideExplain();
+    const btn = e.currentTarget;
     const { en, t, ar } = selection;
+    // the press is shown at once: darker, then «✓ انحفظت» for a moment, then the bar closes
+    btn.classList.add('is-busy');
+    btn.textContent = '… نحفظ';
     try {
       await api.keepClip(id, t, en, ar);
       window.getSelection()?.removeAllRanges();
-      toast('📌 انحفظت في «أفكار»');
-    } catch (err) { toast(err.message); }
+      btn.classList.remove('is-busy');
+      btn.classList.add('is-done');
+      btn.textContent = '✓ انحفظت في «أفكار»';
+      setTimeout(() => { hideExplain(); btn.classList.remove('is-done'); btn.textContent = '📌 احفظ في «أفكار»'; }, 900);
+    } catch (err) {
+      btn.classList.remove('is-busy');
+      btn.textContent = '📌 احفظ في «أفكار»';
+      toast(err.message);
+    }
   });
 
   $('#arToggle', view).addEventListener('change', (e) => {
