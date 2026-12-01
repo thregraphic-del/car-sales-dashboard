@@ -8,7 +8,7 @@ import * as auth from '../services/auth.js';
 import { publicUser, getUser } from '../data/users.js';
 import { httpError } from '../lib/errors.js';
 import { get } from '../db/index.js';
-import { signupAllowed, verifyRequired, startVerify, isPendingVerify, checkVerify } from '../services/signup.js';
+import { signupAllowed, verifyRequired, startVerify, isPendingVerify, checkVerify, releaseStalePending } from '../services/signup.js';
 import { setEmail, emailOf, setPhone, phoneOf, sendResetCode, resetWithCode } from '../services/recovery.js';
 
 const router = Router();
@@ -39,6 +39,7 @@ router.post('/register', wrap(async (req, res) => {
   // An email that already has an account: if the password written is that account's password, the
   // learner is signed in to it (e.g. the same account on a second phone). Otherwise nothing is created.
   const existingEmail = String(req.body?.email || '').trim().toLowerCase();
+  await releaseStalePending(existingEmail); // an address held by an old unconfirmed sign-up is free again
   const owner = existingEmail ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${existingEmail}`) : null;
   if (owner?.value) {
     const holder = await get('SELECT username FROM users WHERE id = ?', Number(owner.value));
@@ -129,6 +130,7 @@ router.post('/email', wrap(async (req, res) => {
   // An email that belongs to another account: its password opens that account, and the words
   // of this one move to it. Without the password nothing changes.
   const e = String(req.body?.email || '').trim().toLowerCase();
+  await releaseStalePending(e);
   const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;
   const holder = owner?.value && Number(owner.value) !== req.user.id ? await get('SELECT username FROM users WHERE id = ?', Number(owner.value)) : null;
   if (holder?.username) {

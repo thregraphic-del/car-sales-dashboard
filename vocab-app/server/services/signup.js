@@ -52,3 +52,26 @@ export async function checkVerify(userId, code) {
   await del(`verify:${userId}`);
   return true;
 }
+
+/**
+ * An email held by a sign-up that was never confirmed (its 30-minute code has expired, and the account
+ * has no words) is set free, so a half-finished try never blocks the address.
+ */
+export async function releaseStalePending(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return false;
+  const owner = Number(await val(`email-user:${e}`));
+  if (!owner) return false;
+  const raw = await val(`verify:${owner}`);
+  if (!raw) return false; // confirmed (or never needed a code): a real account
+  let exp = 0;
+  try { exp = Number(JSON.parse(raw).exp) || 0; } catch { /* unreadable: treated as expired */ }
+  if (exp > Date.now()) return false; // the code is still valid: the person may be typing it right now
+  const words = await get("SELECT COUNT(*) AS n FROM user_vocabulary WHERE user_id = ?", owner);
+  if (Number(words?.n) > 0) return false;
+  await del(`verify:${owner}`);
+  await del(`email-user:${e}`);
+  await del(`email:${owner}`);
+  await run("DELETE FROM users WHERE id = ? AND role <> 'admin'", owner);
+  return true;
+}
