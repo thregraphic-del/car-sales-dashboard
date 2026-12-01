@@ -3728,3 +3728,6 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* a filter is on: an orange dot on its button (so the filter is never on unnoticed) */
 .wd-tools .wd-t, .wd-t { position: relative; }
 .wd-tools .wd-t.set::after, .wd-t.set::after { content: ''; position: absolute; top: 6px; inset-inline-end: 6px; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px var(--surface, #fff); }
+
+/* a background job (upload, reading): shown above the tabs on every page; tap to practise meanwhile */
+.bg-job { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 90; border: 0; border-radius: 16px; padding: 11px 14px; background: var(--accent, #0f766e); color: #fff; font-weight: 700; font-size: 13.5px; line-height: 1.4; font-family: inherit; text-align: start; box-shadow: 0 8px 22px rgba(0,0,0,.18); cursor: pointer; }
