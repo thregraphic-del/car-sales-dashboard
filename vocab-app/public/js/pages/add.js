@@ -2,6 +2,7 @@
 import { bindMyVideos } from '../my-videos.js';
 import { bindMyTexts } from '../my-texts.js';
 import { api } from '../api.js';
+import { startJob } from '../bg-jobs.js';
 import { state, loadGroups } from '../state.js';
 import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal, closeModal } from '../ui.js';
 import { groupPickerHtml, bindGroupPicker } from '../components.js';
@@ -34,6 +35,9 @@ const PASTE_HELP = new Set(['no_captions', 'blocked', 'service_limit', 'fetch_fa
 const srcKey = () => `add.sources.${state.user?.id || 'me'}`; // per account on a shared device
 // mostly Arabic words (a text to translate to English), not an English text or a word list
 const isArabicProse = (s) => { const ar = (String(s).match(/[\u0600-\u06FF]/g) || []).length; const en = (String(s).match(/[A-Za-z]/g) || []).length; return ar >= 12 && ar > en * 1.5 && String(s).trim().split(/\s+/).length >= 6; };
+
+// the last pasted list/text, kept so coming back to this page shows it again (no reload needed)
+let lastPaste = null;
 
 export async function render(view, { params }) {
   let cached = [];
@@ -267,6 +271,7 @@ export async function render(view, { params }) {
     try {
       const pasted = input.value;
       const preview = await api.importPreview(pasted, true);
+      lastPaste = { p: preview, text: pasted, at: Date.now() };
       stop();
       status.innerHTML = '';
       renderPreview(preview);
@@ -300,16 +305,28 @@ export async function render(view, { params }) {
 
   // The words are already on the screen; the text is kept in «نصوصي» after them (the page stays open).
   async function saveTextLater(text) {
+    const job = startJob('نحفظ النص');
     try {
       const r = await api.importText(text);
       if (!r.source) return;
       refreshLists();
       status.innerHTML = `<div class="card source-ready" style="margin-top:14px">
         <div class="row" style="gap:12px"><div><b>نصك انحفظ في «نصوصي»</b>
-        <div class="small ink-2">${r.source.items} كلمة مقترحة</div></div></div>
+        <div class="small ink-2">${r.source.items} كلمة مقترحة · الترجمة تكمل بالخلفية</div></div></div>
         <a class="btn sm primary" href="#/source/${r.source.id}">افتح ←</a></div>`;
+      // the translation of the text goes on in the background (line by line, in steps)
+      const tr = startJob('نترجم النص');
+      try {
+        for (let i = 0; i < 80; i += 1) {
+          const t = await api.translateStep(r.source.id);
+          if (t.complete) break;
+          await new Promise((res) => setTimeout(res, 400));
+        }
+      } catch { /* the text stays; the reader translates when opened */ } finally { tr.done(); }
     } catch {
       status.innerHTML = '<div class="alert" style="margin-top:14px"><b>ما انحفظ النص في «نصوصي». الصقه مرة ثانية.</b></div>';
+    } finally {
+      job.done();
     }
   }
 
@@ -447,5 +464,7 @@ export async function render(view, { params }) {
       }
     });
   }
+  // coming back to this page: the list or text pasted a moment ago is shown again
+  if (lastPaste && Date.now() - lastPaste.at < 30 * 60 * 1000) renderPreview(lastPaste.p);
   return () => {};
 }
