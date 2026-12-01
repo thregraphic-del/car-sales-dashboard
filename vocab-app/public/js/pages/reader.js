@@ -771,6 +771,7 @@ export async function render(view, { segments, params }) {
     list.forEach((w) => shown.add(w.vocabulary_id));
     saveShown();
     selfPause(); player?.pause?.();
+    held = true; // the video stays stopped (no automatic restart, repeat or shadowing) until ✕ or «عد للمقطع»
     const href = `#/practice?${new URLSearchParams({ source: id, title: source.title.slice(0, 40), mode: 'quiz', vids: list.map((w) => w.vocabulary_id).join(','), n: Date.now() })}`;
     const n = popNote(`<div class="lt-title">${title}</div>
       <div class="lt-words">${list.map((w) => `<div class="lt-w u-${esc(w.usage || '')}"><b class="en">${esc(w.term)}</b><span>${esc(w.arabic || '')}</span></div>`).join('')}</div>
