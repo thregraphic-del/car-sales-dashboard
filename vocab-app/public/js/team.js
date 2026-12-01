@@ -24,7 +24,7 @@ export function teamCardHtml(cfg) {
   return `<div class="card stack tm-card" style="grid-column:1/-1">
     <b>تواصل معنا</b>
     ${rows.length ? `<div class="tm-contacts">${rows.join('')}</div>` : (cfg.can_set_paid ? '<p class="tiny muted" style="margin:0">أضف إيميلك ورقم الواتساب من لوحة التحكم (الإعدادات) وبيظهرون هنا لكل المستخدمين.</p>' : '<p class="tiny muted" style="margin:0">قريبًا.</p>')}
-    ${cfg.can_set_paid ? '<a class="tm-join" href="/admin.html"><span class="tm-ic">'+IC.panel+'</span><span><b>لوحة التحكم</b><span class="tiny muted">العملاء والفريق والمبالغ والتحليلات والأسعار (لك أنتِ فقط)</span></span></a>' : ''}
+    ${cfg.can_set_paid ? '<a class="tm-join" href="/admin.html"><span class="tm-ic">'+IC.panel+'</span><span><b>لوحة التحكم</b><span class="tiny muted">العملاء والفريق والمبالغ والتحليلات والأسعار (لك أنت فقط)</span></span></a>' : ''}
     <button type="button" class="tm-join" id="joinTeam"><span class="tm-ic team">${IC.team}</span><span><b>انضم لفريقنا</b><span class="tiny muted">احصل على كودك الخاص واربح عمولة عن كل مشترك</span></span></button>
   </div>`;
 }

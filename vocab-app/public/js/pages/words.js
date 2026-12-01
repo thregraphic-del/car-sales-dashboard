@@ -377,7 +377,7 @@ export async function render(view, { params }) {
       if (!ids.length) return toast('حدّد مجموعة واحدة على الأقل');
       if (busy) return;
       const uv = wordsOf(ids);
-      if (!confirm(`حذف ${ids.length} ${ids.length === 1 ? 'مجموعة' : 'مجموعات'} مع ${uv.length} كلمة؟ الكلمات تنتقل إلى «المحذوفات» في الإعدادات وتقدرين تسترجعينها.`)) return;
+      if (!confirm(`حذف ${ids.length} ${ids.length === 1 ? 'مجموعة' : 'مجموعات'} مع ${uv.length} كلمة؟ الكلمات تنتقل إلى «المحذوفات» في الإعدادات وتقدر تسترجعها.`)) return;
       busy = true;
       try {
         if (uv.length) await api.deleteWords(uv);
@@ -545,7 +545,7 @@ export async function render(view, { params }) {
     }
     if (e.target.closest('#deleteSelected')) {
       if (!selected.size) return;
-      if (!confirm(`حذف ${selected.size} ${selected.size === 1 ? 'كلمة' : 'كلمات'}؟ تنتقل إلى «المحذوفات» في الإعدادات وتقدرين تسترجعينها.`)) return;
+      if (!confirm(`حذف ${selected.size} ${selected.size === 1 ? 'كلمة' : 'كلمات'}؟ تنتقل إلى «المحذوفات» في الإعدادات وتقدر تسترجعها.`)) return;
       const r = await api.deleteWords([...selected]);
       toast(`نُقلت ${r.deleted === 1 ? 'كلمة وحدة' : r.deleted === 2 ? 'كلمتان' : `${r.deleted} كلمة`} إلى «المحذوفات» — الإعدادات ← المظهر والتفضيلات`, 4500);
       selected.clear();

@@ -89,7 +89,7 @@ async function payouts() {
   pendingCount = list.filter((p) => p.status === 'pending').length;
   const ST = { pending: ['بانتظارك', 'warn'], paid: ['تم التحويل', 'good'], rejected: ['مرفوض', 'bad'] };
   shell(`<h1>طلبات التحويل</h1>
-    <p class="muted tiny" style="margin:0">لما توافقين: حوّلي المبلغ من حسابك البنكي للعضو (رقمه أدناه)، ثم اضغطي «تم التحويل». يوصله في حسابه شكر ودعوة لمضاعفة جهوده. الموقع ما يحوّل الفلوس بنفسه.</p>
+    <p class="muted tiny" style="margin:0">لما توافقين: حوّلي المبلغ من حسابك البنكي للعضو (رقمه أدناه)، ثم اضغط «تم التحويل». يوصله في حسابه شكر ودعوة لمضاعفة جهوده. الموقع ما يحوّل الفلوس بنفسه.</p>
     <section class="card scroll">${list.length ? `<table><tr><th>العضو</th><th>التواصل</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
     ${list.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="tiny muted num">${esc(p.code)}</div></td><td class="tiny num">+${esc(p.phone)}<br>${esc(p.email)}</td><td class="num"><b>${riyal(p.amount_cents)}</b></td><td class="num">${date(p.created_at)}</td>
       <td><span class="chip ${ST[p.status]?.[1] || ''}">${ST[p.status]?.[0] || esc(p.status)}</span>${p.note ? `<div class="tiny muted">${esc(p.note)}</div>` : ''}</td>
@@ -130,7 +130,7 @@ async function settings() {
     <section class="card"><h2>الأسعار (خطط الاشتراك)</h2><p class="muted tiny" style="margin-top:0">للتوثيق والعرض الحين؛ تُستخدم لما يُربط الدفع. اترك الاسم فاضيًا لحذف الصف.</p>
       <div id="prices">${rows.map((p) => `<div class="pr-row"><input class="input" data-k="name" placeholder="اسم الخطة" value="${esc(p.name)}"><input class="input num" data-k="price" type="number" min="0" step="0.5" placeholder="السعر (ريال)" value="${p.price}"><input class="input" data-k="period" placeholder="مثل: شهري" value="${esc(p.period)}"><input class="input" data-k="note" placeholder="ملاحظة" value="${esc(p.note)}"></div>`).join('')}</div>
       <button class="btn sm" id="addRow" type="button">＋ صف</button></section>
-    <section class="card"><h2>السياسة والخصوصية والشروط</h2><p class="muted tiny" style="margin-top:0">تظهر للناس في صفحة «السياسة والخصوصية والشروط» من الإعدادات. اكتبي فقرة وحدة، واتركي سطر فاضي بين الفقرات.</p>
+    <section class="card"><h2>السياسة والخصوصية والشروط</h2><p class="muted tiny" style="margin-top:0">تظهر للناس في صفحة «السياسة والخصوصية والشروط» من الإعدادات. اكتب فقرة وحدة، واتركي سطر فاضي بين الفقرات.</p>
       <label class="f">سياسة الخصوصية<textarea class="input" id="lgPriv" rows="10">${esc((s.legal || {}).privacy || '')}</textarea></label>
       <label class="f">الشروط والأحكام<textarea class="input" id="lgTerms" rows="10">${esc((s.legal || {}).terms || '')}</textarea></label></section>
     <section class="card"><h2>فيديو شرح الموقع</h2><p class="muted tiny" style="margin-top:0">رابط الفيديو من Google Drive (لازم يكون مشارك «أي شخص لديه الرابط»). يظهر زر الفيديو فوق في الموقع، وإذا فرغتيه يختفي الزر.</p>

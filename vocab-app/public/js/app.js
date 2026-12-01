@@ -276,7 +276,7 @@ function guestBanner() {
   bar.id = 'guestBar';
   bar.className = 'guest-bar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>⚠️ أنتِ غير مسجّلة دخول — كلماتك محفوظة على هذا الجهاز بس، وممكن تضيع.</span><a class="btn sm" href="/login">سجّلي دخول</a>';
+  bar.innerHTML = '<span>⚠️ أنت غير مسجّل دخول — كلماتك محفوظة على هذا الجهاز بس، وممكن تضيع.</span><a class="btn sm" href="/login">سجّل دخول</a>';
   document.body.prepend(bar);
 }
 

@@ -24,12 +24,12 @@ export async function publishedList() {
 /** A learner shares a video: it waits in the owner's queue (a few a day per learner). */
 export async function share(userId, url, category) {
   const id = parseYoutubeId(String(url || ''));
-  if (!id) throw httpError(400, 'الرابط غير صحيح. الصقي رابط فيديو يوتيوب.');
-  if (!CATEGORIES.includes(category)) throw httpError(400, 'اختاري التصنيف.');
+  if (!id) throw httpError(400, 'الرابط غير صحيح. الصق رابط فيديو يوتيوب.');
+  if (!CATEGORIES.includes(category)) throw httpError(400, 'اختار التصنيف.');
   const day = new Date().toISOString().slice(0, 10);
   const rk = `share:${userId}:${day}`;
   const used = Number((await get('SELECT value FROM app_settings WHERE key = ?', rk))?.value) || 0;
-  if (used >= SHARES_PER_DAY) throw httpError(429, 'شاركتي فيديوهات كثير اليوم. جرّبي بكرة.');
+  if (used >= SHARES_PER_DAY) throw httpError(429, 'شاركتي فيديوهات كثير اليوم. جرّب بكرة.');
   await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', rk, String(used + 1));
   const meta = await oembed(id).catch(() => null);
   const title = clean(meta?.title) || id;
@@ -43,7 +43,7 @@ export async function share(userId, url, category) {
 export async function adminView() { return load(); }
 
 export async function publish(id, category) {
-  if (!CATEGORIES.includes(category)) throw httpError(400, 'اختاري التصنيف.');
+  if (!CATEGORIES.includes(category)) throw httpError(400, 'اختار التصنيف.');
   const state = await load();
   const item = state.queue.find((q) => q.id === id);
   if (!item) throw httpError(404, 'الفيديو ما عاد في القائمة.');

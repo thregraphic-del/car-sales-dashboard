@@ -97,7 +97,7 @@ async function rawRequest(method, url, body, retried = false) {
   if (!res.ok) {
     // a page that is not our JSON = the hosting cut the request (too slow): say what to do instead of a bare error
     const cut = !data && (res.status === 502 || res.status === 503 || res.status === 504);
-    const err = new Error(data?.error || (cut ? 'جلب الفيديو أخذ وقت أطول من المسموح. الصقي نص الفيديو يدوياً (عرض النص من يوتيوب) وبنكمل.' : 'صار خطأ. حاول مرة ثانية.'));
+    const err = new Error(data?.error || (cut ? 'جلب الفيديو أخذ وقت أطول من المسموح. الصق نص الفيديو يدوياً (عرض النص من يوتيوب) وبنكمل.' : 'صار خطأ. حاول مرة ثانية.'));
     err.status = res.status;
     err.data = data;
     throw err;

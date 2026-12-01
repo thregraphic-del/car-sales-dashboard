@@ -16,7 +16,7 @@ const dayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' 
 export async function signupAllowed(ip) {
   const k = `signups:${sha(String(ip || 'none'))}:${dayKey()}`;
   const n = Number(await val(k)) || 0;
-  if (n >= SIGNUPS_PER_ADDRESS_PER_DAY) throw httpError(429, 'فتحتي حسابات كثيرة من هالشبكة اليوم. جرّبي بكرة.');
+  if (n >= SIGNUPS_PER_ADDRESS_PER_DAY) throw httpError(429, 'فتحتي حسابات كثيرة من هالشبكة اليوم. جرّب بكرة.');
   await set(k, String(n + 1));
 }
 
@@ -44,7 +44,7 @@ export async function checkVerify(userId, code) {
   if (!raw) return true; // nothing pending
   const v = JSON.parse(raw);
   if (Date.now() > v.exp) { await del(`verify:${userId}`); throw httpError(400, 'انتهت صلاحية الكود. اطلبي تسجيل جديد.'); }
-  if (v.tries >= 5) { await del(`verify:${userId}`); throw httpError(429, 'أخطأتِ كثير. سجّلي من جديد.'); }
+  if (v.tries >= 5) { await del(`verify:${userId}`); throw httpError(429, 'أخطأت كثير. سجّل من جديد.'); }
   if (v.h !== sha(`${userId}:${String(code || '').trim()}`)) {
     await set(`verify:${userId}`, JSON.stringify({ ...v, tries: v.tries + 1 }));
     throw httpError(400, 'الكود غير صحيح.');

@@ -27,7 +27,7 @@ export async function render(view) {
       ${d.status.active ? '' : `<div class="card stack">
         <b>${esc(d.plan.name)}</b>
         <div><b class="en-inline" style="font-size:26px">${esc(d.plan.price)}</b> <span>ريال / ${esc(d.plan.period)}</span></div>
-        <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تجديد تلقائي، وتقدرين تلغين في أي وقت</li><li>تجربة مجانية ${d.plan.trial_days} أيام قبل أول دفعة</li></ul>
+        <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تجديد تلقائي، وتقدر تلغي في أي وقت</li><li>تجربة مجانية ${d.plan.trial_days} أيام قبل أول دفعة</li></ul>
         <button class="btn primary" id="trialBtn">ابدأ التجربة المجانية (${d.plan.trial_days} أيام)</button>
         <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:120px"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
         ${d.payments_ready ? '' : '<p class="tiny muted" style="margin:0">الدفع ما انربط بعد، وبيتفعّل قريباً.</p>'}
@@ -40,7 +40,7 @@ export async function render(view) {
       try { await api.subscribeTrial(); toast('تم تفعيل التجربة ✓'); draw(); } catch (err) { toast(err.message); }
     });
     box.querySelector('#cancelBtn')?.addEventListener('click', async () => {
-      if (!confirm('تبين تلغين الاشتراك؟')) return;
+      if (!confirm('تبي تلغي الاشتراك؟')) return;
       try { await api.cancelSubscription(); toast('تم الإلغاء'); draw(); } catch (err) { toast(err.message); }
     });
   };

@@ -47,7 +47,7 @@ router.post('/register', wrap(async (req, res) => {
       user = await auth.login({ username: holder?.username, password: req.body?.password }, req.ip);
     } catch (err) {
       if (err.status === 429) throw err; // too many tries: say so
-      throw httpError(409, 'هذا الإيميل مسجّل. إذا هو حسابك اكتبي كلمة مروره وبندخلك عليه، وإذا ما تذكرينها استخدمي «نسيت كلمة المرور».');
+      throw httpError(409, 'هذا الإيميل مسجّل. إذا هو حسابك اكتب كلمة مروره وبندخلك عليه، وإذا ما تذكرينها استخدمي «نسيت كلمة المرور».');
     }
     if (await isPendingVerify(user.id)) throw httpError(403, 'أكّدي إيميلك أولاً: الكود اللي وصلك على الإيميل.');
     if (req.user?.role === 'guest') await auth.moveGuestWords(req.user.id, user.id); // the guest's words come along
@@ -56,7 +56,7 @@ router.post('/register', wrap(async (req, res) => {
   }
   // when the server can send mail: an email is required, a few new accounts per address a day, and the email must be confirmed
   if (verifyRequired()) {
-    if (!String(req.body?.email || '').trim()) throw httpError(400, 'اكتبي الإيميل، نرسل لك كود التأكيد عليه.');
+    if (!String(req.body?.email || '').trim()) throw httpError(400, 'اكتب الإيميل، نرسل لك كود التأكيد عليه.');
     await signupAllowed(req.ip);
   }
   // sign-up is email + password only: the login name is made here (the email is the way in)
@@ -86,7 +86,7 @@ router.post('/login', wrap(async (req, res) => {
 // 🗑️ the learner deletes their own account, its words and everything in it (password needed; no undo)
 router.post('/delete-account', wrap(async (req, res) => {
   if (!req.user) throw httpError(401, 'سجّل الدخول أولًا.');
-  if (String(req.body?.confirm || '') !== 'حذف') throw httpError(400, 'اكتبي كلمة «حذف» للتأكيد.');
+  if (String(req.body?.confirm || '') !== 'حذف') throw httpError(400, 'اكتب كلمة «حذف» للتأكيد.');
   const row = await get('SELECT * FROM users WHERE id = ?', req.user.id);
   await auth.deleteOwnAccount(row, req.body?.password);
   res.append('Set-Cookie', `${config.auth.cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
@@ -115,7 +115,7 @@ router.post('/email', wrap(async (req, res) => {
   const holder = owner?.value && Number(owner.value) !== req.user.id ? await get('SELECT username FROM users WHERE id = ?', Number(owner.value)) : null;
   if (holder?.username) {
     if (!req.body?.password) {
-      const err = httpError(409, 'هذا الإيميل مسجّل في حساب ثاني. اكتبي كلمة مروره وبننقل كلماتك له.');
+      const err = httpError(409, 'هذا الإيميل مسجّل في حساب ثاني. اكتب كلمة مروره وبننقل كلماتك له.');
       err.code = 'need_password';
       throw err;
     }

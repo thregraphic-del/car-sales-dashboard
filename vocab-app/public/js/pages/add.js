@@ -160,7 +160,7 @@ export async function render(view, { params }) {
     $('#hint', view).textContent = {
       video: 'نقرأ نص المقطع كامل ونجهّز الترجمة والكلمات.',
       article: 'نقرأ المقال ونستخرج كلماته، ويُحفظ في «نصوص».',
-      social: `ما نقدر نقرأ نص الفيديو من ${sn}. انسخي النص أو الوصف اللي تبينه والصقيه هنا مكان الرابط.`,
+      social: `ما نقدر نقرأ نص الفيديو من ${sn}. انسخ النص أو الوصف اللي تبيه والصقه هنا مكان الرابط.`,
       arabic: 'نترجمه للإنجليزي (يستهلك الذكاء الاصطناعي) ويظهر في «نصوص».',
     }[k] || 'ما يهم التنسيق، إحنا نستخرجه تلقائيًا ✨';
     view.querySelectorAll('#ahStrip [data-cell]').forEach((c) => c.classList.toggle('on', (c.dataset.cell === 'link' && ['video', 'article', 'social'].includes(k)) || (c.dataset.cell === 'text' && ['words', 'arabic'].includes(k))));
@@ -291,7 +291,7 @@ export async function render(view, { params }) {
       status.innerHTML = `<div class="alert" style="margin-top:14px" role="alert"><b>${esc(err.message)}</b></div>`;
     }
   }
-  go.addEventListener('click', () => { const v = input.value.trim(); if (socialOf(v)) return toast(`روابط ${socialOf(v)} ما نقدر نقرأ نصها. انسخي النص أو الوصف والصقيه بدل الرابط.`); return isYoutube(v) ? openVideo() : isArticle(v) ? openArticle() : analyzeInput(); });
+  go.addEventListener('click', () => { const v = input.value.trim(); if (socialOf(v)) return toast(`روابط ${socialOf(v)} ما نقدر نقرأ نصها. انسخ النص أو الوصف والصقه بدل الرابط.`); return isYoutube(v) ? openVideo() : isArticle(v) ? openArticle() : analyzeInput(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !go.disabled) go.click();
   });
@@ -309,7 +309,7 @@ export async function render(view, { params }) {
         <div class="small ink-2">${r.source.items} كلمة مقترحة</div></div></div>
         <a class="btn sm primary" href="#/source/${r.source.id}">افتح ←</a></div>`;
     } catch {
-      status.innerHTML = '<div class="alert" style="margin-top:14px"><b>ما انحفظ النص في «نصوصي». الصقيه مرة ثانية.</b></div>';
+      status.innerHTML = '<div class="alert" style="margin-top:14px"><b>ما انحفظ النص في «نصوصي». الصقه مرة ثانية.</b></div>';
     }
   }
 

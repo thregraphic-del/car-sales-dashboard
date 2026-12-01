@@ -139,7 +139,7 @@ export function bindAttach(view, { input, go, status }) {
           }
         } catch {
           busy('');
-          return fail(`توقف الحفظ عند ${done} من ${items.length}. ارفعي الملف مرة ثانية، والكلمات اللي انحفظت ما تتكرر.`);
+          return fail(`توقف الحفظ عند ${done} من ${items.length}. ارفع الملف مرة ثانية، والكلمات اللي انحفظت ما تتكرر.`);
         }
         busy('');
         status.innerHTML = '';
@@ -896,7 +896,7 @@ export function bindCurated(view, { onPick }) {
   const openShare = () => {
     const cats = (data?.categories || []);
     const m = openModal(`<div class="stack"><h3 style="margin:0">شارك فيديو</h3>
-      <p class="tiny muted" style="margin:0">الصقي رابط الفيديو واختاري تصنيفه. المالك يراجعه، وإذا نشره يصير ضمن المقاطع للكل.</p>
+      <p class="tiny muted" style="margin:0">الصق رابط الفيديو واختار تصنيفه. المالك يراجعه، وإذا نشره يصير ضمن المقاطع للكل.</p>
       <input class="input en" id="shUrl" dir="ltr" placeholder="https://youtu.be/…">
       <select class="input" id="shCat">${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
       <button class="btn primary" id="shGo">أرسل للمراجعة</button></div>`);

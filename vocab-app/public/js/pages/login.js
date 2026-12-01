@@ -115,7 +115,7 @@ export async function render(view, { onDone, mode: initial, status: given }) {
 function verifyScreen(view, email, onDone) {
   view.innerHTML = `<div class="card stack" style="max-width:420px;margin:24px auto">
     <h2 style="margin:0">أكّدي إيميلك</h2>
-    <p class="small ink-2" style="margin:0">أرسلنا كود من ٦ أرقام على <b class="en-inline" dir="ltr">${esc(email)}</b>. اكتبيه هنا (صالح ٣٠ دقيقة).</p>
+    <p class="small ink-2" style="margin:0">أرسلنا كود من ٦ أرقام على <b class="en-inline" dir="ltr">${esc(email)}</b>. اكتبه هنا (صالح ٣٠ دقيقة).</p>
     <input class="input en" id="vcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;font-size:22px;letter-spacing:6px">
     <p class="small" id="verr" style="color:var(--bad, #c0392b);margin:0" hidden></p>
     <button class="btn primary" id="vgo">تأكيد وادخل</button>

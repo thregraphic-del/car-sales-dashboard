@@ -601,7 +601,7 @@ export async function extractFromFileWithAi({ kind, data, name = 'file.pdf' }) {
     maxTokens: 6000,
     // the longest wait a request can have on the host (a bigger file is asked to be split)
     timeoutMs: 55000,
-    slowMessage: 'ملفك كبير على الذكاء الاصطناعي. جرّبي ملف أقصر (حوالي ٥ صفحات).',
+    slowMessage: 'ملفك كبير على الذكاء الاصطناعي. جرّب ملف أقصر (حوالي ٥ صفحات).',
   });
   const seen = new Set();
   return r.items.filter((it) => {

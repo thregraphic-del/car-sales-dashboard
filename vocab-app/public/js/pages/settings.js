@@ -47,7 +47,7 @@ export async function render(view) {
         ${cfg.auth?.required && u.guest ? `<section class="set-card guest-settings"><b>أنت ضيف</b><a class="btn primary" href="/register" style="justify-self:start">سجّل حسابك المجاني</a><a class="link-btn small" href="/login" style="justify-self:start">عندي حساب</a></section>` : ''}
       ${cfg.auth?.required && !u.guest ? `<section class="set-card acc">
         
-        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button><div id="emPwWrap" class="hidden" style="grid-column:1 / -1;display:grid;gap:6px"><span class="small ink-2">هذا الإيميل مسجّل في حساب ثاني. اكتبي كلمة المرور ثم اضغطي «حفظ» فوق، أو اضغطي «نسيت كلمة المرور؟».</span><input class="input en" type="password" id="emPw" autocomplete="current-password" placeholder="كلمة المرور"><button type="button" class="link-btn" id="emForgot" style="justify-self:start">نسيت كلمة المرور؟</button><div id="emResetWrap" class="hidden" style="display:grid;gap:6px"><span class="small ink-2">أرسلنا كود على الإيميل فوق. اكتبيه واكتبي كلمة المرور الجديدة.</span><input class="input en" id="emCode" inputmode="numeric" maxlength="6" placeholder="الكود"><input class="input en" id="emNewPw" type="password" minlength="4" maxlength="7" placeholder="كلمة المرور الجديدة"><button class="btn sm" id="emResetBtn" type="button" style="justify-self:start">غيّر وادخل</button></div></div></form>
+        <form id="emForm" class="acc-form"><label for="emIn">الإيميل</label><input class="input en" type="email" id="emIn" autocomplete="email" placeholder="you@gmail.com"><button class="btn sm" type="submit">حفظ</button><div id="emPwWrap" class="hidden" style="grid-column:1 / -1;display:grid;gap:6px"><span class="small ink-2">هذا الإيميل مسجّل في حساب ثاني. اكتب كلمة المرور ثم اضغط «حفظ» فوق، أو اضغط «نسيت كلمة المرور؟».</span><input class="input en" type="password" id="emPw" autocomplete="current-password" placeholder="كلمة المرور"><button type="button" class="link-btn" id="emForgot" style="justify-self:start">نسيت كلمة المرور؟</button><div id="emResetWrap" class="hidden" style="display:grid;gap:6px"><span class="small ink-2">أرسلنا كود على الإيميل فوق. اكتبه واكتب كلمة المرور الجديدة.</span><input class="input en" id="emCode" inputmode="numeric" maxlength="6" placeholder="الكود"><input class="input en" id="emNewPw" type="password" minlength="4" maxlength="7" placeholder="كلمة المرور الجديدة"><button class="btn sm" id="emResetBtn" type="button" style="justify-self:start">غيّر وادخل</button></div></div></form>
         
         <details class="acc-pw"><summary>تغيير كلمة المرور</summary>
           <form id="pwForm" class="stack" autocomplete="on">
@@ -69,7 +69,7 @@ export async function render(view) {
         ${swItem('wideSw', 'المقطع يفتح بشاشة موسّعة', '', '', ls('app.openWide2', '0') === '1')}
         ${swItem('autoSw', 'احفظ كلمات المقطع تلقائيًا', '', '', ls('app.autoSave', '0') === '1')}
         <h4 class="set-sub">المحذوفات</h4>
-        <details class="trash-box" id="trashBox"><summary class="set-rowbtn trash-sum"><span class="ss-i sm">${icon.trash}</span><span><b>الكلمات المحذوفة <span class="en-inline" id="trashN"></span></b><small>اللي حذفتيها من كلماتي — تقدرين تسترجعينها</small></span></summary>
+        <details class="trash-box" id="trashBox"><summary class="set-rowbtn trash-sum"><span class="ss-i sm">${icon.trash}</span><span><b>الكلمات المحذوفة <span class="en-inline" id="trashN"></span></b><small>اللي حذفتيها من كلماتي — تقدر تسترجعها</small></span></summary>
           <div id="trashList" class="trash-list"><p class="small muted">…</p></div></details>
       </div></details>
 
@@ -109,7 +109,7 @@ export async function render(view) {
       </div>
 ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i sm">'+icon.sliders+'</span><span><b>لوحة التحكم</b></span></a>' : ''}
       ${cfg.can_set_paid ? `<div class="card stack" style="grid-column:1/-1" id="paidCard">
-        <b>🔒 ميزات مدفوعة — لك أنتِ فقط</b>
+        <b>🔒 ميزات مدفوعة — لك أنت فقط</b>
         <p class="tiny muted" style="margin:0">تستهلك رصيد الذكاء الاصطناعي، فهي <b>مطفية</b> عندك وغير موجودة أصلًا عند غيرك. شغّليها للضرورة وأطفيها بعدها. (البديل المجاني: زر ChatGPT.)</p>
         <div class="row between small"><span>📝 ملخص المقطع كامل</span><label class="tg-switch"><input type="checkbox" data-paid="summary" ${cfg.paid?.summary ? 'checked' : ''}><span class="tg-track" aria-hidden="true"><span class="tg-knob"></span></span></label></div>
         <div class="row between small"><span>السوالف باختصار (كل فترة داخل الفيديو)</span><label class="tg-switch"><input type="checkbox" data-paid="recap" ${cfg.paid?.recap ? 'checked' : ''}><span class="tg-track" aria-hidden="true"><span class="tg-knob"></span></span></label></div>
@@ -122,16 +122,16 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       </div>` : ''}
       </div></details>` : ''}
 
-      <details class="set-sec"><summary><span class="ss-i">⭐</span><b>اشتراكي</b></summary><div class="ss-body">
-        <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">⭐</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
+      <details class="set-sec"><summary><span class="ss-i">${icon.star}</span><b>اشتراكي</b></summary><div class="ss-body">
+        <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">${icon.star}</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
       </div></details>
-      <details class="set-sec"><summary><span class="ss-i">📜</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
-        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">📜</span><span><b>اقرئي السياسة والشروط</b><small>الخصوصية وشروط الاستخدام</small></span></button>
+      <details class="set-sec"><summary><span class="ss-i">${icon.doc}</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
+        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">${icon.doc}</span><span><b>اقرأ السياسة والشروط</b><small>الخصوصية وشروط الاستخدام</small></span></button>
       </div></details>
-      ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">🗑️</span><b>حذف الحساب</b></summary><div class="ss-body stack">
-        <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتبي كلمة المرور واكتبي «حذف» للتأكيد.</p>
+      ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">${icon.trash}</span><b>حذف الحساب</b></summary><div class="ss-body stack">
+        <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتب كلمة المرور واكتب «حذف» للتأكيد.</p>
         <input class="input en" id="delPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
-        <input class="input" id="delConfirm" placeholder="اكتبي: حذف">
+        <input class="input" id="delConfirm" placeholder="اكتب: حذف">
         <button type="button" class="btn bad" id="delAccount" style="justify-self:start">احذف حسابي نهائياً</button>
       </div></details>` : ''}
       ${cfg.auth?.required && !u.guest ? '<button type="button" class="btn set-logout" id="logout">تسجيل الخروج</button>' : ''}
@@ -186,7 +186,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     // «نسيت»: a code goes to the email written above; then the new password
     $('#emForgot').addEventListener('click', async () => {
       const email = $('#emIn').value.trim();
-      if (!email) return toast('اكتبي الإيميل فوق أول');
+      if (!email) return toast('اكتب الإيميل فوق أول');
       try { await api.forgotPassword(email); $('#emPw').classList.add('hidden'); $('#emResetWrap').classList.remove('hidden'); toast('أرسلنا الكود على الإيميل ✓'); } catch (err) { toast(err.message); }
     });
     $('#emResetBtn').addEventListener('click', async () => {
@@ -238,7 +238,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       if (one) { await api.restoreWords([Number(one.dataset.restore)]); toast('رجعت الكلمة لكلماتي ✓'); refreshStats(); return drawTrash(); }
       if (e.target.closest('#trAll')) { const r = await api.restoreWords(list._ids || []); toast(`رجعت ${r.restored} كلمة لكلماتي ✓`); refreshStats(); return drawTrash(); }
       if (e.target.closest('#trPurge')) {
-        if (!confirm('حذف نهائي لكل الكلمات المحذوفة؟ ما تقدرين تسترجعينها بعدها.')) return undefined;
+        if (!confirm('حذف نهائي لكل الكلمات المحذوفة؟ ما تقدر تسترجعها بعدها.')) return undefined;
         const r = await api.purgeWords(list._ids || []); toast(`حُذفت ${r.purged} كلمة نهائيًا`); return drawTrash();
       }
     } catch (err) { toast(err.message); }
@@ -246,7 +246,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
   });
   $('#legalLink')?.addEventListener('click', () => { location.hash = '#/legal'; });
   $('#delAccount')?.addEventListener('click', async () => {
-    if (!confirm('متأكدة تحذفين الحساب وكل بياناته نهائياً؟')) return;
+    if (!confirm('متأكد تحذف الحساب وكل بياناته نهائياً؟')) return;
     try {
       await api.deleteAccount($('#delPass').value, $('#delConfirm').value.trim());
       location.href = '/';
@@ -265,7 +265,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     try {
       const r = await api.setPaid({ [box.dataset.paid]: box.checked });
       state.config = { ...(state.config || cfg), paid: r.paid };
-      toast(box.checked ? 'شغّلتها — تستهلك رصيد الذكاء الاصطناعي، لا تنسين تطفينها' : 'انطفت ✓');
+      toast(box.checked ? 'شغّلتها — تستهلك رصيد الذكاء الاصطناعي، لا تنسى تطفينها' : 'انطفت ✓');
     } catch (err) { box.checked = !box.checked; toast(err.message); }
   }));
 
