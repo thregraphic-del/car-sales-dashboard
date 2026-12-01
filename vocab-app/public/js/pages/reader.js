@@ -2577,7 +2577,7 @@ export async function render(view, { segments, params }) {
   // one small bar over a highlighted passage: 📌 keep it in «أفكار» · ✨ explain it (short ones)
   const selBar = document.createElement('div');
   selBar.className = 'sel-fab hidden';
-  selBar.innerHTML = '<button type="button" class="btn sm" id="keepSel">📌 احفظ في «أفكار»</button>';
+  selBar.innerHTML = '<button type="button" class="sel-keep" id="keepSel">📌 احفظ في «أفكار»</button>';
   document.body.append(selBar);
   let selection = null;
   const hideExplain = () => selBar.classList.add('hidden');

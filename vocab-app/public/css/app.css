@@ -3731,3 +3731,7 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 
 /* a background job (upload, reading): shown above the tabs on every page; tap to practise meanwhile */
 .bg-job { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 90; border: 0; border-radius: 16px; padding: 11px 14px; background: var(--accent, #0f766e); color: #fff; font-weight: 700; font-size: 13.5px; line-height: 1.4; font-family: inherit; text-align: start; box-shadow: 0 8px 22px rgba(0,0,0,.18); cursor: pointer; }
+
+/* the «احفظ في أفكاري» button under a selected passage: tiffany, white text and a pin */
+.sel-fab { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.sel-keep { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 14px; padding: 10px 16px; background: var(--tiffany, #0ABAB5); color: #fff; font: inherit; font-weight: 700; font-size: 14px; box-shadow: 0 6px 18px rgba(10,186,181,.35); cursor: pointer; }
