@@ -193,18 +193,24 @@ export async function analyzeYoutube({ url, transcript, force, origin }, userId)
     mark('arabic video saved');
     return { source_id: arId, cached: false, ai: true, ar2en: true };
   }
+  // The first minute's words now (so the video opens at once); the rest of the words follow in steps (wordsStep).
+  const head = lines.filter((l) => (l.start ?? l.start_seconds ?? 0) < 60);
+  const firstPart = head.length >= 10 ? head : lines.slice(0, Math.min(lines.length, 10));
   let items = [];
   let rest = [];
   let engine = 'dictionary';
   let word_count = lines.reduce((n, l) => n + l.text.split(/\s+/).length, 0);
   try {
-    ({ items, rest = [], engine, word_count } = await extractVocabulary({ title: meta.title, channel: meta.channel, lines }));
+    ({ items, rest = [], engine, word_count } = await extractVocabulary({ title: meta.title, channel: meta.channel, lines: firstPart }));
   } catch (err) {
     if (!(err instanceof ExtractionError) || err.status !== 422) throw err; // very short video: keep it readable anyway
   }
   mark(`words (${items.length})`);
   const sourceId = await sources.saveSource({ ...meta, kind: 'youtube', transcript_source: transcriptSource, extractor: engine, word_count }, lines, items, userId);
   mark('saved');
+  const restFrom = firstPart.length ? firstPart[firstPart.length - 1].idx + 1 : 0;
+  const pending = lines.length > firstPart.length;
+  if (pending) await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `words-pending:${sourceId}`, JSON.stringify({ next: restFrom }));
   if (rest.length) await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `idxrest:${sourceId}`, JSON.stringify(rest));
   // auto-add the channel to المفضلة (custom channels) if it is new
   if (meta.channel) {
@@ -486,4 +492,32 @@ function withPauses(line) {
     const gap = k + 1 < ms.length ? ms[k + 1] - ms[k] : 0;
     return gap > 450 && k > 0 ? `${part} ‖` : part;
   }).join('');
+}
+
+/** The words of the rest of a video, 150 lines at a time (the page calls again until done). */
+export async function wordsStep(sourceId, userId) {
+  const src = await requireSource(sourceId, userId);
+  const row = await get('SELECT value FROM app_settings WHERE key = ?', `words-pending:${sourceId}`);
+  if (!row) return { done: true };
+  const { next } = JSON.parse(row.value);
+  const chunk = await all('SELECT idx, text, start_seconds AS start FROM transcript_lines WHERE source_id = ? AND idx >= ? ORDER BY idx LIMIT 150', sourceId, next);
+  if (!chunk.length) {
+    await run('DELETE FROM app_settings WHERE key = ?', `words-pending:${sourceId}`);
+    return { done: true };
+  }
+  let items = [];
+  try {
+    ({ items } = await extractVocabulary({ title: src.title, channel: src.channel, lines: chunk }));
+  } catch (err) {
+    if (!(err instanceof ExtractionError) || err.status !== 422) throw err;
+  }
+  if (items.length) await sources.addItemsToSource(sourceId, items);
+  const after = chunk[chunk.length - 1].idx + 1;
+  const left = await get('SELECT COUNT(*) AS n FROM transcript_lines WHERE source_id = ? AND idx >= ?', sourceId, after);
+  if (!left?.n) {
+    await run('DELETE FROM app_settings WHERE key = ?', `words-pending:${sourceId}`);
+    return { done: true, added: items.length };
+  }
+  await run('UPDATE app_settings SET value = ? WHERE key = ?', JSON.stringify({ next: after }), `words-pending:${sourceId}`);
+  return { done: false, added: items.length, next: after };
 }

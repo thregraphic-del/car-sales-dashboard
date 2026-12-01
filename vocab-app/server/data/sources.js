@@ -389,6 +389,7 @@ export async function sourceView(sourceId, userId, range = null) {
       source: ref,
     }));
   source.simplified = await isSimplified(sourceId);
+  source.words_pending = (await all('SELECT key FROM app_settings WHERE key = ?', `words-pending:${sourceId}`)).length > 0;
   return { source, lines, marks, items };
 }
 

@@ -222,7 +222,7 @@ export async function render(view, { params }) {
   };
 
   async function openVideo() {
-    const stop = steps(['جلب الفيديو', 'قراءة النص كاملًا', 'اختيار الكلمات المفيدة', 'تجهيز الترجمة']);
+    const stop = steps(['نجهّز الفيديو']);
     try {
       const body = { url: input.value.trim(), transcript: manual.classList.contains('hidden') ? '' : $('#transcript', view).value };
       // A dropped connection or a server that was still waking up: try again quietly (twice) before showing an error.

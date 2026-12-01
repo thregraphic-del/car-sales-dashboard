@@ -151,6 +151,7 @@ export const api = {
   repairTranslation: (id) => request('POST', `/api/sources/${id}/repair-translation`, {}),
   dictionaryWords: (id) => request('POST', `/api/sources/${id}/dictionary-words`),
   alignStep: (id, from, skip = 0) => request('POST', `/api/sources/${id}/align`, { from, skip }),
+  wordsStep: (id) => request('POST', `/api/sources/${id}/words-step`, {}),
   translateStep: (id, from = 0) => request('POST', `/api/sources/${id}/translation`, { from }),
   refineStep: (id) => request('POST', `/api/sources/${id}/refine`),
 

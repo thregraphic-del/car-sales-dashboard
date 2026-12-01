@@ -294,7 +294,7 @@ export async function render(view, { segments, params }) {
       try { at = Number(localStorage.getItem(`lt.pos.${id}`)) || 0; } catch { /* no storage */ }
       data = dedupeLines(await api.source(id, { at }));
       partial = (data.source.total_lines || 0) > data.lines.length;
-      if (!partial) writeSourceCache(cacheKey, data);
+      if (!partial && !data.source.words_pending) writeSourceCache(cacheKey, data);
     }
   } catch (err) {
     view.innerHTML = emptyState('🔎', 'ما لقينا هذا المقطع', err.message, '<a class="btn" href="#/add">أضف مصدرًا</a>');
@@ -1520,6 +1520,16 @@ export async function render(view, { segments, params }) {
     if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
   };
   if (partial) loadRest().catch(() => {});
+  // the words of the rest of the video, in steps, in the background (the page is already open)
+  const finishWords = async () => {
+    for (let i = 0; alive && i < 400; i += 1) {
+      const r = await api.wordsStep(id);
+      if (r.done) break;
+      await sleep(300);
+    }
+    if (alive) await refresh();
+  };
+  if (data.source.words_pending) finishWords().catch(() => {});
 
   await loadMastered(); // only does anything when «أخفِ الكلمات المتقنة» is on
   drawLines();
