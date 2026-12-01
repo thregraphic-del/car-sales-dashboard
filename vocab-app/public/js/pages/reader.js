@@ -288,6 +288,7 @@ export async function render(view, { segments, params }) {
   const cacheKey = `${state.user?.id || 0}:${id}`;
   const copy = await readSourceCache(cacheKey);
   const fromCache = !!copy;
+  let alive = true; // false once the learner leaves the page (declared first: the background loaders read it at once)
   let data;
   let partial = false; // only the part around the learner's place came; the rest follows in steps
   try {
@@ -1577,7 +1578,6 @@ export async function render(view, { segments, params }) {
 
   // AI work runs in short steps (one request each) so it fits any hosting
   // time limit; every finished step is saved, and the page stops when you leave.
-  let alive = true;
   const ai = () => state.config.ai.available;
 
   // 1) Arabic subtitles: shown side by side with the English when switched on.
