@@ -15,3 +15,9 @@ test('reader: «alive» is declared before the background loaders that read it',
   }
   assert.equal(src.split('  let alive = true;').length - 1, 1, 'declared once');
 });
+
+test('reader: the keep-in-ideas bar never cancels touchstart/pointerdown (iOS then drops the tap)', async () => {
+  const src = await readFile(new URL('../public/js/pages/reader.js', import.meta.url), 'utf8');
+  assert.ok(!/selBar\.addEventListener\([^)]*(touchstart|pointerdown)[^)]*preventDefault/.test(src), 'no preventDefault on touchstart/pointerdown of selBar');
+  assert.ok(!/\['mousedown', 'pointerdown', 'touchstart'\]/.test(src), 'the old loop that cancelled all three is gone');
+});

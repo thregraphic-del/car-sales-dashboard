@@ -2611,10 +2611,18 @@ export async function render(view, { segments, params }) {
   selBar.className = 'sel-fab hidden';
   selBar.innerHTML = '<button type="button" class="sel-keep" id="keepSel">📌 احفظ في «أفكار»</button>';
   document.body.append(selBar);
-  // a tap on the button must not clear the selection first (it took two taps before)
-  for (const ev of ['mousedown', 'pointerdown', 'touchstart']) selBar.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  // While a finger is on the button the bar stays (a tap clears the text selection, which used to hide the bar before the tap
+  // counted). NOTHING here cancels the touch: cancelling touchstart/pointerdown makes iOS drop the tap itself.
+  let pressing = false;
+  const press = () => { pressing = true; };
+  const release = () => setTimeout(() => { pressing = false; }, 700);
+  selBar.addEventListener('touchstart', press, { passive: true });
+  selBar.addEventListener('pointerdown', press);
+  selBar.addEventListener('touchend', release, { passive: true });
+  selBar.addEventListener('pointerup', release);
+  selBar.addEventListener('mousedown', (e) => e.preventDefault()); // desktop: keep the text selection
   let selection = null;
-  const hideExplain = () => selBar.classList.add('hidden');
+  const hideExplain = () => { if (!pressing) selBar.classList.add('hidden'); };
   const lineOf = (node) => (node && linesEl.contains(node) ? (node.nodeType === 1 ? node : node.parentElement)?.closest('.line') : null);
   const onSelect = () => setTimeout(() => {
     const sel = window.getSelection();
@@ -2656,7 +2664,7 @@ export async function render(view, { segments, params }) {
       btn.classList.add('is-done');
       btn.textContent = '✓ انحفظت في «أفكار»';
       toast('📌 انحفظت في «أفكار»'); // the notice stays (it was dropped by mistake when the button got its own feedback)
-      setTimeout(() => { hideExplain(); btn.classList.remove('is-done'); btn.textContent = '📌 احفظ في «أفكار»'; }, 900);
+      setTimeout(() => { pressing = false; hideExplain(); btn.classList.remove('is-done'); btn.textContent = '📌 احفظ في «أفكار»'; }, 900);
     } catch (err) {
       btn.classList.remove('is-busy');
       btn.textContent = '📌 احفظ في «أفكار»';
