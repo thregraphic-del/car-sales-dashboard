@@ -1,37 +1,81 @@
 // 🧠 «اسأل ChatGPT»: a ready message (the analysis prompt) with the whole text attached is copied, and ChatGPT opens in a new tab
 // (the learner is already signed in there): paste, send, then ask anything about the text. Nothing is sent from our side.
-import { toast, openModal, copyText } from './ui.js';
+import { toast, openModal, closeModal, copyText } from './ui.js';
 import { openLinkApp } from './open-app.js';
 
-/** @param {string[]} lines the text, one sentence per item @param {{onTap?: () => void}} o */
-export async function askChatGpt(lines, { onTap } = {}) {
+// Two kinds of clip, two messages: a clip with real content gets the deep analysis; a vlog or a challenge is simply told
+// as a story (events → ending → what was worth hearing), never treated as a lecture.
+const DEEP = [
+  'أنت خبير في تحليل المعرفة والتفكير النقدي واستخلاص الأفكار الجوهرية.',
+  '',
+  'حلّل النص بعمق، واستخرج زبدته الفكرية وفق الآتي:',
+  '',
+  'أولاً: أبرز الأفكار',
+  '',
+  '* اعرض الأفكار كتعداد بعناوين واضحة ودقيقة.',
+  '* تحت كل فكرة: سطر يشرح جوهرها العميق بلهجة عامية بسيطة، وسطر لمثال واقعي يوضحها.',
+  '',
+  'ثانياً: التطبيق',
+  '',
+  '* استخرج خطوات عملية مختصرة لتحويل الأفكار إلى سلوك وممارسة.',
+  '',
+  'معايير التحليل:',
+  '',
+  '* استنبط المبادئ والأفكار الخفية، لا تكتفِ بتلخيص الكلام الظاهر.',
+  '* ركّز على ما يستحق الفهم والتذكر فقط.',
+  '* اجمع الأفكار المتشابهة واحذف التكرار.',
+  '* حافظ على العمق بأقل عدد ممكن من الكلمات.',
+  '* اجعل الشرح واضحاً وطبيعياً وسهل الاستيعاب.',
+  '',
+  'النتيجة المطلوبة: معرفة مركّزة؛ أفهم منها الفكرة وسبب أهميتها وكيف أطبقها، دون حشو أو إطالة.',
+  '',
+  'النص:',
+].join('\n');
+const STORY = [
+  'أنت راوي ملخّصات ذكي وخفيف الظل. النص التالي من فلوق أو مقطع تحدٍّ، فلا تتعامل معه كمحاضرة ولا تحلله تحليلًا فكريًا ثقيلًا.',
+  '',
+  'اكتب لي بلهجة عامية بسيطة، كأنك تحكيها لصديق:',
+  '',
+  'أولاً: الأحداث',
+  '* احكِ لي ما جرى بالترتيب في نقاط قصيرة وواضحة.',
+  '',
+  'ثانياً: النهاية',
+  '* كيف انتهى المقطع؟ من فاز أو ما النتيجة أو آخر ما حدث.',
+  '',
+  'ثالثاً: أهم ما قالوه',
+  '* الجمل أو المعلومات المفيدة فقط (نصيحة، معلومة، موقف يستحق التذكر). وإن لم يكن فيه شيء مفيد فقل ذلك بصراحة.',
+  '',
+  'اختصر، بدون حشو ولا إعادة للنص.',
+  '',
+  'النص:',
+].join('\n');
+const KINDS = { story: STORY, deep: DEEP };
+const KIND_KEY = 'gpt.kind';
+
+/** The learner says what kind of clip it is (two buttons; the last choice is the highlighted one), then the message goes to ChatGPT. */
+export function askChatGpt(lines, opts = {}) {
+  let last = 'deep';
+  try { last = localStorage.getItem(KIND_KEY) === 'story' ? 'story' : 'deep'; } catch { /* no storage */ }
+  const box = openModal(`<div class="gptkind">
+      <h2 style="margin:0 0 6px">نوع المقطع؟</h2>
+      <p class="small muted" style="margin:0 0 14px">نغيّر طلبنا لـChatGPT حسب نوعه.</p>
+      <div class="stack" style="gap:10px">
+        <button type="button" class="btn ${last === 'story' ? 'primary' : ''}" data-kind="story"><span>🎬 فلوق أو تحدٍّ</span><small class="tiny muted" style="display:block">الأحداث ← النهاية ← أهم ما قالوه</small></button>
+        <button type="button" class="btn ${last === 'deep' ? 'primary' : ''}" data-kind="deep"><span>💡 مفيد · موضوع مهم · حوار · إلقاء</span><small class="tiny muted" style="display:block">أبرز الأفكار ← التطبيق</small></button>
+      </div>
+    </div>`);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    try { localStorage.setItem(KIND_KEY, b.dataset.kind); } catch { /* ignore */ }
+    closeModal();
+    sendToChatGpt(lines, KINDS[b.dataset.kind], opts);
+  });
+}
+
+/** @param {string[]} lines the text, one sentence per item @param {string} head the message that goes before it @param {{onTap?: () => void}} o */
+async function sendToChatGpt(lines, head, { onTap } = {}) {
     const body = lines.join('\n');
-    const head = [
-      'أنت خبير في تحليل المعرفة والتفكير النقدي واستخلاص الأفكار الجوهرية.',
-      '',
-      'حلّل النص بعمق، واستخرج زبدته الفكرية وفق الآتي:',
-      '',
-      'أولاً: أبرز الأفكار',
-      '',
-      '* اعرض الأفكار كتعداد بعناوين واضحة ودقيقة.',
-      '* تحت كل فكرة: سطر يشرح جوهرها العميق بلهجة عامية بسيطة، وسطر لمثال واقعي يوضحها.',
-      '',
-      'ثانياً: التطبيق',
-      '',
-      '* استخرج خطوات عملية مختصرة لتحويل الأفكار إلى سلوك وممارسة.',
-      '',
-      'معايير التحليل:',
-      '',
-      '* استنبط المبادئ والأفكار الخفية، لا تكتفِ بتلخيص الكلام الظاهر.',
-      '* ركّز على ما يستحق الفهم والتذكر فقط.',
-      '* اجمع الأفكار المتشابهة واحذف التكرار.',
-      '* حافظ على العمق بأقل عدد ممكن من الكلمات.',
-      '* اجعل الشرح واضحاً وطبيعياً وسهل الاستيعاب.',
-      '',
-      'النتيجة المطلوبة: معرفة مركّزة؛ أفهم منها الفكرة وسبب أهميتها وكيف أطبقها، دون حشو أو إطالة.',
-      '',
-      'النص:',
-    ].join('\n');
     const full = `${head}\n\n${body}`;
     onTap?.();
     const fits = encodeURIComponent(full).length <= 7000; // short enough to travel inside the link (?q=) → the box arrives filled
