@@ -22,6 +22,7 @@ import { tokenize, quickTier } from '../shared/text.js';
 import { buildTimeline, positionAt, steadyPosition, wordIndexByChar, dedupeLines, speechEnd } from '../shared/sync.js';
 import { refreshStats } from '../app.js';
 import { readSourceCache, writeSourceCache } from '../source-cache.js';
+import { readerShell } from '../reader-shell.js';
 import { APP_CONFIG } from '../config.js';
 import { speak, stop as stopSpeech } from '../audio.js';
 import { attachGrammar } from '../grammar-mode.js';
@@ -302,6 +303,7 @@ export async function render(view, { segments, params }) {
   try {
     if (copy) data = dedupeLines(copy);
     else {
+      view.innerHTML = readerShell(); // the page is arranged at once; the text fills it in a moment
       data = dedupeLines(await api.source(id, { at: localPlace(id) })); // the part around where the learner stopped comes first
       partial = (data.source.total_lines || 0) > data.lines.length;
       if (!partial && !data.source.words_pending) writeSourceCache(cacheKey, data);
@@ -1604,6 +1606,7 @@ export async function render(view, { segments, params }) {
   // 1) Arabic subtitles: shown side by side with the English when switched on.
   const trNote = $('#trNote', view);
   const missingAr = () => data.lines.some((l) => !l.text_ar);
+  const untranslated = () => Math.max(data.source.total_lines || 0, data.lines.length) - data.lines.filter((l) => l.text_ar).length;
   let translating = false;
   const setTrNote = (html) => {
     trNote.innerHTML = html;
@@ -1663,6 +1666,38 @@ export async function render(view, { segments, params }) {
     }
   }
 
+  // one translation step for the lines from `from` on (a step that timed out or lost its connection is tried again quietly, 3 times)
+  const translateOnce = async (from) => {
+    let r;
+    for (let t = 0; ; t++) {
+      try { r = await api.translateStep(id, from); break; } catch (err) {
+        if (t >= 3 || !alive || (err.status && err.status < 500)) throw err;
+        await sleep(1500 * (t + 1));
+      }
+    }
+    for (const { id: lineId, ar, en } of r.lines || []) {
+      const line = data.lines.find((l) => l.id === lineId);
+      // an Arabic video: the English becomes the text (the words to learn) and the Arabic original moves beside it
+      if (en && line && !line.text_ar) { line.text = en; line.text_ar = ar; redrawLine(line); continue; }
+      if (line && !line.text_ar) {
+        line.text_ar = ar;
+        if (!line.align) redrawLine(line);
+      }
+    }
+    return r;
+  };
+  // the translation is made in THREE lanes at once, starting at the learner's place and 60 / 120 lines after it, so the first
+  // minutes appear almost at once and the whole clip is ready in a third of the time (the same AI work, side by side)
+  const EXTRA_LANES = [60, 120];
+  const laneFrom = async (start) => {
+    let cursor = start;
+    for (let n = 0; alive && showAr && n < APP_CONFIG.maxAiSteps; n += 1) {
+      const r = await translateOnce(cursor);
+      if (r.complete || !r.lines?.length) return;
+      cursor = Math.max(cursor, ...r.lines.map((l) => l.idx ?? cursor)) + 1; // the next step starts after what this one translated
+      await sleep(APP_CONFIG.aiStepPauseMs);
+    }
+  };
   async function ensureTranslation() {
     if (!showAr || !missingAr() || translating) return;
     if (!state.config.ai.configured) {
@@ -1671,26 +1706,15 @@ export async function render(view, { segments, params }) {
     }
     translating = true;
     try {
+      const extra = [];
       for (let step = 0; alive && showAr && step < APP_CONFIG.maxAiSteps; step += 1) {
         setTrNote(''); // quiet: the translation is prepared silently
-        // a step that timed out or lost its connection is tried again quietly (3 times)
-        let r;
-        for (let t = 0; ; t++) {
-          // the lines at the learner's place come first (so a jump in the video is translated next)
-          const here = data.lines.find((l) => l.id === currentId)?.idx ?? 0;
-          try { r = await api.translateStep(id, here); break; } catch (err) {
-            if (t >= 3 || !alive || (err.status && err.status < 500)) throw err;
-            await sleep(1500 * (t + 1));
-          }
-        }
-        for (const { id: lineId, ar, en } of r.lines || []) {
-          const line = data.lines.find((l) => l.id === lineId);
-          // an Arabic video: the English becomes the text (the words to learn) and the Arabic original moves beside it
-          if (en && line && !line.text_ar) { line.text = en; line.text_ar = ar; redrawLine(line); continue; }
-          if (line && !line.text_ar) {
-            line.text_ar = ar;
-            if (!line.align) redrawLine(line);
-          }
+        // the lines at the learner's place come first (so a jump in the video is translated next)
+        const here = data.lines.find((l) => l.id === currentId)?.idx ?? 0;
+        const r = await translateOnce(here);
+        // the other lanes join after the first step — not for an Arabic video (its steps change the text itself and must go one by one)
+        if (step === 0 && !r.complete && !(r.lines || []).some((l) => l.en) && untranslated() > 45) {
+          for (const off of EXTRA_LANES) extra.push(laneFrom(here + off).catch(() => {}));
         }
         if (r.complete) {
           if (r.reload && !r.ai_error) { toast('✓ تمت الترجمة للإنجليزي'); setTimeout(() => location.reload(), 600); break; } // the English words were just picked: show them
@@ -1700,6 +1724,7 @@ export async function render(view, { segments, params }) {
         }
         await sleep(APP_CONFIG.aiStepPauseMs);
       }
+      await Promise.all(extra); // the other lanes finish their part too
     } catch {
       setTrNote('ما قدرنا نترجم الحين. <button class="link-btn" id="retryTr">أعد المحاولة</button>');
     } finally {
@@ -1801,8 +1826,6 @@ export async function render(view, { segments, params }) {
   // ⚡ BACKGROUND WORK, two lanes (it used to be five AI loops started at once, fighting over the connections and slowing the
   // text, the seeking and the page). Nothing starts before the text is on screen, and every step waits while the learner is touching.
   (async () => {
-    await restLoaded;
-    await sleep(2500);
     const lane = async (steps) => {
       for (const step of steps) {
         if (!alive) return;
@@ -1811,8 +1834,16 @@ export async function render(view, { segments, params }) {
       }
     };
     await Promise.all([
-      lane([() => ensureTranslation(), () => ensureAlignment(), () => { if (!missingAr()) return repairTranslation(); return undefined; }]),
-      lane([() => indexRest(), () => refineWords()]),
+      // the translation starts the moment the first part of the text is on screen, and does not wait for the learner to stop touching the page
+      (async () => {
+        try { await ensureTranslation(); await restLoaded; await ensureTranslation(); } catch { /* the notes inside say what happened */ } // twice: the part on screen first, then what arrived after it
+        await lane([() => ensureAlignment(), () => { if (!missingAr()) return repairTranslation(); return undefined; }]);
+      })(),
+      (async () => {
+        await restLoaded;
+        await sleep(2500);
+        await lane([() => indexRest(), () => refineWords()]);
+      })(),
     ]);
   })();
   // 🎯 Today's goal (target from the learner's settings; the count is the words gone through).

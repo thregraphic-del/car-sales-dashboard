@@ -8,6 +8,7 @@ import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal,
 import { groupPickerHtml, bindGroupPicker } from '../components.js';
 import { pickBannerHtml, onPicked } from '../onboarding.js';
 import { bindAttach, packsHtml, bindPacks, suggestionsHtml, bindSuggestions, suggestWordsHtml, bindSuggestWords, channelsHtml, bindChannels, bindCurated, fieldsHtml, bindFields } from '../add-extras.js';
+import { openingShell } from '../reader-shell.js';
 
 const ICO = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
@@ -226,6 +227,7 @@ export async function render(view, { params }) {
   };
 
   async function openVideo() {
+    const shell = openingShell(view, input.value); // the clip page, already arranged, while the text is prepared
     const stop = steps(['نجهّز الفيديو']);
     try {
       const body = { url: input.value.trim(), transcript: manual.classList.contains('hidden') ? '' : $('#transcript', view).value };
@@ -242,17 +244,19 @@ export async function render(view, { params }) {
       // A long video: its transcript is prepared in the background — ask again every few seconds (up to ~3 min).
       // a long video: ask again every 10 s, for about 2 minutes (each check may cost the service a credit)
       for (let i = 0; r?.pending && i < 12 && view.isConnected; i++) {
-        status.innerHTML = `<p class="small muted" style="margin-top:12px"><span class="spinner"></span> ${esc(r.message || 'نجهّز نص الفيديو…')} (${(i + 1) * 10} ث)</p>`;
+        shell.note(`${r.message || 'نجهّز نص الفيديو…'} (${(i + 1) * 10} ث)`);
         await new Promise((res) => setTimeout(res, 10000));
         r = await ask();
       }
       if (r?.pending) throw Object.assign(new Error('الفيديو طويل جدًا وما زال نصّه يُجهَّز — جرّب بعد دقيقة.'), { data: {} });
       status.innerHTML = '';
       stop();
+      shell.close();
       try { sessionStorage.setItem('reader.openWide', String(r.source_id)); } catch { /* ignore */ } // just pasted: open wide
       location.hash = `#/source/${r.source_id}`;
     } catch (err) {
       stop();
+      shell.close();
       const d = err.data || {};
       // The server explains exactly why (private, removed, no captions, blocked…).
       status.innerHTML = `<div class="alert" style="margin-top:14px" role="alert"><b>${esc(err.message)}</b>

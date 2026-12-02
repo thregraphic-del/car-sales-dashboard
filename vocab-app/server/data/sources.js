@@ -379,10 +379,16 @@ export async function sourceView(sourceId, userId, range = null) {
   if (!source) throw httpError(404, 'ما لقينا هذا المقطع.');
   const allLines = await sourceLines(sourceId);
   if (range && range.atSec !== undefined) {
-    // a window around the second the learner stopped at (about 20 lines before, 80 after)
+    // the first part: about THREE minutes — a little before the second the learner stopped at and two and a half minutes after it
+    // (at least 40 lines, so a clip with few lines still opens with something to read)
     let c = 0;
     allLines.forEach((l, i) => { if ((l.start_seconds ?? 0) <= range.atSec) c = i; });
-    range = { from: Math.max(0, c - 20), to: c + 80 };
+    let from = c;
+    while (from > 0 && (allLines[from - 1].start_seconds ?? 0) >= range.atSec - 30) from -= 1;
+    let to = c;
+    while (to < allLines.length - 1 && (allLines[to + 1].start_seconds ?? 0) <= range.atSec + 150) to += 1;
+    if (to - from < 40) to = Math.min(allLines.length - 1, from + 40);
+    range = { from: allLines[from]?.idx ?? 0, to: allLines[to]?.idx ?? 0 };
   }
   const lines = range ? allLines.filter((l) => l.idx >= range.from && l.idx <= range.to) : allLines;
   source.total_lines = allLines.length;

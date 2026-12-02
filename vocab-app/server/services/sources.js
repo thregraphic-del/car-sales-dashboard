@@ -375,7 +375,7 @@ export async function translateSource(sourceId, userId, from = 0) {
     await sources.setTranslationStatus(sourceId, 'failed');
     return { complete: true, ...before, status: 'failed', ai_error: err.message };
   }
-  const pairs = batch.filter((l) => map.get(l.idx)).map((l) => ({ id: l.id, ar: map.get(l.idx) }));
+  const pairs = batch.filter((l) => map.get(l.idx)).map((l) => ({ id: l.id, ar: map.get(l.idx), idx: l.idx }));
   if (!pairs.length) {
     await sources.setTranslationStatus(sourceId, 'failed');
     return { complete: true, ...before, status: 'failed', ai_error: OFFLINE_MESSAGE };
