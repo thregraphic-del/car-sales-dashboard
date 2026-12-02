@@ -81,6 +81,25 @@ router.get('/words', wrap(async (req) => {
     ids: q.ids ? idList(q.ids) : undefined,
   });
 }));
+// Words whose Arabic meanings were never checked get the careful meaning check once (the video being opened, «كلماتي», after a save).
+router.post('/meanings', wrap(async (req) => {
+  const { aiAvailable } = await import('../services/ai.js');
+  if (!aiAvailable()) return { fixed: 0, checked: 0, more: false };
+  const { all } = await import('../db/index.js');
+  const { ensureMeanings } = await import('../services/dictionary.js');
+  const sourceId = num(req.body?.source_id);
+  // the words of the clip being opened (its suggested words first), or the learner's saved words
+  const ids = sourceId
+    ? (await all('SELECT DISTINCT o.vocabulary_id AS id FROM occurrences o JOIN sources s ON s.id = o.source_id WHERE o.source_id = ? AND s.user_id = ? AND o.suggested = 1', sourceId, req.userId)).map((r) => r.id)
+    : (await all("SELECT vocabulary_id AS id FROM user_vocabulary WHERE user_id = ? AND state = 'saved' ORDER BY saved_at DESC", req.userId)).map((r) => r.id);
+  try {
+    return await ensureMeanings(ids, req.userId);
+  } catch (err) {
+    if (err?.name === 'AiError' || err?.constructor?.name === 'AiError') return { fixed: 0, checked: 0, more: false };
+    throw err;
+  }
+}));
+
 // Words whose level was never checked get it once (the video being opened, or «كلماتي»).
 router.post('/levels', wrap(async (req) => {
   const { aiAvailable } = await import('../services/ai.js');

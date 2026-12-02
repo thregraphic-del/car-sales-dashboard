@@ -25,7 +25,9 @@ let pausedUntil = 0;
 let lastError = null;
 let pauseMessage = null; // what the learner sees while AI is paused
 
-export const aiModel = () => config.ai.model();
+// Tasks whose Arabic meaning the learner studies from: they use OPENROUTER_MODEL_QUALITY when it is set (a stronger, slower model).
+export const QUALITY_TASKS = new Set(['meaning_verify_v1', 'word_in_context_v2', 'extract_vocabulary_v2', 'extract_chunk_v4', 'enrich_import_v2', 'translate_lines_v3', 'dictionary_batch_v2']);
+export const aiModel = (task) => (task && QUALITY_TASKS.has(task) && config.ai.modelQuality()) || config.ai.model();
 export const aiConfigured = () => Boolean(config.ai.apiKey());
 
 // Simple per-instance budget so a runaway client can't spend the OpenRouter credit.
@@ -90,7 +92,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const VIDEO_TASKS = new Set(['translate_lines', 'translate_lines_v2', 'translate_lines_v3', 'align_lines', 'word_forms_v2', 'word_forms_v3', 'easy_synonyms', 'easy_synonyms_v2', 'say_ar_v1', 'simple_example_v1', 'recap_saudi']);
 
 // word meanings (the popup of a word, the import's dictionary): saved once for everyone, so they are not counted against the daily limit
-const NO_LIMIT_TASKS = new Set([...VIDEO_TASKS, 'word_in_context', 'dictionary_batch']);
+const NO_LIMIT_TASKS = new Set([...VIDEO_TASKS, 'word_in_context', 'word_in_context_v2', 'dictionary_batch', 'dictionary_batch_v2', 'meaning_verify_v1']);
 
 async function useQuota(task) {
   const userId = aiContext.getStore()?.userId;
@@ -196,7 +198,7 @@ export async function writeCache(key, task, value) {
   await run(
     `INSERT INTO ai_cache (key, task, model, response, created_at) VALUES (?,?,?,?,?)
      ON CONFLICT (key) DO UPDATE SET model = excluded.model, response = excluded.response, created_at = excluded.created_at`,
-    key, task, aiModel(), JSON.stringify(value), new Date().toISOString(),
+    key, task, aiModel(task), JSON.stringify(value), new Date().toISOString(),
   );
 }
 
@@ -285,7 +287,7 @@ export async function jsonCall({ task, system, user, attachments = null, extra =
   let lastStatus = 0;
   for (const format of formats) {
     try {
-      res = await post({ model: aiModel(), messages, max_tokens: maxTokens, temperature: 0.2, usage: { include: true }, ...extra, ...(format ? { response_format: format } : {}) }, limit - (Date.now() - started));
+      res = await post({ model: aiModel(task), messages, max_tokens: maxTokens, temperature: 0.2, usage: { include: true }, ...extra, ...(format ? { response_format: format } : {}) }, limit - (Date.now() - started));
     } catch (err) {
       if (err.name === 'AbortError' || err.name === 'TimeoutError') {
         // Slow answer: not a reason to stop using AI for the next request.
@@ -315,7 +317,7 @@ export async function jsonCall({ task, system, user, attachments = null, extra =
       throw new AiError('خدمة الذكاء الاصطناعي مشغولة الحين — نستخدم القاموس المحلي. حاول بعد شوي.');
     }
     if (lastStatus === 400 || lastStatus === 404) {
-      lastError = `model "${aiModel()}" rejected the request (HTTP ${lastStatus})`;
+      lastError = `model "${aiModel(task)}" rejected the request (HTTP ${lastStatus})`;
       throw new AiError('النموذج المحدد في OPENROUTER_MODEL غير متاح أو لا يقبل الطلب — نستخدم القاموس المحلي.', 503);
     }
     pause(config.ai.pauseAfterServerErrorMs, `HTTP ${lastStatus}`);

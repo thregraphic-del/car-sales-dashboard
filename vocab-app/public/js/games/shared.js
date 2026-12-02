@@ -1,6 +1,7 @@
 // Building blocks shared by the review games.
 import { speak } from '../audio.js';
 import { esc, shuffle, termRegex, highlight } from '../ui.js';
+import { normalizeArabic } from '../shared/text.js';
 
 export const letters = (w) => w.term.replace(/\b(something|someone)\b/gi, '').replace(/\s+/g, ' ').trim();
 
@@ -95,16 +96,33 @@ export function hintSentence(w) {
   return `<div class="hint-box"><p class="en" dir="ltr">${masked}</p>${ex.arabic ? `<p class="fb-ar" dir="rtl">${esc(ex.arabic)}</p>` : ''}</div>`;
 }
 
-/** Up to n other words whose key (meaning/term) differs from the target's. */
+/** Every Arabic sense a word has (its meaning in the sentence, its general meanings, the learner's own), normalised, one per piece. */
+export function senseSet(w) {
+  const out = new Set();
+  for (const text of [w.arabic, w.arabic_general, w.user_arabic]) {
+    for (const piece of String(text || '').split(/[/،,؛;()]|\sأو\s/)) {
+      const n = normalizeArabic(piece);
+      if (n.length >= 2) out.add(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * Up to n other words whose key (meaning/term) differs from the target's — and that do not share ANY meaning with it
+ * (two words that both mean «عبر» must never stand next to each other as right and wrong answers).
+ */
 export function distractors(target, pool, n, key) {
   const seen = new Set([key(target)]);
+  const mine = senseSet(target);
+  const clashes = (w) => { for (const x of senseSet(w)) if (mine.has(x)) return true; return false; };
   const out = [];
   const same = shuffle(pool.filter((w) => w.uv_id !== target.uv_id && w.level === target.level));
   const other = shuffle(pool.filter((w) => w.uv_id !== target.uv_id && w.level !== target.level));
   for (const w of [...same, ...other]) {
     if (out.length >= n) break;
     const k = key(w);
-    if (!k || seen.has(k)) continue;
+    if (!k || seen.has(k) || clashes(w)) continue;
     seen.add(k);
     out.push(w);
   }

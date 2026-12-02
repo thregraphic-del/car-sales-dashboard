@@ -44,6 +44,8 @@ export const config = {
     baseUrl: 'https://openrouter.ai/api/v1',
     apiKey: () => env('OPENROUTER_API_KEY'), // read lazily, never logged or returned
     model: () => env('OPENROUTER_MODEL', 'openrouter/auto'),
+    // optional stronger model for the tasks where a wrong Arabic meaning hurts (meanings, word popups, word choice, subtitles)
+    modelQuality: () => env('OPENROUTER_MODEL_QUALITY', ''),
     // Netlify functions stop after 60 s; one AI call must finish well before.
     timeoutMs: int('AI_TIMEOUT_MS', process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME ? 25000 : 45000),
     translateBatch: int('AI_TRANSLATE_BATCH', 15),

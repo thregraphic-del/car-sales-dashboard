@@ -16,6 +16,11 @@ async function tidyNow() {
       const r = await request('POST', '/api/words/simplify', {});
       if (r.done) break;
     }
+    // the meanings of the word just saved (and any unchecked one before it) are checked once
+    for (let i = 0; i < 3; i += 1) {
+      const r = await request('POST', '/api/meanings', {});
+      if (!r.more) break;
+    }
   } catch { /* the next save (or the weekly check) will do it */ } finally { tidyBusy = false; }
 }
 // After a save the words are tidied at once (compound pieces → their one word, every word in its simplest form).
@@ -163,6 +168,8 @@ export const api = {
   saveWord: (vocabulary_id, occurrence_id, group_ids, bulk = false) => afterSave(request('POST', '/api/words', { vocabulary_id, occurrence_id, group_ids, bulk })),
   // «save all» goes in small steps (so the bar can move); the tidy-up runs once, after the last step
   saveWordsBulk: (items, last = true) => (last ? afterSave(request('POST', '/api/words/bulk', { items }), { wait: true }) : request('POST', '/api/words/bulk', { items })),
+  /** The careful meaning check for words never checked (a clip's words, or the saved words): at most a few per call. */
+  ensureMeanings: (sourceId) => request('POST', '/api/meanings', sourceId ? { source_id: sourceId } : {}),
   ensureLevels: (sourceId) => request('POST', '/api/levels', sourceId ? { source_id: sourceId } : {}),
   simplifyWords: () => request('POST', '/api/words/simplify', {}),
   tidyWords: () => request('POST', '/api/words/tidy', {}),

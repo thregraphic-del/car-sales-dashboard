@@ -162,3 +162,62 @@ export async function ensureLevels(ids, { limit = 80 } = {}) {
   });
   return { levelled, more: rows.length >= limit };
 }
+
+
+/**
+ * THE QUALITY GUARD for Arabic meanings. Words whose meanings were never checked (old ones, and every new one) are checked once by
+ * a careful bilingual-lexicographer pass: the general meaning (all the common senses) and, where the learner has the word in a
+ * sentence, its meaning in THAT sentence and the sentence's Arabic. Wrong ones are corrected, then the word is marked
+ * meaning_checked = 1 and never checked again (the result is shared by everyone). The learner's own meaning (user_arabic) is never touched.
+ * Called when a video is opened, from «كلماتي» and after saving — for those words only, at most `limit` per call.
+ */
+export async function ensureMeanings(ids, userId, { limit = 12 } = {}) {
+  const { meaningsWithAi } = await import('./extractor.js');
+  const { fixedMeaning } = await import('../lib/meaning-fixes.js');
+  const want = [...new Set(ids.map(Number).filter(Boolean))];
+  if (!want.length) return { fixed: 0, checked: 0, more: false };
+  const rows = [];
+  for (let i = 0; i < want.length && rows.length < limit; i += 400) {
+    const part = want.slice(i, i + 400);
+    rows.push(...await all(`SELECT id, term, part_of_speech, arabic FROM vocabulary WHERE meaning_checked = 0 AND id IN (${part.map(() => '?').join(',')}) LIMIT ?`, ...part, limit - rows.length));
+  }
+  if (!rows.length) return { fixed: 0, checked: 0, more: false };
+  // one sentence per word from the learner's own clips (the saved one first): its meaning there is checked too
+  const sentenceOf = new Map();
+  const ph = rows.map(() => '?').join(',');
+  const occ = await all(
+    `SELECT o.id, o.vocabulary_id, o.sentence, o.contextual_meaning, o.sentence_ar, o.suggested, (uv.occurrence_id = o.id) AS saved_one
+       FROM occurrences o JOIN sources s ON s.id = o.source_id AND s.user_id = ?
+       LEFT JOIN user_vocabulary uv ON uv.vocabulary_id = o.vocabulary_id AND uv.user_id = ?
+      WHERE o.vocabulary_id IN (${ph}) AND o.contextual_meaning IS NOT NULL AND o.contextual_meaning <> ''
+      ORDER BY (uv.occurrence_id = o.id) DESC, o.suggested DESC, o.id DESC`, userId, userId, ...rows.map((r) => r.id),
+  );
+  for (const o of occ) if (!sentenceOf.has(o.vocabulary_id)) sentenceOf.set(o.vocabulary_id, o);
+  const ask = rows.map((r) => {
+    const o = sentenceOf.get(r.id);
+    return { ...r, sentence: o?.sentence || null, contextual: o?.contextual_meaning || null, sentence_ar: o?.sentence_ar || null };
+  });
+  const out = await meaningsWithAi(ask);
+  let fixed = 0;
+  let checked = 0;
+  await tx(async () => {
+    for (const it of out) {
+      const r = rows[it.n];
+      const o = sentenceOf.get(r.id);
+      const general = String(it.general || '').trim();
+      const exact = fixedMeaning(r.term); // a word with a curated exact meaning keeps it
+      if (!it.general_ok && general && !exact && general !== r.arabic) {
+        await run('UPDATE vocabulary SET arabic = ? WHERE id = ?', general, r.id);
+        await run('UPDATE examples SET arabic = NULL WHERE vocabulary_id = ? AND user_id IS NULL', r.id); // written with the wrong meaning; refilled later
+        fixed += 1;
+      }
+      if (o && !it.context_ok && String(it.contextual || '').trim()) {
+        await run('UPDATE occurrences SET contextual_meaning = ?, sentence_ar = COALESCE(NULLIF(?, \'\'), sentence_ar) WHERE id = ?', it.contextual.trim(), it.sentence_arabic || '', o.id);
+        fixed += 1;
+      }
+      await run('UPDATE vocabulary SET meaning_checked = 1 WHERE id = ?', r.id);
+      checked += 1;
+    }
+  });
+  return { fixed, checked, more: rows.length >= limit };
+}

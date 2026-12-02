@@ -31,7 +31,7 @@
 ## 4) المفاتيح في Netlify (بدون قيم)
 - `TRANSCRIPT_API_KEY` (Supadata — يجيب نص يوتيوب) و`OPENROUTER_API_KEY` (الترجمة والملخص والذكاء الاصطناعي): لهم قيمة للإنتاج **وقيمة ثانية للتجريبي (Branch deploys)** — حطّتها صاحبة الموقع بتاريخ 2026-11-15، فالتجريبي صار يجيب نص يوتيوب ويترجم.
 - التجريبي له **قاعدة بيانات منفصلة** عن الحقيقي (فرع preview في Netlify Database) — يعني كلمات التجريبي غير كلمات الحقيقي.
-- مفاتيح أخرى موجودة: `INTERNAL_API_KEY`, `DICTIONARY_BUILD_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `OPENROUTER_MODEL`, `SETUP_CODE`, `APP_TIMEZONE`.
+- مفاتيح أخرى موجودة: `INTERNAL_API_KEY`, `DICTIONARY_BUILD_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `OPENROUTER_MODEL`, `OPENROUTER_MODEL_QUALITY` (optional stronger model for meanings, word popups, word choice and subtitles), `SETUP_CODE`, `APP_TIMEZONE`.
 
 ## 5) صفحات الموقع وأهم مزاياها
 - **اليوم (الرئيسية):** «أهلًا بعودتك 👋» + 🔔 الجديد ومنبّه يومي (أو إضافة للتقويم) + 🔥 الشعلة وأيام الأسبوع (إذا فات يوم تصير رمادية ويرجعها تدريب بسيط) + مهمة «مراجعة كلمات آخر يوم» (اختيار العدد/المستوى/نوع التدريب: ألعاب عشوائية أو بطاقات) + «تقدّمك هذا الأسبوع». شعلة وحدة بس في هذه الصفحة.

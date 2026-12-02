@@ -79,7 +79,7 @@ document.addEventListener('click', (e) => {
 });
 
 function meaningHtml(w, { veil = false } = {}) {
-  const general = w.arabic_general && w.arabic && w.arabic_general !== w.arabic ? `<div class="tiny muted" style="margin-top:2px">المعنى العام: ${esc(w.arabic_general)}</div>` : '';
+  const general = w.arabic_general && w.arabic && w.arabic_general !== w.arabic ? `<div class="tiny muted" style="margin-top:2px">كل معانيه الشائعة: ${esc(w.arabic_general)}</div>` : '';
   return `
     ${veil && w.arabic ? '<button type="button" class="ar-veil" data-veil>••• المس لإظهار المعنى</button>' : ''}<div class="wp-meaning${veil && w.arabic ? ' hidden' : ''}">${w.arabic ? esc(w.arabic) : '<span class="muted" style="font-size:15px;font-weight:500">ما فيه معنى محفوظ بعد</span>'}</div>
     ${general}

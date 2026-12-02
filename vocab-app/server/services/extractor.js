@@ -159,7 +159,7 @@ Order items from most to least useful.`;
 async function extractWithAi({ title, channel, lines }) {
   const transcript = lines.map((l) => `[${l.idx}] (${fmt(l.start)}) ${l.text}`).join('\n');
   const out = await jsonCall({
-    task: 'extract_vocabulary',
+    task: 'extract_vocabulary_v2',
     system: EXTRACT_SYSTEM,
     user: `Title: ${title}\nChannel: ${channel || 'unknown'}\n\n<transcript>\n${transcript}\n</transcript>`,
     schema: EXTRACT_SCHEMA,
@@ -210,7 +210,7 @@ const ChunkZ = z.object({
 export async function extractChunkWithAi({ title, lines }) {
   const transcript = lines.map((l) => `[${l.idx}] ${l.text}`).join('\n');
   const out = await jsonCall({
-    task: 'extract_chunk_v3',
+    task: 'extract_chunk_v4',
     system: `${EXTRACT_SYSTEM}\n\nYou receive one part of a longer transcript. Choose only from these lines. Return up to 8–12 SINGLE-WORD items spread over the levels present (important A1–A2 words, B1, B2, and the C1–C2 words that appear) — fewer, or none at all, when nothing in these lines is worth learning; never pad and never invent. Set "level" honestly for each. Leave out example fields — they are not needed here.`,
     user: `Title: ${title}\n\n<transcript>\n${transcript}\n</transcript>`,
     schema: CHUNK_SCHEMA,
@@ -372,7 +372,7 @@ const LookupZ = z.object({
 /** Explain one clicked word inside its sentence (result is cached by the caller). */
 export async function lookupWithAi({ word, sentence }) {
   const r = await jsonCall({
-    task: 'word_in_context',
+    task: 'word_in_context_v2',
     system: 'You explain English vocabulary to an intermediate Arabic-speaking learner. Answer about the clicked word AS USED IN THE GIVEN SENTENCE. If the clicked word is part of a phrasal verb or fixed expression in that sentence, explain the whole expression and put its dictionary form (with something/someone slots) in "term"; otherwise use the lemma. Fields: "arabic" = the Arabic meaning in THIS sentence (short); "arabic_general" = the most common general Arabic meaning; "context_note" = one short Arabic sentence explaining what the word means here; "sentence_arabic" = natural Arabic translation of the whole sentence; "simple_english" = a definition with easier words; "level" = the CEFR level as the Oxford 3000/5000 lists and the English Vocabulary Profile give it for that meaning; words outside the Oxford 5000 are C1/C2; "part_of_speech" in English; "example" = a new natural example sentence with the same meaning, "easy_example" = a very short easy one, each with Arabic translation; "similar" = 0–3 easier words, with a short English note when not an exact synonym (else "").' + MEANING_RULE,
     user: `Clicked word: ${word}\nSentence: ${sentence}`,
     schema: LOOKUP_SCHEMA,
@@ -411,7 +411,7 @@ export async function enrichWithAi(items) {
   if (!items.length) return new Map();
   const list = items.map((it) => `- ${it.term}${it.arabic ? ` (learner's meaning: ${it.arabic})` : ''}${it.example ? ` | example: ${it.example}` : ''}`).join('\n');
   const r = await jsonCall({
-    task: 'enrich_import',
+    task: 'enrich_import_v2',
     system: 'You complete vocabulary cards for an intermediate Arabic-speaking English learner. For each input return one item (keep "input" exactly as given). "term" is the dictionary form (fix only obvious typos). If the learner gave an Arabic meaning, choose the sense that matches it; if they gave an example, choose the sense used there. If the input is not a real English word or expression, set recognized=false and leave the other text fields empty. example_arabic translates the learner\'s example when one is given, else "".' + MEANING_RULE,
     user: list,
     schema: ENRICH_SCHEMA,
@@ -743,7 +743,7 @@ const DictZ = z.object({
 /** Dictionary entries for frequent words (one per input), for an Arabic-speaking learner. */
 export async function dictionaryBatchWithAi(words) {
   const r = await jsonCall({
-    task: 'dictionary_batch',
+    task: 'dictionary_batch_v2',
     system: 'You write a bilingual English–Arabic learner dictionary. For EACH input word return one item (keep "input" exactly). Set skip=true (other fields empty) for personal names, place names, brands, interjections and fillers (uh, hey), fragments of contractions (don, didn), vulgar words and non-English tokens. Otherwise: "lemma" = the dictionary form of the input (went→go, children→child, better→good only if it is the comparative; keep words like "completely" or "decision" as their own lemma); "part_of_speech" in English (noun, verb, adjective, adverb, phrasal verb…); "level" = the CEFR level as the Oxford 3000/5000 lists and the English Vocabulary Profile give it for that meaning; words outside the Oxford 5000 are C1/C2; "arabic" = the most common Arabic meanings, natural and accurate, up to three separated by " / "; "simple_english" = a short easy definition; "pronunciation" = IPA in slashes; "example" = one short natural sentence, "example_ar" = its Arabic; "inflections" = the lemma\'s inflected forms (plural, -s, past, past participle, -ing, comparative, superlative) that exist; "family" = the other common words of the same family with a different part of speech (فعل، اسم، صفة، ظرف، اسم فاعل), each with a short Arabic meaning — up to 5.' + MEANING_RULE,
     user: words.join('\n'),
     schema: DICT_SCHEMA,
@@ -980,4 +980,43 @@ export async function simpleExamplesWithAi(words) {
     maxTokens: Math.min(6000, 90 * words.length + 300),
   });
   return r.items;
+}
+
+/* ------------------------------------- meaning check (the quality guard) */
+const MEANING_SCHEMA = obj({
+  items: {
+    type: 'array',
+    items: obj({
+      n: { type: 'integer' }, general_ok: { type: 'boolean' }, general: str,
+      context_ok: { type: 'boolean' }, contextual: str, sentence_arabic: str,
+    }),
+  },
+});
+const MeaningZ = z.object({
+  items: z.array(z.object({
+    n: z.number().int(), general_ok: z.boolean(), general: z.string(),
+    context_ok: z.boolean(), contextual: z.string(), sentence_arabic: z.string(),
+  })),
+});
+
+/**
+ * Check the stored Arabic meanings of words like a careful bilingual lexicographer, and correct them.
+ * rows: [{term, part_of_speech, arabic, sentence?, contextual?, sentence_ar?}] → [{n (index in rows), general_ok, general, context_ok, contextual, sentence_arabic}]
+ */
+export async function meaningsWithAi(rows) {
+  const list = rows.map((r, i) => `${i + 1}. word: ${r.term}${r.part_of_speech ? ` (${r.part_of_speech})` : ''}\n   stored general meaning: ${r.arabic || '(none)'}${r.sentence ? `\n   sentence: ${r.sentence}\n   stored meaning in the sentence: ${r.contextual || '(none)'}\n   stored Arabic translation of the sentence: ${r.sentence_ar || '(none)'}` : ''}`).join('\n');
+  const r = await jsonCall({
+    task: 'meaning_verify_v1',
+    system: `You are a careful bilingual English–Arabic lexicographer checking a learner's vocabulary cards. For EACH numbered word (return "n" as given) check the stored Arabic and correct it.
+- general_ok: true only if the stored general meaning is accurate for this word and part of speech. "general": the corrected (or confirmed) general meaning — the 1–3 most common senses a good bilingual dictionary (Oxford / Collins / Almaany) gives, most frequent first, separated by " / ", short. Never a loose, associated or different word.
+- When a sentence is given: context_ok is true only if the stored meaning in the sentence is the exact sense used there AND the stored Arabic translation of the sentence is faithful; "contextual": the meaning of the word in THIS sentence (short, one best sense); "sentence_arabic": a faithful, natural Arabic translation of the whole sentence in which the word carries that meaning. Without a sentence set context_ok to true and leave "contextual" and "sentence_arabic" empty.
+- If you are not sure of a sense, leave it out instead of guessing. Prepositions, adverbs and conjunctions get their exact Arabic equivalent (along = «على طول / بمحاذاة», never «معاً»).`,
+    user: list,
+    schema: MEANING_SCHEMA,
+    zod: MeaningZ,
+    maxTokens: Math.min(8000, 220 * rows.length + 300),
+    timeoutMs: 45000,
+    cache: false,
+  });
+  return r.items.map((it) => ({ ...it, n: it.n - 1 })).filter((it) => it.n >= 0 && it.n < rows.length);
 }

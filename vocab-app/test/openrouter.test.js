@@ -12,6 +12,9 @@ process.env.OPENROUTER_MODEL = 'test/model';
 
 const realFetch = globalThis.fetch;
 const calls = [];
+// the careful meaning check (a second, separate call that corrects meanings once) is not an "explain" call
+const isCheck = (c) => String(c.body?.messages?.[0]?.content || '').includes('careful bilingual English–Arabic lexicographer');
+const explainCalls = () => calls.filter((c) => !isCheck(c)).length;
 let mode = 'ok'; // ok | down | schema400
 globalThis.fetch = async (url, opts) => {
   if (!String(url).startsWith('https://openrouter.ai/api/v1')) return realFetch(url, opts);
@@ -109,7 +112,7 @@ test('unknown word: OpenRouter gets the actual sentence; result is cached and st
   assert.equal(r.context_arabic, 'ترجمة الجملة');
 
   const again = await call(`/api/lookup?line_id=${line.id}&word=meetings`);
-  assert.equal(calls.length, 1, 'second click: no new API call');
+  assert.equal(explainCalls(), 1, 'second click: no new explain call');
   assert.equal(again.arabic, r.arabic);
 });
 
@@ -122,7 +125,7 @@ test('"explain in this sentence" calls AI once for a dictionary word, then never
   const r1 = await call(`/api/lookup?line_id=${other.id}&word=important`);
   assert.equal(calls.length, 1, 'basic words without a dictionary entry go to AI');
   const r2 = await call(`/api/lookup?line_id=${other.id}&vocabulary_id=${r1.vocabulary_id}&context=1`);
-  assert.equal(calls.length, 1, 'already explained in this sentence → cached');
+  assert.equal(explainCalls(), 1, 'already explained in this sentence → cached');
   assert.equal(r2.contextual, true);
 });
 

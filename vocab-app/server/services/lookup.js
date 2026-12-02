@@ -15,6 +15,7 @@ import { userStateFor } from '../data/words.js';
 import { lemmaOf } from './dictionary.js';
 
 const inFlight = new Map(); // same click twice → one AI call
+const checkFailedAt = new Map(); // word id → when its meaning check failed (not tried again for 10 minutes)
 
 const complete = (v) => !!(v && v.arabic && v.simple_english && v.level && v.part_of_speech);
 
@@ -63,6 +64,7 @@ export async function lookup({ line_id, word, vocabulary_id, context = false }, 
   const needsAi = line && aiConfigured() && tier !== 'function'
     && (!vocab || !complete(vocab) || (context && !occurrence?.contextual_meaning));
   let aiError = null;
+  let aiRan = false; // the word was just made by the AI in this click (with the strict prompt)
 
   if (needsAi && (word || vocab)) {
     const asked = word || vocab.term;
@@ -70,6 +72,7 @@ export async function lookup({ line_id, word, vocabulary_id, context = false }, 
     try {
       if (!inFlight.has(key)) inFlight.set(key, lookupWithAi({ word: asked, sentence }).finally(() => inFlight.delete(key)));
       const ai = await inFlight.get(key);
+      aiRan = true;
       const { id } = await upsertVocabulary(ai); // fills gaps only, never overwrites
       vocab = await getVocabulary(id);
       occurrence = await occurrenceFor(vocab.id, line.id, userId, { contextual_meaning: ai.contextual_meaning, sentence_ar: ai.sentence_arabic, context_note: ai.context_note });
@@ -77,6 +80,20 @@ export async function lookup({ line_id, word, vocabulary_id, context = false }, 
       if (!(err instanceof AiError)) throw err;
       aiError = err.message;
     }
+  }
+
+  // the careful meaning check, once per word (shared): the meanings the learner sees are checked, not just generated.
+  // It never holds the click for long: after 7 s the answer goes out as it is and the check finishes by itself.
+  // (words just made by the AI in this click are checked right after they are saved; the built-in dictionary is checked in the background pass)
+  if (vocab && !vocab.meaning_checked && vocab.origin === 'ai' && !aiRan && line && aiAvailable() && tier !== 'function' && Date.now() - (checkFailedAt.get(vocab.id) || 0) > 600000) {
+    try {
+      const { ensureMeanings } = await import('./dictionary.js');
+      const done = ensureMeanings([vocab.id], userId, { limit: 1 });
+      await Promise.race([done, new Promise((res) => setTimeout(res, 7000))]);
+      done.catch(() => checkFailedAt.set(vocab.id, Date.now()));
+      vocab = (await getVocabulary(vocab.id)) || vocab;
+      occurrence = await occurrenceFor(vocab.id, line.id, userId);
+    } catch { checkFailedAt.set(vocab.id, Date.now()); /* an unchecked word is still shown; it is tried again later */ }
   }
 
   const lineAr = line ? (await get('SELECT text_ar FROM transcript_lines WHERE id=?', line.id))?.text_ar || null : null;

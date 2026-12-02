@@ -657,6 +657,23 @@ export async function render(view, { params }) {
     if ((changed || levelled) && view.isConnected) await reload();
     if (clean) { try { localStorage.setItem(tidyKey, String(Date.now())); } catch { /* storage off */ } }
   })();
+
+  // 🎯 the QUALITY GUARD: meanings never checked (old words, newest saved first) are checked once by the careful meaning check and
+  // corrected, 12 words per step. Every visit continues where the last stopped; nothing happens when everything is checked.
+  (async () => {
+    if (window.__meaningsRunning || !state.config?.ai?.available) return;
+    window.__meaningsRunning = true;
+    let corrected = 0;
+    try {
+      for (let i = 0; i < 40 && view.isConnected; i++) {
+        const r = await api.ensureMeanings();
+        corrected += r.fixed || 0;
+        if (!r.more) break;
+      }
+    } catch { /* the next visit continues */ }
+    window.__meaningsRunning = false;
+    if (corrected && view.isConnected) { toast(`دقّقنا المعاني وصحّحنا ${corrected} منها ✓`); await reload(); }
+  })();
 }
 
 function openExport(groupId) {

@@ -1890,6 +1890,22 @@ export async function render(view, { segments, params }) {
     } catch { /* next time */ }
     if (alive && changed) await refresh();
   })();
+  // the meanings of this video's words are checked once by the careful meaning check (the general senses and the meaning in
+  // their sentence), so what is shown and asked in the games is right; corrections are shown at once
+  (async () => {
+    if (source.is_demo || !ai()) return;
+    await restLoaded;
+    let fixed = 0;
+    try {
+      for (let i = 0; alive && i < 20; i++) {
+        await idleFor(1500);
+        const r = await api.ensureMeanings(id);
+        fixed += r.fixed || 0;
+        if (!r.more) break;
+      }
+    } catch { /* next time */ }
+    if (alive && fixed) await refresh();
+  })();
 
   // Player + sync.
   const startAt = params.t ? Number(params.t) : null;
