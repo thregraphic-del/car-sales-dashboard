@@ -5,6 +5,7 @@
 import { usageOf } from '../lib/usage.js';
 import { all, get, run } from '../db/index.js';
 import { matchKey, singularCandidates, sentenceKey } from '../../public/js/shared/text.js';
+import { fixedMeaning } from '../lib/meaning-fixes.js';
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const BAND_FOR = { A1: 'basic', A2: 'basic', B1: 'useful', B2: 'useful', C1: 'advanced', C2: 'advanced' };
@@ -81,7 +82,7 @@ export async function upsertVocabulary(item, book = null) {
     band: item.band || BAND_FOR[item.level] || null,
     usefulness: Number.isFinite(item.usefulness) ? Math.round(item.usefulness) : null,
     pronunciation: item.pronunciation || null,
-    arabic: item.arabic || null,
+    arabic: fixedMeaning(term) || item.arabic || null, // a small word with a known exact meaning never gets a loose one
     simple_english: item.simple_english || null,
     topic: item.topic || null,
   };

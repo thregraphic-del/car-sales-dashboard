@@ -11,7 +11,9 @@ export async function recordDeploy() {
   const id = process.env.LEXI_DEPLOY_ID;
   if (recorded || !id) return;
   recorded = true;
-  await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', `deploy:${id}`, new Date().toISOString());
+  const first = await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', `deploy:${id}`, new Date().toISOString());
+  // the first request of a new deploy also puts the exact meanings of the small words in place (once per deploy)
+  if (first.changes) await (await import('./meaning-fixes.js')).applyMeaningFixes().catch(() => {});
 }
 
 const SETTINGS = 'credits:settings';
