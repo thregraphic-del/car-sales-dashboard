@@ -1,4 +1,4 @@
-// 🧠 «اسأل ChatGPT»: a ready message («لخّص لي النص») with the whole text attached is copied, and ChatGPT opens in a new tab
+// 🧠 «اسأل ChatGPT»: a ready message (the analysis prompt) with the whole text attached is copied, and ChatGPT opens in a new tab
 // (the learner is already signed in there): paste, send, then ask anything about the text. Nothing is sent from our side.
 import { toast, openModal, copyText } from './ui.js';
 import { openLinkApp } from './open-app.js';
@@ -6,9 +6,32 @@ import { openLinkApp } from './open-app.js';
 /** @param {string[]} lines the text, one sentence per item @param {{onTap?: () => void}} o */
 export async function askChatGpt(lines, { onTap } = {}) {
     const body = lines.join('\n');
-    const head = 'أنت خبير تلخيص. لخّص لي النص التالي بالعربي بأسلوب علمي واضح وعملي، وبأقصر شكل: الزبدة فقط، بدون مقدمات ولا حشو ولا إعادة للنص.\n'
-      + 'أعطني: (١) الفكرة الأساسية في جملتين. (٢) أهم ٣ إلى ٥ نقاط. (٣) كيف أطبّقها عمليًا من اليوم.\n'
-      + 'لا تتجاوز نحو ١٥٠ كلمة، وأجب عن أسئلتي عن النص بعدها بنفس الأسلوب المختصر.';
+    const head = [
+      'أنت خبير في تحليل المعرفة والتفكير النقدي واستخلاص الأفكار الجوهرية.',
+      '',
+      'حلّل النص بعمق، واستخرج زبدته الفكرية وفق الآتي:',
+      '',
+      'أولاً: أبرز الأفكار',
+      '',
+      '* اعرض الأفكار كتعداد بعناوين واضحة ودقيقة.',
+      '* تحت كل فكرة: سطر يشرح جوهرها العميق بلهجة عامية بسيطة، وسطر لمثال واقعي يوضحها.',
+      '',
+      'ثانياً: التطبيق',
+      '',
+      '* استخرج خطوات عملية مختصرة لتحويل الأفكار إلى سلوك وممارسة.',
+      '',
+      'معايير التحليل:',
+      '',
+      '* استنبط المبادئ والأفكار الخفية، لا تكتفِ بتلخيص الكلام الظاهر.',
+      '* ركّز على ما يستحق الفهم والتذكر فقط.',
+      '* اجمع الأفكار المتشابهة واحذف التكرار.',
+      '* حافظ على العمق بأقل عدد ممكن من الكلمات.',
+      '* اجعل الشرح واضحاً وطبيعياً وسهل الاستيعاب.',
+      '',
+      'النتيجة المطلوبة: معرفة مركّزة؛ أفهم منها الفكرة وسبب أهميتها وكيف أطبقها، دون حشو أو إطالة.',
+      '',
+      'النص:',
+    ].join('\n');
     const full = `${head}\n\n${body}`;
     onTap?.();
     const fits = encodeURIComponent(full).length <= 7000; // short enough to travel inside the link (?q=) → the box arrives filled
