@@ -1666,14 +1666,18 @@ export async function render(view, { segments, params }) {
     }
   }
 
-  // one translation step for the lines from `from` on (a step that timed out or lost its connection is tried again quietly, 3 times)
+  // one translation step for the lines from `from` on. A step that timed out, lost its connection, or came back with «the AI did not
+  // answer» (busy, slow, a limit) is NOT the end of the translation: it is asked again after a pause (2.5 s, 5 s, 10 s … up to 6 tries)
   const translateOnce = async (from) => {
     let r;
     for (let t = 0; ; t++) {
-      try { r = await api.translateStep(id, from); break; } catch (err) {
-        if (t >= 3 || !alive || (err.status && err.status < 500)) throw err;
-        await sleep(1500 * (t + 1));
+      try {
+        r = await api.translateStep(id, from);
+        if (!(r.complete && r.ai_error && untranslated() > 0) || t >= 5 || !alive) break;
+      } catch (err) {
+        if (t >= 5 || !alive || (err.status && err.status < 500)) throw err;
       }
+      await sleep(Math.min(30000, 2500 * 2 ** t));
     }
     for (const { id: lineId, ar, en } of r.lines || []) {
       const line = data.lines.find((l) => l.id === lineId);
@@ -1836,7 +1840,11 @@ export async function render(view, { segments, params }) {
     await Promise.all([
       // the translation starts the moment the first part of the text is on screen, and does not wait for the learner to stop touching the page
       (async () => {
-        try { await ensureTranslation(); await restLoaded; await ensureTranslation(); } catch { /* the notes inside say what happened */ } // twice: the part on screen first, then what arrived after it
+        try {
+          await ensureTranslation(); await restLoaded; await ensureTranslation(); // twice: the part on screen first, then what arrived after it
+          // lines still without Arabic (the AI was busy for a while): another round, up to 3 times, a little later
+          for (let k = 0; k < 3 && alive && showAr && untranslated() > 0; k += 1) { await sleep(20000); await ensureTranslation(); }
+        } catch { /* the notes inside say what happened */ }
         await lane([() => ensureAlignment(), () => { if (!missingAr()) return repairTranslation(); return undefined; }]);
       })(),
       (async () => {

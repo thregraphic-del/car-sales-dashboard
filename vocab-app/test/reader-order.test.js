@@ -21,3 +21,12 @@ test('reader: the keep-in-ideas bar never cancels touchstart/pointerdown (iOS th
   assert.ok(!/selBar\.addEventListener\([^)]*(touchstart|pointerdown)[^)]*preventDefault/.test(src), 'no preventDefault on touchstart/pointerdown of selBar');
   assert.ok(!/\['mousedown', 'pointerdown', 'touchstart'\]/.test(src), 'the old loop that cancelled all three is gone');
 });
+
+test('reader: a translation step where «the AI did not answer» is asked again, never treated as the end of the translation', async () => {
+  const src = await readFile(new URL('../public/js/pages/reader.js', import.meta.url), 'utf8');
+  const at = src.indexOf('const translateOnce = async');
+  assert.ok(at > 0);
+  const body = src.slice(at, at + 900);
+  assert.match(body, /r\.complete && r\.ai_error/, 'an AI error inside a «complete» answer is retried');
+  assert.match(body, /sleep\(Math\.min\(30000/, 'with a growing pause');
+});
