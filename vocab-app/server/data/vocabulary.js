@@ -33,15 +33,47 @@ export async function findVocabulary(term) {
 }
 
 /**
+ * The vocabulary rows a list of terms may match (exact key and simple singular forms), read in ONE query.
+ * Pass it to upsertVocabulary(item, book): a list of 40 words then costs one lookup instead of 40+.
+ */
+export async function vocabularyBook(terms) {
+  const keys = new Set();
+  for (const t of terms) {
+    const k = matchKey(t);
+    if (!k) continue;
+    keys.add(k);
+    if (!k.includes(' ')) for (const s of singularCandidates(k)) keys.add(s);
+  }
+  const rows = new Map();
+  const list = [...keys];
+  for (let i = 0; i < list.length; i += 500) {
+    const part = list.slice(i, i + 500);
+    for (const r of await all(`SELECT * FROM vocabulary WHERE match_key IN (${part.map(() => '?').join(',')})`, ...part)) rows.set(r.match_key, r);
+  }
+  return {
+    find(term, exact) {
+      const key = matchKey(term);
+      if (!key) return null;
+      if (rows.has(key)) return rows.get(key);
+      if (exact || key.includes(' ')) return null;
+      for (const s of singularCandidates(key)) if (rows.has(s)) return rows.get(s);
+      return null;
+    },
+    remember(row) { rows.set(row.match_key, row); },
+  };
+}
+
+/**
  * Insert a vocabulary item, or enrich the existing one. Existing values are
  * NEVER overwritten — new information only fills gaps — so analysing another
  * video can't change the meaning of a word you already learned.
  * @returns {Promise<{id:number, created:boolean, filled:string[]}>}
  */
-export async function upsertVocabulary(item) {
+export async function upsertVocabulary(item, book = null) {
   const term = String(item.term || '').trim();
   // exact: the spelling asked for is its own word (clothes ≠ cloth, besides ≠ beside) — no «simple form» matching
-  const existing = item.exact ? ((await get('SELECT * FROM vocabulary WHERE match_key = ?', matchKey(term))) || null) : await findVocabulary(term);
+  // book: rows read in one query for a whole list (vocabularyBook) → no query per word
+  const existing = book ? book.find(term, item.exact) : item.exact ? ((await get('SELECT * FROM vocabulary WHERE match_key = ?', matchKey(term))) || null) : await findVocabulary(term);
   const values = {
     item_type: item.item_type || (term.includes(' ') ? 'expression' : 'word'),
     part_of_speech: item.part_of_speech || item.pos || null,
@@ -73,8 +105,10 @@ export async function upsertVocabulary(item) {
       term, key, values.item_type, values.part_of_speech, values.level, values.band, values.usefulness,
       values.pronunciation, values.arabic, values.simple_english, JSON.stringify(item.similar || []), values.topic, item.origin || null,
     );
-    id = (await get('SELECT id FROM vocabulary WHERE match_key = ?', key)).id;
+    const row = await get('SELECT * FROM vocabulary WHERE match_key = ?', key);
+    id = row.id;
     created = true;
+    book?.remember(row);
   }
   if (item.example) await addExample(id, item.example, item.example_arabic, 'example');
   if (item.easy_example) await addExample(id, item.easy_example, item.easy_example_arabic, 'easy');

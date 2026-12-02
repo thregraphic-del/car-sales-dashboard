@@ -11,7 +11,7 @@ import { usageOf } from '../lib/usage.js';
 import { all, get, run, insert, tx } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { findSpan, spanFinder } from '../lib/matcher.js';
-import { upsertVocabulary, examplesFor, vocabularyPublic } from './vocabulary.js';
+import { upsertVocabulary, vocabularyBook, examplesFor, vocabularyPublic } from './vocabulary.js';
 
 const floorOrNull = (n) => (n !== null && n !== undefined ? Math.floor(n) : null);
 
@@ -176,37 +176,67 @@ async function addOccurrence(sourceId, vocabId, line, span, extra = {}) {
  * Store suggested items for a source. items[].line refers to a line idx;
  * every other line where an item appears becomes an extra context.
  * rank: items[].rank if given, else the position in the list (+ rankBase).
+ * Everything is worked out in memory first and written in a few multi-row statements
+ * (a query per sentence was ~500 round trips for one video, 10+ seconds on the hosting database).
  * @returns {Promise<number>} how many items were newly suggested
  */
 async function storeItems(sourceId, lineList, items, rankBase = 0) {
+  if (!items.length) return 0;
   const byIdx = new Map(lineList.map((l) => [l.idx, l]));
+  const book = await vocabularyBook(items.map((i) => i.term));
+  const suggestedBefore = new Set((await all('SELECT DISTINCT vocabulary_id FROM occurrences WHERE source_id = ? AND suggested = 1', sourceId)).map((r) => r.vocabulary_id));
+  const rows = new Map(); // "vocab:line" → the occurrence to write (a suggestion wins over a plain extra context)
+  const keepRow = (vocabId, line, span, extra) => {
+    const key = `${vocabId}:${line.id}`;
+    if (!extra.suggested && rows.has(key)) return;
+    rows.set(key, [
+      vocabId, sourceId, line.id, span?.start ?? null, span?.end ?? null, line.text, extra.sentence_ar || line.text_ar || null,
+      extra.contextual_meaning || null, floorOrNull(line.start), extra.suggested ? 1 : 0, extra.rank ?? 0,
+    ]);
+  };
+  const arabicFor = []; // sentences that get the item's Arabic context
   let added = 0;
-  for (const [i, raw] of items.entries()) {
-    // show and save the shortest basic form (struggling → struggle, decision → decide)
-    // (done right after the video opens, in short steps, so adding a video stays fast)
-    const item = raw;
-    const { id: vocabId } = await upsertVocabulary(item);
+  for (const [i, item] of items.entries()) {
+    const { id: vocabId } = await upsertVocabulary(item, book);
     const line = byIdx.get(item.line);
     if (line && item.context_arabic && !line.text_ar) {
-      await run('UPDATE transcript_lines SET text_ar = ? WHERE id = ? AND text_ar IS NULL', item.context_arabic, line.id);
+      arabicFor.push({ ar: item.context_arabic, id: line.id });
       line.text_ar = item.context_arabic;
     }
     const opts = { pos: item.part_of_speech, type: item.item_type };
-    const already = line ? await get('SELECT 1 AS x FROM occurrences WHERE source_id = ? AND vocabulary_id = ? AND suggested = 1', sourceId, vocabId) : null;
-    const span = line ? findSpan(raw.term, line.text, { pos: raw.part_of_speech, type: raw.item_type }) || findSpan(item.term, line.text, opts) : null;
-    await addOccurrence(sourceId, vocabId, line, span, {
-      suggested: true, rank: item.rank ?? rankBase + i, contextual_meaning: item.contextual_meaning, sentence_ar: item.context_arabic,
-    });
-    if (line && !already) added += 1;
+    const find = (text) => findSpan(item.term, text, opts);
+    if (line) {
+      keepRow(vocabId, line, findSpan(item.term, line.text, opts), {
+        suggested: true, rank: item.rank ?? rankBase + i, contextual_meaning: item.contextual_meaning, sentence_ar: item.context_arabic,
+      });
+      if (!suggestedBefore.has(vocabId)) added += 1;
+      suggestedBefore.add(vocabId);
+    }
     let extra = 0;
     for (const l of lineList) {
       if (l === line || extra >= 8) continue;
-      const sp = findSpan(raw.term, l.text, { pos: raw.part_of_speech, type: raw.item_type }) || findSpan(item.term, l.text, opts);
+      const sp = find(l.text);
       if (sp) {
-        await addOccurrence(sourceId, vocabId, l, sp);
+        keepRow(vocabId, l, sp, {});
         extra += 1;
       }
     }
+  }
+  for (const p of arabicFor) await run('UPDATE transcript_lines SET text_ar = ? WHERE id = ? AND text_ar IS NULL', p.ar, p.id);
+  const all_ = [...rows.values()];
+  for (let i = 0; i < all_.length; i += 300) {
+    const part = all_.slice(i, i + 300);
+    // an occurrence that exists already is only touched by a suggestion (same as before: rank, meaning and Arabic fill gaps)
+    await run(
+      `INSERT INTO occurrences (vocabulary_id, source_id, line_id, char_start, char_end, sentence, sentence_ar, contextual_meaning, timestamp_seconds, suggested, rank)
+       VALUES ${part.map(() => '(?,?,?,?,?,?,?,?,?,?,?)').join(',')}
+       ON CONFLICT (source_id, vocabulary_id, line_id) DO UPDATE SET
+         suggested = CASE WHEN excluded.suggested = 1 THEN 1 ELSE occurrences.suggested END,
+         rank = CASE WHEN excluded.suggested = 1 THEN excluded.rank ELSE occurrences.rank END,
+         contextual_meaning = CASE WHEN excluded.suggested = 1 THEN COALESCE(occurrences.contextual_meaning, excluded.contextual_meaning) ELSE occurrences.contextual_meaning END,
+         sentence_ar = CASE WHEN excluded.suggested = 1 THEN COALESCE(occurrences.sentence_ar, excluded.sentence_ar) ELSE occurrences.sentence_ar END`,
+      ...part.flat(),
+    );
   }
   return added;
 }
