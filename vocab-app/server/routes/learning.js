@@ -10,14 +10,16 @@ import { all } from '../db/index.js';
 
 const router = Router();
 
-router.get('/today', wrap(async (req) => {
-  const words = await listWordsLite(req.userId); // the light list (no examples, no answer history): the home page shows only numbers
-  const [plan, stats] = [await learning.getTodayPlan(req.userId, words), await learning.stats(req.userId, words)];
+/** The home page's numbers (also sent inside /api/boot). */
+export async function buildToday(userId) {
+  const words = await listWordsLite(userId); // the light list (no examples, no answer history): the home page shows only numbers
+  const [plan, stats] = [await learning.getTodayPlan(userId, words), await learning.stats(userId, words)];
   const { viewsToday } = await import('../data/goal.js');
   // the home page needs only these three fields of each word (the last-day review, the rescue) — not the whole word
   const brief = words.map((w) => ({ uv_id: w.uv_id, level: w.level, saved_at: w.saved_at }));
-  return { plan, stats, watch_goal: await viewsToday(req.userId), brief };
-}));
+  return { plan, stats, watch_goal: await viewsToday(userId), brief };
+}
+router.get('/today', wrap((req) => buildToday(req.userId)));
 router.post('/streak/rescue', wrap(async (req) => learning.rescueStreak(req.userId, { doubled: req.body?.doubled === true })));
 router.post('/today/extend', wrap(async (req) => learning.extendTodayPlan(req.userId, Math.max(1, Math.min(20, num(req.body?.count) || 5)))));
 router.get('/stats', wrap(async (req) => learning.stats(req.userId)));

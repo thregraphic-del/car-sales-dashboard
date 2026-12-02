@@ -50,6 +50,8 @@ function listRequest(url) {
   }
   return load().then((d) => [...d]);
 }
+/** A list that arrived inside another answer (the boot) is kept like one asked for on its own. */
+export const seedList = (url, data) => { if (isList('GET', url) && Array.isArray(data)) LISTS.set(url, { t: Date.now(), data, p: null }); };
 /** Start loading a list now (a tap on its page is coming) — nothing is asked twice. */
 export const warm = (url) => { if (isList('GET', url) && !LISTS.get(url)?.p) listRequest(url).catch(() => {}); };
 
@@ -111,6 +113,8 @@ export const qs = (params = {}) => {
 };
 
 export const api = {
+  /** Opening the site: sign-in state + settings + groups (+ today's numbers on the home page) in ONE request. */
+  boot: (today = false) => request('GET', `/api/boot${today ? '?today=1' : ''}`),
   config: () => request('GET', '/api/config'),
   tourSeen: (tour) => request('POST', '/api/me/tours', { tour }),
   updateMe: (patch) => request('PATCH', '/api/me', patch),

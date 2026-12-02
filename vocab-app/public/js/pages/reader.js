@@ -16,9 +16,9 @@ import { notePassed, noteWatched } from '../goal.js';
 import { summaryHtml } from '../summary-view.js';
 import { openGptNote } from '../gpt-note.js';
 import { askChatGpt } from '../chatgpt-ask.js';
-import { esc, icon, levelChip, usageDot, usageLegend, fmtTime, fmtDuration, toast, $, emptyState, openModal, closeModal, applyTheme, copyText } from '../ui.js';
+import { esc, icon, levelChip, usageDot, fmtTime, fmtDuration, toast, $, emptyState, openModal, closeModal, applyTheme, copyText } from '../ui.js';
 import { openWordPanel, closeWordPanel, isPanelOpen, bindSpeech, celebrateGoal } from '../components.js';
-import { tokenize, quickTier, normalizeArabic } from '../shared/text.js';
+import { tokenize, quickTier } from '../shared/text.js';
 import { buildTimeline, positionAt, steadyPosition, wordIndexByChar, dedupeLines, speechEnd } from '../shared/sync.js';
 import { refreshStats } from '../app.js';
 import { readSourceCache, writeSourceCache } from '../source-cache.js';
@@ -280,6 +280,14 @@ function lineHtml(line, marks) {
     </div>`;
 }
 
+/** The place where the learner stopped, kept in this browser (seconds) — 0 when there is none or it is older than 30 days. */
+const localPlace = (id) => {
+  try {
+    const l = JSON.parse(localStorage.getItem(`lt.pos.${id}`) || 'null');
+    return l && Date.now() - l.at < 30 * 864e5 ? Number(l.t) || 0 : 0;
+  } catch { return 0; }
+};
+
 export async function render(view, { segments, params }) {
   // 🔒 the full summary and the periodic recaps are owner-only and off unless she switched them on (they spend AI credit)
   const paid = (state.config || await api.config().catch(() => null))?.paid || { summary: false, recap: false };
@@ -294,9 +302,7 @@ export async function render(view, { segments, params }) {
   try {
     if (copy) data = dedupeLines(copy);
     else {
-      let at = 0;
-      try { at = Number(localStorage.getItem(`lt.pos.${id}`)) || 0; } catch { /* no storage */ }
-      data = dedupeLines(await api.source(id, { at }));
+      data = dedupeLines(await api.source(id, { at: localPlace(id) })); // the part around where the learner stopped comes first
       partial = (data.source.total_lines || 0) > data.lines.length;
       if (!partial && !data.source.words_pending) writeSourceCache(cacheKey, data);
     }
@@ -1522,43 +1528,40 @@ export async function render(view, { segments, params }) {
     refreshStats();
   };
   if (fromCache) refresh().catch(() => {}); // the server's version, quietly, after the page is on screen
-  // the rest of the video, in steps, while the learner watches (the page does not wait for it)
-  const loadRest = async () => {
-    const total = data.source.total_lines || 0;
-    const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
-    const seenOcc = new Set(data.items.map((i) => i.occurrence_id));
-    let loadFails = 0;
-    const have = () => { for (let i = 0; i < total; i += 1) if (!byIdx.has(i)) return i; return -1; };
-    while (alive) {
-      const from = have();
-      if (from < 0) break;
-      let part;
-      try { part = await api.source(id, { from, to: from + 1499 }); } catch { if (++loadFails > 5) break; await sleep(2000); continue; } // the same part again, a few times
-      for (const l of part.lines || []) byIdx.set(l.idx, l);
-      for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
-      data.marks = [...(data.marks || []), ...(part.marks || [])];
-      data.lines = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
-      timeline = buildTimeline(data.lines, syncShift);
-      drawLines();
-      drawSide();
-    }
-    if (alive && byIdx.size >= total) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
-    // a part that did not arrive (a dropped request): the whole text is asked for once more
-    else if (alive && byIdx.size < total) refresh().catch(() => {});
-  };
-  const restLoaded = partial ? loadRest().catch(() => {}) : Promise.resolve();
-  // merge lines and words of a part of the video into what is on screen
+  // merge lines and words of a part of the video into what is on screen (a part may overlap what is already there)
   const mergeLines = (part) => {
     const byIdx = new Map(data.lines.map((l) => [l.idx, l]));
     for (const l of part.lines || []) byIdx.set(l.idx, l);
     const seenOcc = new Set(data.items.map((i) => i.occurrence_id));
     for (const it of part.items || []) if (!seenOcc.has(it.occurrence_id)) { seenOcc.add(it.occurrence_id); data.items.push(it); }
-    data.marks = [...(data.marks || []), ...(part.marks || [])];
+    const seenMark = new Set((data.marks || []).map((m) => `${m.line_id}:${m.start}:${m.vocabulary_id}`));
+    data.marks = [...(data.marks || []), ...(part.marks || []).filter((m) => !seenMark.has(`${m.line_id}:${m.start}:${m.vocabulary_id}`))];
     data.lines = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
     timeline = buildTimeline(data.lines, syncShift);
     drawLines();
     drawSide();
   };
+  // the rest of the video, in steps, while the learner watches (the page does not wait for it)
+  const loadRest = async () => {
+    const total = data.source.total_lines || 0;
+    let loadFails = 0;
+    const firstMissing = () => {
+      const have = new Set(data.lines.map((l) => l.idx));
+      for (let i = 0; i < total; i += 1) if (!have.has(i)) return i;
+      return -1;
+    };
+    while (alive) {
+      const from = firstMissing();
+      if (from < 0) break;
+      let part;
+      try { part = await api.source(id, { from, to: from + 1499 }); } catch { if (++loadFails > 5) break; await sleep(2000); continue; } // the same part again, a few times
+      mergeLines(part);
+    }
+    if (alive && firstMissing() < 0) writeSourceCache(cacheKey, data); // the whole video is kept on this phone now
+    // a part that did not arrive (a dropped request): the whole text is asked for once more
+    else if (alive) refresh().catch(() => {});
+  };
+  const restLoaded = partial ? loadRest().catch(() => {}) : Promise.resolve();
   // the words of the rest of the video, in steps, in the background (the page is already open)
   const finishWords = async () => {
     for (let i = 0; alive && i < 400; i += 1) {
@@ -1861,11 +1864,11 @@ export async function render(view, { segments, params }) {
   const startAt = params.t ? Number(params.t) : null;
   // Continue where the learner stopped last time (unless a link asks for a moment).
   // the place is also kept in this browser (free: nothing is sent), so a dropped connection or a closed tab does not lose it
-  let localBest = 0;
-  try { const l = JSON.parse(localStorage.getItem(`lt.pos.${id}`) || 'null'); if (l && Date.now() - l.at < 30 * 864e5) localBest = Number(l.t) || 0; } catch { /* storage off */ }
-  const saved = Math.max(Number(source.progress_seconds) || 0, localBest);
+  const saved = Math.max(Number(source.progress_seconds) || 0, localPlace(id));
   const resumeAt = isVideo && hasTimes && startAt == null && !params.line && saved > 5
     && (!source.duration_seconds || saved < source.duration_seconds - 10) ? saved : null;
+  // the place to resume (maybe saved on another device) has no text on screen yet: that part is fetched now, ahead of the rest
+  if (resumeAt && partial && !data.lines.some((l) => Math.abs((Number(l.start_seconds) || 0) - resumeAt) < 40)) api.source(id, { at: resumeAt }).then((part) => { if (alive) mergeLines(part); }).catch(() => {});
   if (isVideo) {
     const box = $('#player', view);
     if (source.is_demo) {

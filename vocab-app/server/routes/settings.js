@@ -14,7 +14,8 @@ const STARTED = new Date().toISOString();
 
 router.get('/version', (_req, res) => res.json({ app: config.app.name, version: config.app.version, ui: 'v3', started_at: STARTED }));
 
-router.get('/config', wrap(async (req) => ({
+/** The app settings + the learner (also sent inside /api/boot). */
+export const buildConfig = async (req) => ({
   ...(await checkModel(), {}),
   app: { name: config.app.name, version: config.app.version, production: config.app.production, timezone: config.app.timezone },
   ai: aiStatus(),
@@ -28,7 +29,8 @@ router.get('/config', wrap(async (req) => ({
   can_set_paid: isOwner(req),
   contact: await publicContact(),
   limits: { daily_goal_min: config.limits.dailyGoalMin, daily_goal_max: config.limits.dailyGoalMax, import_chunk_rows: config.limits.importChunkRows },
-})));
+});
+router.get('/config', wrap(buildConfig));
 
 /** 🔒 the owner switches the paid AI features (summary, recaps) on or off for herself. */
 router.post('/paid', wrap(async (req) => ({ ok: true, paid: await setPaid(req, req.body) })));

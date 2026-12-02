@@ -15,6 +15,7 @@ import { aiContext } from './services/ai.js';
 import { parseYoutubeId } from './lib/youtube.js';
 import authRoutes from './routes/auth.js';
 import settingsRoutes from './routes/settings.js';
+import bootRoutes from './routes/boot.js';
 import learningRoutes from './routes/learning.js';
 import sourceRoutes from './routes/sources.js';
 import wordRoutes from './routes/words.js';
@@ -34,7 +35,7 @@ import teamRoutes from './routes/team.js';
 import twinsRoutes from './routes/twins.js';
 import adminRoutes from './routes/admin.js';
 
-const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
+const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/boot', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
 
 function readCookie(req, name) {
   const header = req.headers.cookie || '';
@@ -170,6 +171,7 @@ app.use(compression({ threshold: 1024 })); // gzip the big JSON (the word list) 
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api', bootRoutes);
   app.use('/api', settingsRoutes);
   app.use('/api', learningRoutes);
   app.use('/api/sources', sourceRoutes);

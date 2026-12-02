@@ -64,3 +64,15 @@ test('guests: allowed only after the administrator exists; trial limits; sign-up
   // no more trial limits
   assert.equal((await call('POST', '/api/sources/text', { text: `${text} Fourth.` }, ck2)).status, 200);
 });
+
+test('boot: signed out → only the sign-in state; a guest → the app data too', async () => {
+  const out = await call('GET', '/api/boot?today=1');
+  assert.equal(out.status, 200);
+  assert.equal(out.body.auth.logged_in, false);
+  assert.equal(out.body.config, undefined, 'nothing private before signing in');
+  const g = await call('POST', '/api/auth/guest');
+  const inn = await call('GET', '/api/boot?today=1', null, g.cookie);
+  assert.equal(inn.body.auth.logged_in, true);
+  assert.equal(inn.body.config.user.guest, true);
+  assert.ok(Array.isArray(inn.body.groups) && inn.body.today);
+});

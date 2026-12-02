@@ -1,5 +1,5 @@
 // App shell: four everyday destinations + settings, and a tiny hash router.
-import { api, warm } from './api.js';
+import { api, warm, seedList } from './api.js';
 import { state, loadGroups, applyGrammarMode } from './state.js';
 import { stop as stopAudio, speak } from './audio.js';
 import { closeWordPanel, openWordPanel } from './components.js';
@@ -301,6 +301,7 @@ function guestReminder(base) {
 /** Login / registration, shown instead of the app when needed (also at /login and /register). */
 async function showAuth(status) {
   try { localStorage.removeItem('lt.seen'); } catch { /* ignore */ }
+  clearSnap();
   document.body.classList.add('auth-mode');
   const { render } = await import(`./pages/login.js?v=${BUILD_ID}`);
   await render($('#view'), {
@@ -316,28 +317,61 @@ async function showAuth(status) {
 // 🏁 opening the site lands on «اليوم» (today's progress); «أضف» is one tap away in the bar
 applyGrammarMode();
 
-// ⚡ a returning visitor (the browser remembers they were signed in): ask for the settings, the groups and the home page
-// at the SAME moment as the sign-in check, instead of one trip after another. If it turns out they are not signed in, the
-// answers are simply dropped and the normal path runs.
-let pre = null;
-try {
-  const home = location.hash === '' || location.hash === '#/' || location.hash === '#';
-  if (localStorage.getItem('lt.seen') === '1' && !/^\/(login|register)\/?$/.test(location.pathname) && !location.hash.startsWith('#/p/')) {
-    const q = (p) => p.catch(() => null);
-    pre = { config: q(api.config()), groups: q(api.groups()), today: home ? q(api.today()) : null };
-  }
-} catch { pre = null; }
-/** The home page's data, if it was asked for early (used once). */
-export const takePreloadedToday = () => { const t = pre?.today || null; if (pre) pre.today = null; return t; };
-
-async function start() {
+// ⚡ OPENING THE SITE = ONE request (/api/boot): sign-in state + settings + groups (+ today's numbers on the home page).
+// A returning visitor also gets the LAST answer from this phone at once (a snapshot), so the page is on screen before the
+// server answers; the fresh answer replaces it quietly a moment later.
+const SNAP = 'lt.boot';
+const readSnap = () => {
   try {
-    // the settings and the groups don't depend on each other: ask together (one trip instead of two in a row)
-    const early = pre; pre = pre && { ...pre, config: null, groups: null }; // keep only the early home data for later
-    const [config] = await Promise.all([
-      (early?.config && early.config.then((c) => c || api.config())) || api.config(),
-      (early?.groups && early.groups.then((g) => (g ? (state.groups = g) : loadGroups()))) || loadGroups(),
-    ]);
+    const s = JSON.parse(localStorage.getItem(SNAP));
+    return s && s.v === BUILD_ID && s.config?.user && Array.isArray(s.groups) ? s : null;
+  } catch { return null; }
+};
+const writeSnap = (b, today) => { try { localStorage.setItem(SNAP, JSON.stringify({ v: BUILD_ID, config: b.config, groups: b.groups, today: today ?? null })); } catch { /* the snapshot is a bonus */ } };
+const clearSnap = () => { try { localStorage.removeItem(SNAP); } catch { /* ignore */ } };
+const landsHome = location.hash === '' || location.hash === '#/' || location.hash === '#';
+const sharedLink = location.hash.startsWith('#/p/');
+const bootP = sharedLink ? null : api.boot(landsHome).catch(() => null);
+let homeData = null; // the home page's numbers, from the boot or the snapshot (used once)
+/** The home page's data, if it was asked for early (used once). */
+export const takePreloadedToday = () => { const t = homeData; homeData = null; return t; };
+
+/** The fresh boot answer arrived after the page was drawn from the snapshot: swap it in quietly. */
+async function reconcile(snap) {
+  const b = await bootP;
+  if (!b) return; // offline or a hiccup: the snapshot keeps working
+  if (!b.auth?.logged_in || (b.config && b.config.user?.id !== snap.config.user.id)) {
+    // signed out, or another learner on this phone: start over the normal way
+    clearSnap();
+    try { localStorage.removeItem('lt.seen'); } catch { /* ignore */ }
+    location.reload();
+    return;
+  }
+  if (!b.config) return;
+  state.config = b.config;
+  state.user = b.config.user;
+  state.groups = b.groups;
+  seedList('/api/groups', b.groups);
+  writeSnap(b, b.today || snap.today);
+  // the home page was drawn from older numbers: draw it again with the fresh ones, unless the learner already moved on
+  if (landsHome && b.today && JSON.stringify(b.today) !== JSON.stringify(snap.today) && (location.hash === '' || location.hash === '#/' || location.hash === '#') && !document.querySelector('#modalRoot .modal')) {
+    homeData = b.today;
+    route();
+  }
+}
+
+/** @param {{config, groups, today}=} boot settings + groups that already arrived (the boot or the snapshot) */
+async function start(boot = null) {
+  try {
+    let config;
+    if (boot?.config) {
+      config = boot.config;
+      state.groups = boot.groups;
+      seedList('/api/groups', boot.groups);
+    } else {
+      // the settings and the groups don't depend on each other: ask together (one trip instead of two in a row)
+      [config] = await Promise.all([api.config(), loadGroups()]);
+    }
     try { localStorage.setItem('lt.seen', '1'); } catch { /* ignore */ }
     state.config = config;
     state.user = state.config.user;
@@ -367,7 +401,7 @@ async function start() {
       } catch { /* ignore */ }
     }, 30000);
     window.addEventListener('hashchange', route);
-    loadCredits(); // once per visit (owner only)
+    setTimeout(loadCredits, 4000); // once per visit (owner only), after the page is up
     if (state.config?.ai?.configured) import('./say-ar.js').then((m) => m.watchSayAr()).catch(() => {});
   }
   return route();
@@ -481,9 +515,19 @@ async function init() {
     await renderPublic($('#view'), pub[1]);
     return;
   }
+  // a returning visitor: the page opens from the snapshot at once, the server's answer follows
+  const snap = !/^\/(login|register)\/?$/.test(location.pathname) && localStorage.getItem('lt.seen') === '1' ? readSnap() : null;
+  if (snap) {
+    homeData = landsHome ? snap.today : null;
+    await start(snap);
+    reconcile(snap).catch(() => {});
+    return;
+  }
   let auth;
+  let boot = null;
   try {
-    auth = await api.authStatus();
+    boot = await bootP;
+    auth = boot?.auth || await api.authStatus();
   } catch (err) {
     $('#view').innerHTML = `<div class="card empty"><div class="icon">⚠️</div><h3>الخادم غير متاح</h3><p>${esc(err.message)}</p></div>`;
     return;
@@ -499,7 +543,11 @@ async function init() {
   else if (/^\/(login|register)\/?$/.test(location.pathname) && auth.guest) await showAuth(auth);
   else {
     if (/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);
-    await start();
+    // the boot answer is only good for a visitor who was already signed in when it was asked (not after a guest was just created)
+    const usable = boot?.auth?.logged_in && boot.config ? boot : null;
+    homeData = landsHome && usable ? usable.today : null;
+    if (usable) writeSnap(usable, usable.today);
+    await start(usable);
   }
 }
 
