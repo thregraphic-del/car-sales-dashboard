@@ -366,10 +366,17 @@ export async function translateSource(sourceId, userId, from = 0) {
     return { complete: true, ...before, status: 'unavailable', ai_error: OFFLINE_MESSAGE };
   }
   if (!aiAvailable()) return { complete: true, ...before, status: src.translation_status, ai_error: unavailableMessage() };
-  const batch = await sources.untranslatedLines(sourceId, config.ai.translateBatch, from);
+  let batch = await sources.untranslatedLines(sourceId, config.ai.translateBatch, from);
   let map;
   try {
-    map = await translateWithAi(batch, src.title);
+    try {
+      map = await translateWithAi(batch, src.title);
+    } catch (err) {
+      // a slow or busy answer for a full batch: one more try with half of it (it finishes sooner), before giving up on this step
+      if (!(err instanceof AiError) || batch.length <= 6 || ![429, 502, 503, 504].includes(err.status)) throw err;
+      batch = batch.slice(0, Math.ceil(batch.length / 2));
+      map = await translateWithAi(batch, src.title);
+    }
   } catch (err) {
     if (!(err instanceof AiError)) throw err;
     await sources.setTranslationStatus(sourceId, 'failed');

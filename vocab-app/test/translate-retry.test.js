@@ -1,0 +1,40 @@
+// A translation step whose AI answer is slow gets one more try with half of the lines, so a busy moment does not stop the translation.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDatabase } from './helpers.js';
+
+const db = freshDatabase('lexitube-tr-retry-');
+let dbi;
+before(async () => { dbi = await import('../server/db/index.js'); await dbi.driver(); });
+after(async () => { await dbi.close(); db.cleanup(); });
+
+test('translateSource: a slow answer is retried with half of the batch', async () => {
+  const realFetch = globalThis.fetch;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const asked = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('/chat/completions')) return realFetch(url, init);
+    const body = JSON.parse(init.body);
+    const user = String(body.messages.at(-1).content);
+    const nums = [...user.matchAll(/^\[?(\d+)[\].:)]/gm)].map((m) => Number(m[1]));
+    asked.push(nums.length);
+    if (asked.length === 1) throw Object.assign(new Error('slow'), { name: 'TimeoutError' });
+    const lines = nums.map((n) => ({ i: n, ar: `ترجمة ${n} للجملة هذي` }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ lines }) } }], usage: { cost: 0 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const u = (await dbi.get('SELECT id FROM users LIMIT 1'))?.id || (await dbi.insert("INSERT INTO users (username, name, role) VALUES ('t1', 't1', 'admin')"));
+    const { saveSource } = await import('../server/data/sources.js');
+    const lines = Array.from({ length: 20 }, (_, i) => ({ idx: i, start: i * 3, text: `This is sentence number ${i} of the clip.` }));
+    const id = await saveSource({ kind: 'youtube', youtube_id: 'TTTTTTTTTTT', title: 'T', extractor: 'dictionary' }, lines, [], u);
+    const { translateSource } = await import('../server/services/sources.js');
+    const r = await translateSource(id, u, 0);
+    assert.equal(asked.length, 2, 'asked twice');
+    assert.ok(asked[1] < asked[0] || asked[0] <= 6, `the second try is smaller (${asked})`);
+    assert.ok(!r.ai_error, `no error shown: ${r.ai_error}`);
+    assert.ok((r.lines || []).length >= 1, 'some lines were translated');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});
