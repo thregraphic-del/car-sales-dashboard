@@ -34,6 +34,7 @@ function saveSeen(id, set) {
 }
 
 export async function render(view, { params }) {
+  let clipLeft = 0; // words of the clip not practised yet ("15 more" is offered while there are some)
   globalThis.__lastdayReview = params.review === 'lastday'; // answers of yesterday's words are not today's practice
   const groupsP = loadGroups(); // started now, awaited where the groups are first needed (the lists load side by side)
   if (params.mode === 'twins') {
@@ -70,6 +71,7 @@ export async function render(view, { params }) {
   } else {
     const r = await api.practice({ ids: params.ids, exact: params.exact, group_id: group, source_id: params.source, vids: params.vids, seen: params.source && !params.vids ? [...seenOf(params.source)].slice(-600).join(',') || undefined : undefined, focus, size: params.size ? Math.max(3, Math.min(30, Number(params.size) || 10)) : params.source ? 15 : 10 });
     words = r.words;
+    clipLeft = r.remaining || 0;
     if (params.source && !params.vids) {
       // remember what was practised so "15 more" brings new words
       const seen = r.remaining ? seenOf(params.source) : new Set();
@@ -274,7 +276,8 @@ export async function render(view, { params }) {
   // End of a round on a video's words: back to the video, 15 more, or the hard ones again.
   function sourceActions(missed = []) {
     const back = `<a class="btn primary" href="#/source/${esc(params.source)}">↩ رجوع للمقطع</a>`;
-    const more = `<a class="btn" href="${href({ ...base, vids: undefined, n: Date.now() })}">➕ ١٥ كلمة أخرى</a>`;
+    // more words of the SAME clip, until it has none left; then the round can start again from the top
+    const more = `<a class="btn" href="${href({ ...base, vids: undefined, n: Date.now() })}">${clipLeft > 0 ? `➕ ${Math.min(15, clipLeft)} كلمة أخرى من المقطع` : '🔁 خلّصت كلمات المقطع — ابدأ من جديد'}</a>`;
     const hard = missed.length ? `<a class="btn" href="${href({ ...base, vids: missed.map((m) => m.vocabulary_id).join(','), n: Date.now() })}">${icon.repeat} راجع الصعب (${missed.length})</a>` : '';
     return back + more + hard;
   }

@@ -1,6 +1,7 @@
 // The daily learning loop: answers (spaced repetition), today's plan,
 // practice rounds, statistics and per-group progress.
-import { all, get, run, tx } from '../db/index.js';
+import { all, all as dbAll, get, run, tx } from '../db/index.js';
+import { vocabularyPublic, examplesFor } from './vocabulary.js';
 import { config } from '../config.js';
 import { httpError } from '../lib/errors.js';
 import { applyReview, isDifficult, statusOf, isDue } from '../lib/srs.js';
@@ -257,16 +258,37 @@ async function sourcePractice(userId, sourceId, size, { vids, seen } = {}) {
     status: w.user_state === 'saved' ? 'learning' : 'new',
     mastery: 0, review_count: 0, difficult: false, group_ids: [],
   }));
+  // words the learner saved EARLIER (from other clips) that are mentioned in this clip belong to it as well
+  const have = new Set(all.map((w) => w.vocabulary_id));
+  const known = await dbAll(
+    `SELECT DISTINCT v.*, uv.id AS uv_id, uv.user_arabic FROM occurrences o
+       JOIN vocabulary v ON v.id = o.vocabulary_id
+       JOIN user_vocabulary uv ON uv.vocabulary_id = v.id AND uv.user_id = ? AND uv.state = 'saved'
+      WHERE o.source_id = ?`, userId, sourceId,
+  );
+  const extra = known.filter((k) => !have.has(k.id) && (k.user_arabic || k.arabic));
+  const ex = await examplesFor(extra.map((k) => k.id), userId);
+  for (const k of extra) {
+    have.add(k.id);
+    all.push({
+      ...vocabularyPublic(k), arabic: k.user_arabic || k.arabic, examples: ex.get(k.id) || [],
+      user_state: 'saved', saved_here: false, uv_id: k.uv_id, status: 'learning', mastery: 0, review_count: 0, difficult: false, group_ids: [],
+    });
+  }
   // vids: exactly these words (the hard ones again); seen: skip words already practised, in the video's order
   if (vids?.length) {
     const want = new Set(vids.map(Number));
     return { words: all.filter((w) => want.has(w.vocabulary_id)), distractors: all, remaining: 0 };
   }
+  // only words OF THIS CLIP, in this order: first the ones the learner saved from it, then its other new words, then the words
+  // he already knew from before that are mentioned in it; 15 at a time, never the same word twice until the clip is finished
+  const tier = (w) => (w.saved_here ? 0 : w.user_state === 'saved' ? 2 : 1);
+  const ranked = (list) => list.map((w, i) => [w, i]).sort((a, b) => tier(a[0]) - tier(b[0]) || a[1] - b[1]).map(([w]) => w);
   const skip = new Set((seen || []).map(Number));
-  const fresh = all.filter((w) => !skip.has(w.vocabulary_id));
-  const pool = (fresh.length ? fresh : all).slice(0, 60);
-  const words = [...pool].sort(() => Math.random() - 0.5).slice(0, size);
-  return { words, distractors: all, remaining: Math.max(0, fresh.length - words.length) };
+  const fresh = ranked(all.filter((w) => !skip.has(w.vocabulary_id)));
+  const pool = fresh.length ? fresh : ranked(all); // everything was practised: start again from the top
+  const words = pool.slice(0, size).sort(() => Math.random() - 0.5); // the order of the questions is mixed
+  return { words, distractors: all, remaining: Math.max(0, fresh.length - words.length), total: all.length };
 }
 
 /** The last 7 days: words saved, answers given (and right), words gone through in videos. */

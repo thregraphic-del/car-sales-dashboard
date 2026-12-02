@@ -2857,7 +2857,7 @@ export async function render(view, { segments, params }) {
       <h2>أحسنت! خلّصت المقطع</h2>
       <p class="ink-2">${data.items.length ? `فيه <b class="en-inline">${data.items.length}</b> كلمة جديدة — ثبّتها الحين وهي طازجة في بالك.` : 'خطوة زينة في طريقك.'}</p>
       <div class="stack" style="gap:8px;margin-top:14px">
-        ${data.items.length ? `<a class="btn primary" href="#/practice?${new URLSearchParams({ source: id, title: source.title.slice(0, 40) })}" data-close>🎮 تدرّب على كلمات المقطع</a>` : ''}
+        ${data.items.length ? `<a class="btn primary" href="#/practice?${new URLSearchParams({ source: id, title: source.title.slice(0, 40) })}" data-close>🎮 تدرّب على ${Math.min(15, data.items.length)} كلمة من المقطع</a>` : ''}
         <button type="button" class="btn" id="endExit">إنهاء</button></div></div>`);
     box.querySelector('#endExit')?.addEventListener('click', () => { closeModal(); location.hash = '#/add'; });
   };
