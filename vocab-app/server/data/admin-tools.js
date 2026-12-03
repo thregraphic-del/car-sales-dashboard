@@ -9,14 +9,23 @@ import { audit, refreshOverrides } from './settings-registry.js';
 import { matchKey } from '../../public/js/shared/text.js';
 
 const blockedKey = (uid) => `blocked:${uid}`;
+
+/** The sign-in name of every account = its email: the saved email when there is one, else the username when it already is an email. */
+export async function emailMap() {
+  const m = new Map();
+  for (const r of await all("SELECT key, value FROM app_settings WHERE key LIKE 'email:%'")) m.set(Number(r.key.slice(6)), String(r.value || '').trim().toLowerCase());
+  return m;
+}
+export const emailFor = (map, u) => map.get(u.id) || (String(u.username || '').includes('@') ? String(u.username).toLowerCase() : '');
 const toInt = (v) => Number(v) || 0;
 
 /** The customers with their subscription and whether the account is blocked. */
 export async function usersWithStatus(users) {
   const blocked = new Set((await all("SELECT key FROM app_settings WHERE key LIKE 'blocked:%'")).map((r) => Number(r.key.slice(8))));
+  const emails = await emailMap();
   return Promise.all(users.map(async (u) => {
     const sub = await subscriptionOf(u.id).catch(() => ({ active: false }));
-    return { ...u, subscribed: sub.active, until: sub.until || null, blocked: blocked.has(u.id) };
+    return { ...u, email: emailFor(emails, u), subscribed: sub.active, until: sub.until || null, blocked: blocked.has(u.id) };
   }));
 }
 

@@ -72,3 +72,15 @@ test('customers: give days, cancel, block / unblock; the status page', async () 
   const sys = (await call('GET', '/api/admin/system')).body;
   assert.ok(sys.meanings.total >= 1 && sys.database.engine);
 });
+
+test('customers: the sign-in name shown is the EMAIL (the username itself is a generated name)', async () => {
+  const { run, get } = await import('../server/db/index.js');
+  const u = (await call('GET', '/api/admin/users')).body.users[0];
+  await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `email:${u.id}`, 'Owner.Test@Gmail.com');
+  const after = (await call('GET', '/api/admin/users')).body.users.find((x) => x.id === u.id);
+  assert.equal(after.email, 'owner.test@gmail.com');
+  assert.ok(!(await get("SELECT 1 AS x WHERE 1 = 0")), 'sanity');
+  const detail = (await call('GET', `/api/admin/users/${u.id}/detail`)).body;
+  assert.equal(detail.summary[0].value, 'owner.test@gmail.com');
+  assert.ok((await call('GET', '/api/admin/metric/users')).body.tables[0].rows.some((r) => r[1] === 'owner.test@gmail.com'));
+});

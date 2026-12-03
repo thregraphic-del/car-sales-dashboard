@@ -131,9 +131,9 @@ async function users() {
   const { users: list } = await api('GET', '/api/admin/users');
   const ROLE = { admin: 'مسؤول', guest: 'زائر', user: 'عميل' };
   shell(`<h1>العملاء <span class="muted tiny">(${list.length})</span></h1>
-    <input class="input" id="uq" type="search" placeholder="ابحث بالاسم أو اسم المستخدم…" aria-label="بحث">
-    <section class="card scroll"><table><tr><th>الاسم</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th>انضم</th><th>كلمات</th><th>مقاطع</th><th>ذكاء (الشهر)</th><th>إجراءات</th></tr>
-    ${list.map((u) => `<tr data-u="${u.id}" data-q="${esc(`${u.name} ${u.username}`.toLowerCase())}"><td><a class="lnk" href="#u/${u.id}">${esc(u.name || u.username || '#' + u.id)}</a>${u.blocked ? ' <span class="chip bad">موقوف</span>' : ''}</td><td class="num">${esc(u.username || '—')}</td>
+    <input class="input" id="uq" type="search" placeholder="ابحث بالاسم أو الإيميل…" aria-label="بحث">
+    <section class="card scroll"><table><tr><th>الاسم</th><th>الإيميل (اسم الدخول)</th><th>النوع</th><th>الاشتراك</th><th>انضم</th><th>كلمات</th><th>مقاطع</th><th>ذكاء (الشهر)</th><th>إجراءات</th></tr>
+    ${list.map((u) => `<tr data-u="${u.id}" data-q="${esc(`${u.name} ${u.username} ${u.email}`.toLowerCase())}"><td><a class="lnk" href="#u/${u.id}">${esc(u.name || u.username || '#' + u.id)}</a>${u.blocked ? ' <span class="chip bad">موقوف</span>' : ''}</td><td class="num">${esc(u.email || u.username || '—')}</td>
       <td><span class="chip ${u.role === 'admin' ? 'good' : ''}">${ROLE[u.role] || esc(u.role)}</span></td>
       <td>${u.subscribed ? `<span class="chip good">مشترك</span><div class="tiny muted num">${esc(date(u.until))}</div>` : '<span class="muted tiny">—</span>'}</td>
       <td class="num">${esc(date(u.created_at))}</td><td class="num">${u.words}</td><td class="num">${u.sources}</td><td class="num">${usd(u.ai_month)}</td>

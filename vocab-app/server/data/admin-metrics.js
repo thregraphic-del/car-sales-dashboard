@@ -5,6 +5,7 @@ import { all, get } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { listPayouts } from './team.js';
 import { ledgerSummary } from './finance.js';
+import { emailMap, emailFor } from './admin-tools.js';
 
 const toInt = (v) => Number(v) || 0;
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -186,6 +187,7 @@ export async function metric(name) {
   if (name === 'active' || name === 'users') {
     const act = await activityRows(from30);
     const names = new Map((await all("SELECT id, name, username, created_at FROM users WHERE role <> 'guest'")).map((u) => [u.id, u]));
+    const emails = await emailMap();
     const per = activeDaysByUser(act);
     const dayCount = countBy([...new Map(act.map((r) => [`${r.user_id}|${r.d}`, r])).values()], 'd');
     const rows = [...names.values()].map((u) => ({ u, d: per.get(u.id)?.size || 0, streak: streakOf(per.get(u.id) || new Set()) })).sort((a, b) => b.d - a.d);
@@ -193,17 +195,18 @@ export async function metric(name) {
       title: name === 'users' ? 'العملاء المسجّلون' : 'النشِطون',
       summary: [{ label: 'مسجّلون', value: names.size }, { label: 'نشِطون آخر ٧ أيام', value: new Set(act.filter((r) => r.d >= daysBack(6)).map((r) => r.user_id)).size }, { label: 'نشِطون آخر ٣٠ يوم', value: per.size }],
       charts: [{ kind: 'bars', title: 'نشِطون كل يوم', points: days.map((d) => ({ x: shortDay(d), y: dayCount.get(d) || 0 })) }],
-      tables: [{ title: 'كل العملاء (الأنشط أولًا) — اضغطي الاسم للتفاصيل', columns: ['العميل', 'أيام النشاط (٣٠)', 'أيام متتالية', 'انضم'], rows: rows.slice(0, 200).map((r) => [{ text: r.u.name || r.u.username || `#${r.u.id}`, user: r.u.id }, r.d, r.streak, String(r.u.created_at).slice(0, 10)]) }],
+      tables: [{ title: 'كل العملاء (الأنشط أولًا) — اضغطي الاسم للتفاصيل', columns: ['العميل', 'الإيميل', 'أيام النشاط (٣٠)', 'أيام متتالية', 'انضم'], rows: rows.slice(0, 200).map((r) => [{ text: r.u.name || r.u.username || `#${r.u.id}`, user: r.u.id }, emailFor(emails, r.u) || '—', r.d, r.streak, String(r.u.created_at).slice(0, 10)]) }],
     };
   }
   if (name === 'new_users') {
     const list = await all("SELECT id, name, username, created_at FROM users WHERE role <> 'guest' AND substr(created_at, 1, 10) >= ? ORDER BY id DESC", from30);
+    const emails = await emailMap();
     const by = countBy(list.map((u) => ({ d: String(u.created_at).slice(0, 10) })), 'd');
     return {
       title: 'العملاء الجدد آخر شهر',
       summary: [{ label: 'جدد آخر ٣٠ يوم', value: list.length }, { label: 'آخر ٧ أيام', value: list.filter((u) => String(u.created_at).slice(0, 10) >= daysBack(6)).length }],
       charts: [{ kind: 'bars', title: 'تسجيلات يوميًا', points: days.map((d) => ({ x: shortDay(d), y: by.get(d) || 0 })) }],
-      tables: [{ title: 'الجدد', columns: ['العميل', 'المستخدم', 'التاريخ'], rows: list.map((u) => [{ text: u.name || '—', user: u.id }, u.username || '—', String(u.created_at).slice(0, 10)]) }],
+      tables: [{ title: 'الجدد', columns: ['العميل', 'الإيميل', 'التاريخ'], rows: list.map((u) => [{ text: u.name || '—', user: u.id }, emailFor(emails, u) || u.username || '—', String(u.created_at).slice(0, 10)]) }],
     };
   }
   if (name === 'words') {
@@ -269,8 +272,9 @@ export async function userDetail(id) {
   const finished = clips.filter((c) => Number(c.dur) > 0 && Number(c.prog) >= Number(c.dur) * 0.9).length;
   return {
     title: u.name || u.username || `#${u.id}`,
-    user: { id: u.id, role: u.role, joined: String(u.created_at).slice(0, 10) },
+    user: { id: u.id, role: u.role, joined: String(u.created_at).slice(0, 10), email: emailFor(await emailMap(), u) },
     summary: [
+      { label: 'الإيميل (اسم الدخول)', value: emailFor(await emailMap(), u) || u.username || '—' },
       { label: 'كلمات محفوظة', value: savedN }, { label: 'كلمات متقنة', value: mastered },
       { label: 'دقة الإجابات (كل الوقت)', value: `${pct(toInt(logs.ok), toInt(logs.n))}٪`, note: `${toInt(logs.n)} إجابة` },
       { label: 'دقة آخر ٣٠ يوم', value: `${pct(toInt(logs30.ok), toInt(logs30.n))}٪` },
