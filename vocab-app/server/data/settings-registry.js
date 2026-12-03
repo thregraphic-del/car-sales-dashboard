@@ -10,6 +10,7 @@ export const GROUPS = [
   ['ai', '🤖 الذكاء الاصطناعي والتكلفة'],
   ['learning', '🎯 التعلّم والتمرين'],
   ['site', '🌐 الموقع'],
+  ['finance', '💰 المال'],
 ];
 export const REGISTRY = [
   { key: 'ai.paused', group: 'ai', type: 'bool', def: false, label: 'إيقاف الذكاء الاصطناعي (طوارئ)', help: 'يوقف كل طلبات الذكاء الاصطناعي فورًا. الموقع يكمل بالقاموس المحلي والنتائج المحفوظة.' },
@@ -20,6 +21,7 @@ export const REGISTRY = [
   { key: 'ai.translate_batch', group: 'ai', type: 'int', min: 5, max: 30, def: 15, label: 'عدد الأسطر في كل طلب ترجمة', help: 'أقل = أسرع وأدق، لكن طلبات أكثر.' },
   { key: 'practice.size', group: 'learning', type: 'int', min: 5, max: 30, def: 15, label: 'عدد كلمات تمرين المقطع', help: 'كم كلمة تطلع في «تدرّب» آخر المقطع، وفي كل «كلمات أخرى».' },
   { key: 'clip.first_minutes', group: 'learning', type: 'int', min: 1, max: 10, def: 3, label: 'الجزء الأول من المقطع (دقائق)', help: 'يفتح المقطع بهذا الجزء بسرعة، والباقي يكمل بالخلفية.' },
+  { key: 'finance.usd_to_sar', group: 'finance', type: 'num', min: 1, max: 10, def: 3.75, label: 'سعر الدولار بالريال', help: 'يُستخدم لتحويل تكلفة الذكاء الاصطناعي (بالدولار) لحساب الصافي التقريبي في لوحة المال.' },
   { key: 'site.maintenance', group: 'site', type: 'bool', def: false, label: 'وضع الصيانة', help: 'يوقف الموقع عن كل المستخدمين ويطلع لهم الرسالة تحت. أنتِ (المالك) تدخلين عادي.' },
   { key: 'site.maintenance_message', group: 'site', type: 'longtext', def: 'الموقع تحت صيانة قصيرة، نرجع لك بعد قليل.', max: 300, label: 'رسالة الصيانة', help: 'تطلع للمستخدمين لما يكون وضع الصيانة شغّال.' },
 ];
@@ -42,6 +44,11 @@ export async function refreshOverrides(force = false) {
 /** Check and normalise a value for a setting (throws a 400 in Arabic). */
 export function cleanValue(def, raw) {
   if (def.type === 'bool') return raw === true || raw === 'true' || raw === 1 || raw === '1';
+  if (def.type === 'num') {
+    const n = Math.round(Number(raw) * 100) / 100;
+    if (!Number.isFinite(n) || n < def.min || n > def.max) throw httpError(400, `«${def.label}»: اكتب رقمًا من ${def.min} إلى ${def.max}.`);
+    return n;
+  }
   if (def.type === 'int') {
     const n = Math.round(Number(raw));
     if (!Number.isFinite(n) || n < def.min || n > def.max) throw httpError(400, `«${def.label}»: اكتب رقمًا من ${def.min} إلى ${def.max}.`);

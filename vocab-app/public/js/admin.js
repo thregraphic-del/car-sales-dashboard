@@ -21,19 +21,21 @@ function toast(msg) {
 
 // Seven sections; a section may have several pages (tabs). Every page is one function below.
 const SECTIONS = [
-  ['home', '🏠 الرئيسية', [['overview', 'نظرة عامة']]],
+  ['home', '🏠 الرئيسية', [['overview', 'لوحة القياس']]],
   ['people', '👥 العملاء', [['users', 'العملاء']]],
-  ['money', '💰 المال', [['promos', '🎟️ الأكواد'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['settings', 'الأسعار والتواصل']]],
+  ['money', '💰 المال', [['finance', '💵 المبيعات والأرباح'], ['promos', '🎟️ الأكواد'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['settings', 'الأسعار والتواصل']]],
   ['content', '📚 المحتوى', [['curated', '🎬 المقاطع'], ['words', '📖 القاموس والمعاني']]],
-  ['messages', '📣 الرسائل', [['notices', 'رسالة للكل']]],
+  ['messages', '📣 الرسائل', [['notices', 'رسالة للكل'], ['feedback', '💬 الآراء']]],
   ['control', '⚙️ التحكم', [['config', 'الذكاء والموقع']]],
   ['system', '🖥️ النظام', [['system', 'الحالة'], ['audit', 'سجل التعديلات']]],
 ];
 const TABS = SECTIONS.flatMap(([, , tabs]) => tabs);
 const sectionOf = (t) => SECTIONS.find(([, , tabs]) => tabs.some(([k]) => k === t)) || SECTIONS[0];
 const TASK_AR = { translate: 'ترجمة', summary: 'ملخص', recap: 'سوالف', words: 'كلمات', explain: 'شرح', forms: 'تصريف', synonyms: 'مرادفات', suggest: 'اقتراح', ar2en: 'عربي→إنجليزي' };
-let tab = (location.hash || '').replace('#', '') || 'overview';
-if (!TABS.some(([k]) => k === tab)) tab = 'overview';
+// the hash: «#users» a page, «#m/goal» the page behind a number, «#u/12» one customer
+const fromHash = () => (location.hash || '').replace('#', '') || 'overview';
+let tab = fromHash();
+if (!/^(m|u)\//.test(tab) && !TABS.some(([k]) => k === tab)) tab = 'overview';
 let pendingCount = 0;
 
 function shell(inner) {
@@ -48,29 +50,81 @@ function shell(inner) {
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; location.hash = tab; load(); }));
 }
 
+/* ------------------------------------------------------------------ charts (plain SVG, no library) */
+const PAL = ['#0B7F7B', '#F29F1D', '#8b5cf6', '#ec4899', '#3b82f6', '#22a35a'];
+const nfmt = (n) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n * 10) / 10));
+function lineChart({ title, series }) {
+  const W = 600; const H = 190; const P = { l: 34, r: 10, t: 12, b: 26 };
+  const pts = series[0]?.points || [];
+  const max = Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.y)));
+  const x = (i) => P.l + (i * (W - P.l - P.r)) / Math.max(1, pts.length - 1);
+  const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
+  const lines = series.map((s, k) => {
+    const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
+    const area = k === 0 ? `<path d="${d} L${x(s.points.length - 1).toFixed(1)},${y(0)} L${x(0)},${y(0)} Z" fill="${PAL[0]}" opacity=".12"/>` : '';
+    return `${area}<path d="${d}" fill="none" stroke="${PAL[k]}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  }).join('');
+  const ticks = [0, 0.5, 1].map((t) => `<g><line x1="${P.l}" x2="${W - P.r}" y1="${y(max * t)}" y2="${y(max * t)}" stroke="currentColor" opacity=".12"/><text x="${P.l - 6}" y="${y(max * t) + 4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".6">${nfmt(max * t)}</text></g>`).join('');
+  const xl = pts.map((p, i) => (i % Math.ceil(pts.length / 6) === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">${esc(p.x)}</text>` : '')).join('');
+  const legend = series.length > 1 ? `<div class="lg">${series.map((s, k) => `<span><i style="background:${PAL[k]}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  return `<section class="card chart"><h2>${esc(title)}</h2>${legend}<div class="svgw" dir="ltr"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${ticks}${lines}${xl}</svg></div></section>`;
+}
+function barChart({ title, points }) {
+  const W = 600; const H = 190; const P = { l: 34, r: 10, t: 12, b: 26 };
+  const max = Math.max(1, ...points.map((p) => p.y));
+  const bw = (W - P.l - P.r) / points.length;
+  const bars = points.map((p, i) => { const h = ((H - P.t - P.b) * p.y) / max; return `<rect x="${P.l + i * bw + bw * 0.15}" y="${H - P.b - h}" width="${bw * 0.7}" height="${Math.max(h, p.y ? 2 : 0)}" rx="3" fill="${PAL[0]}"><title>${esc(p.x)}: ${p.y}</title></rect>`; }).join('');
+  const ticks = [0, 0.5, 1].map((t) => `<g><line x1="${P.l}" x2="${W - P.r}" y1="${H - P.b - (H - P.t - P.b) * t}" y2="${H - P.b - (H - P.t - P.b) * t}" stroke="currentColor" opacity=".12"/><text x="${P.l - 6}" y="${H - P.b - (H - P.t - P.b) * t + 4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".6">${nfmt(max * t)}</text></g>`).join('');
+  const step = Math.ceil(points.length / 7);
+  const xl = points.map((p, i) => (i % step === 0 ? `<text x="${P.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">${esc(p.x)}</text>` : '')).join('');
+  return `<section class="card chart"><h2>${esc(title)}</h2><div class="svgw" dir="ltr"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${ticks}${bars}${xl}</svg></div></section>`;
+}
+function donutChart({ title, slices }) {
+  const total = slices.reduce((n, s) => n + s.value, 0);
+  const R = 62; const C = 2 * Math.PI * R; let off = 0;
+  const arcs = total ? slices.map((s, i) => { const len = (s.value / total) * C; const el = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="26" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(s.label)}: ${s.value}</title></circle>`; off += len; return el; }).join('') : `<circle r="${R}" cx="80" cy="80" fill="none" stroke="currentColor" opacity=".12" stroke-width="26"/>`;
+  return `<section class="card chart"><h2>${esc(title)}</h2><div class="donut"><svg viewBox="0 0 160 160" role="img" aria-label="${esc(title)}">${arcs}<text x="80" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor">${total}</text></svg>
+    <ul class="lg col">${slices.map((s, i) => `<li><i style="background:${PAL[i % PAL.length]}"></i>${esc(s.label)} <b class="num">${s.value}</b> <span class="muted tiny">${pct(s.value, total)}٪</span></li>`).join('')}</ul></div></section>`;
+}
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const chartHtml = (c) => (c.kind === 'line' ? lineChart(c) : c.kind === 'donut' ? donutChart(c) : barChart(c));
+const cell = (v) => (v && typeof v === 'object' ? (v.user ? `<a class="lnk" href="#u/${v.user}">${esc(v.text)}</a>` : esc(v.text)) : esc(v ?? ''));
+/** A generic page: summary numbers, charts, tables (one renderer draws every drill-down). */
+function pageBody(d) {
+  return `${d.summary?.length ? `<div class="kpis">${d.summary.map((s) => `<div class="kpi"><b class="${/[\u0600-\u06FF]/.test(String(s.value)) ? '' : 'num'}">${esc(s.value)}</b><span>${esc(s.label)}${s.note ? `<small>${esc(s.note)}</small>` : ''}</span></div>`).join('')}</div>` : ''}
+    ${d.charts?.length ? `<div class="cols">${d.charts.map(chartHtml).join('')}</div>` : ''}
+    ${(d.tables || []).map((t) => `<section class="card scroll"><h2>${esc(t.title)}</h2>${t.rows.length ? `<table><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${t.rows.map((r) => `<tr>${r.map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="muted">لا توجد بيانات بعد.</p>'}</section>`).join('')}`;
+}
+async function metricPage(name) {
+  const d = await api('GET', `/api/admin/metric/${encodeURIComponent(name)}`);
+  tab = 'overview';
+  shell(`<div class="row" style="gap:10px;align-items:center"><a class="btn sm" href="#overview">← الرئيسية</a><h1 style="margin:0">${esc(d.title)}</h1></div>${pageBody(d)}`);
+}
+async function userPage(id) {
+  const d = await api('GET', `/api/admin/users/${encodeURIComponent(id)}/detail`);
+  tab = 'users';
+  shell(`<div class="row" style="gap:10px;align-items:center"><a class="btn sm" href="#users">← العملاء</a><h1 style="margin:0">${esc(d.title)} <span class="muted tiny">منذ ${esc(d.user.joined)}</span></h1></div>${pageBody(d)}`);
+}
+
 const kpi = (n, label, cls = '') => `<div class="kpi ${cls}"><b class="${/[\u0600-\u06FF]/.test(String(n)) ? '' : 'num'}">${n}</b><span>${label}</span></div>`;
 
 /* ------------------------------------------------------------------ views */
 async function overview() {
-  const o = await api('GET', '/api/admin/overview');
-  pendingCount = o.team.pending_requests;
-  const max = Math.max(0.0001, ...o.ai.daily.map((d) => d.cost));
-  const cr = o.credits;
-  shell(`<h1>نظرة عامة</h1>
-    <div class="kpis">
-      ${kpi(o.users.total, 'عملاء مسجّلون')}${kpi(o.users.new7, 'جدد آخر ٧ أيام')}${kpi(o.users.guests, 'زوّار (ضيوف)')}
-      ${kpi(o.content.sources, 'مقاطع ونصوص مضافة')}${kpi(o.content.saved_words, 'كلمات محفوظة')}
-      ${kpi(usd(o.ai.today), 'تكلفة الذكاء الاصطناعي اليوم')}${kpi(usd(o.ai.month), 'تكلفته هذا الشهر')}
-      ${cr ? kpi(`${cr.left ?? '—'}`, `رصيد Netlify المتبقي (من ${cr.plan})`) : ''}
-    </div>
-    <div class="kpis">
-      ${kpi(o.team.members, 'أعضاء الفريق')}${kpi(o.team.referrals, 'سجّلوا بأكواد الفريق')}
-      ${kpi(o.team.pending_requests, `طلبات تحويل معلّقة (${riyal(o.team.pending_cents)})`, o.team.pending_requests ? 'warn' : '')}${kpi(riyal(o.team.paid_cents), 'محوّل للفريق')}
-    </div>
-    <div class="cols">
-      <section class="card"><h2>تكلفة الذكاء الاصطناعي آخر ١٤ يوم</h2>${o.ai.daily.length ? `<div class="bars">${o.ai.daily.map((d) => `<div class="bar"><span class="num">${d.day.slice(5)}</span><i style="width:${Math.max(2, (d.cost / max) * 100)}%"></i><span class="num">${usd(d.cost)}</span></div>`).join('')}</div>` : '<p class="muted">ما فيه استهلاك.</p>'}</section>
-      <section class="card"><h2>هذا الشهر حسب النوع</h2>${o.ai.by_task.length ? `<div class="scroll"><table><tr><th>النوع</th><th>الطلبات</th><th>التكلفة</th></tr>${o.ai.by_task.map((t) => `<tr><td>${esc(TASK_AR[t.task] || t.task)}</td><td class="num">${t.calls}</td><td class="num">${usd(t.cost)}</td></tr>`).join('')}</table></div>` : '<p class="muted">ما فيه استهلاك.</p>'}</section>
-    </div>`);
+  const [d, o] = await Promise.all([api('GET', '/api/admin/dashboard'), api('GET', '/api/admin/overview').catch(() => null)]);
+  if (o) pendingCount = o.team.pending_requests;
+  const card = (k, big = false) => `<a class="kpi lk${big ? ' big' : ''}" href="#m/${k.id}"><b class="${/[\u0600-\u06FF]/.test(String(k.value)) ? '' : 'num'}">${esc(k.value)}</b><span>${esc(k.label)}<small>${esc(k.note || '')}</small></span><i aria-hidden="true">‹</i></a>`;
+  const f = d.finance;
+  const max = o ? Math.max(0.0001, ...o.ai.daily.map((x) => x.cost)) : 1;
+  shell(`<h1>لوحة القياس <span class="muted tiny">أرقام حقيقية من الموقع · اضغطي أي رقم لتفاصيله</span></h1>
+    <div class="kpis">${d.headline.map((k) => card(k, true)).join('')}</div>
+    <h2 class="sec">المؤشرات (آخر ٣٠ يوم)</h2>
+    <div class="kpis">${d.kpis.map((k) => card(k)).join('')}</div>
+    <a class="card fin lk" href="#finance"><div><h2 style="margin:0 0 6px">💵 المال</h2><span class="muted tiny">المبيعات المسجّلة − عمولات الفريق − تكلفة الذكاء الاصطناعي (× ${f.rate})</span></div>
+      <div class="fin-n"><span><b class="num">${f.sales.toFixed(0)}</b>مبيعات</span><span><b class="num">${f.payouts.toFixed(0)}</b>عمولات محوّلة</span><span><b class="num">${f.ai_sar.toFixed(0)}</b>ذكاء اصطناعي</span><span class="net"><b class="num">${f.net.toFixed(0)}</b>الصافي (ريال)</span></div></a>
+    <div class="cols">${d.charts.map(chartHtml).join('')}</div>
+    <section class="card scroll"><h2>🏆 أعلى ١٠ ملتزمين <span class="muted tiny">أكثر أيام نشاط في آخر ٣٠ يوم</span></h2>${d.top10.length ? `<table><tr><th>#</th><th>العميل</th><th>أيام النشاط</th><th>أيام متتالية</th><th>كلمات</th><th>الدقة</th></tr>
+      ${d.top10.map((u, i) => `<tr><td class="num">${i + 1}</td><td><a class="lnk" href="#u/${u.id}">${esc(u.name)}</a></td><td class="num">${u.active_days}</td><td class="num">${u.streak}</td><td class="num">${u.words}</td><td class="num">${u.accuracy === null ? '—' : `${u.accuracy}٪`}</td></tr>`).join('')}</table>` : '<p class="muted">ما فيه نشاط بعد.</p>'}</section>
+    ${o ? `<section class="card"><h2>تكلفة الذكاء الاصطناعي آخر ١٤ يوم <span class="muted tiny">${usd(o.ai.month)} هذا الشهر</span></h2>${o.ai.daily.length ? `<div class="bars">${o.ai.daily.map((x) => `<div class="bar"><span class="num">${x.day.slice(5)}</span><i style="width:${Math.max(2, (x.cost / max) * 100)}%"></i><span class="num">${usd(x.cost)}</span></div>`).join('')}</div>` : '<p class="muted">ما فيه استهلاك.</p>'}</section>` : ''}`);
 }
 
 async function users() {
@@ -79,7 +133,7 @@ async function users() {
   shell(`<h1>العملاء <span class="muted tiny">(${list.length})</span></h1>
     <input class="input" id="uq" type="search" placeholder="ابحث بالاسم أو اسم المستخدم…" aria-label="بحث">
     <section class="card scroll"><table><tr><th>الاسم</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th>انضم</th><th>كلمات</th><th>مقاطع</th><th>ذكاء (الشهر)</th><th>إجراءات</th></tr>
-    ${list.map((u) => `<tr data-u="${u.id}" data-q="${esc(`${u.name} ${u.username}`.toLowerCase())}"><td>${esc(u.name)}${u.blocked ? ' <span class="chip bad">موقوف</span>' : ''}</td><td class="num">${esc(u.username || '—')}</td>
+    ${list.map((u) => `<tr data-u="${u.id}" data-q="${esc(`${u.name} ${u.username}`.toLowerCase())}"><td><a class="lnk" href="#u/${u.id}">${esc(u.name || u.username || '#' + u.id)}</a>${u.blocked ? ' <span class="chip bad">موقوف</span>' : ''}</td><td class="num">${esc(u.username || '—')}</td>
       <td><span class="chip ${u.role === 'admin' ? 'good' : ''}">${ROLE[u.role] || esc(u.role)}</span></td>
       <td>${u.subscribed ? `<span class="chip good">مشترك</span><div class="tiny muted num">${esc(date(u.until))}</div>` : '<span class="muted tiny">—</span>'}</td>
       <td class="num">${esc(date(u.created_at))}</td><td class="num">${u.words}</td><td class="num">${u.sources}</td><td class="num">${usd(u.ai_month)}</td>
@@ -178,30 +232,50 @@ async function settings() {
   });
 }
 
-// 🎬 the shared videos: a learner's share waits here; publish it with a category (it shows to everyone), or take one down
+// 🎬 EVERY clip: published, waiting, and every clip anybody added to the site. ＋ adds a clip straight to the published list.
 async function curated() {
-  const { queue, videos, categories } = await api('GET', '/api/admin/curated');
+  const { clips, categories } = await api('GET', '/api/admin/curated/all');
   const opts = (sel) => categories.map((c) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  shell(`<h1>المقاطع المقترحة <span class="muted tiny">(بانتظار المراجعة: ${queue.length})</span></h1>
-    <section class="card"><h2>بانتظار النشر</h2>
-      ${queue.length ? queue.map((q) => `<div class="row wrap" data-cv="${esc(q.id)}" style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
-        <div style="flex:1;min-width:180px"><b dir="ltr">${esc(q.title)}</b><div class="tiny muted">${esc(q.channel || '')} · <a href="https://www.youtube.com/watch?v=${esc(q.id)}" target="_blank" rel="noopener">فتح</a></div></div>
-        <select class="input" data-cat-sel style="max-width:160px">${opts(q.category)}</select>
-        <button class="btn good sm" data-cv-act="publish">نشر ✓</button><button class="btn bad sm" data-cv-act="reject">رفض</button></div>`).join('') : '<p class="muted">ما فيه شي بانتظارك.</p>'}
-    </section>
-    <section class="card"><h2>المنشورة للكل (${videos.length})</h2>
-      ${videos.length ? videos.map((v) => `<div class="row wrap" data-cv="${esc(v.id)}" style="gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee">
-        <div style="flex:1;min-width:180px"><b dir="ltr">${esc(v.title)}</b><div class="tiny muted">${esc(v.channel || '')}</div></div>
-        <span class="chip">${esc(v.category)}</span><button class="btn bad sm" data-cv-act="unpublish">إزالة</button></div>`).join('') : '<p class="muted">ما فيه مقاطع منشورة بعد.</p>'}
-    </section>`);
-  app.querySelectorAll('[data-cv-act]').forEach((b) => b.addEventListener('click', async () => {
+  const ST = { published: ['منشور', 'good'], queued: ['ينتظر نشرك', 'warn'], loaded: ['مضاف من مستخدمين', ''] };
+  const waiting = clips.filter((c) => c.status === 'queued').length;
+  shell(`<div class="row" style="gap:10px;align-items:center;justify-content:space-between"><h1 style="margin:0">المقاطع <span class="muted tiny">(${clips.length}${waiting ? ` · ينتظر نشرك ${waiting}` : ''})</span></h1>
+      <button class="fab" id="cvPlus" type="button" aria-label="إضافة مقطع" title="إضافة مقطع">＋</button></div>
+    <section class="card hidden" id="cvForm" style="display:none;gap:10px"><h2 style="margin:0">إضافة مقطع للمقاطع المقترحة</h2><p class="muted tiny" style="margin:0">ينشر فورًا لكل المستخدمين بدون انتظار.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input en" id="cvUrl" dir="ltr" style="flex:2;min-width:220px" placeholder="رابط يوتيوب https://youtu.be/…"><select class="input" id="cvCat" style="flex:1;min-width:130px">${opts('')}</select><button class="btn good" id="cvAdd" type="button">نشر ✓</button></div></section>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input class="input" id="cvQ" type="search" placeholder="ابحثي في المقاطع…" style="flex:1;min-width:180px">
+      ${[['all', 'الكل'], ['published', 'منشور'], ['queued', 'ينتظر'], ['loaded', 'مضاف من مستخدمين']].map(([k, l]) => `<button class="btn sm" data-f="${k}" type="button">${l}</button>`).join('')}</div>
+    <section class="card" id="cvList"></section>`);
+  let filter = 'all'; let q = '';
+  const draw = () => {
+    const list = clips.filter((c) => (filter === 'all' || c.status === filter) && (!q || `${c.title} ${c.channel}`.toLowerCase().includes(q)));
+    $('#cvList').innerHTML = list.length ? list.map((c) => `<div class="cv-row" data-cv="${esc(c.id)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/default.jpg" alt="" loading="lazy" width="80" height="60">
+      <div class="cv-t"><b dir="ltr">${esc(c.title)}</b><div class="tiny muted">${esc(c.channel || '')}${c.users ? ` · أضافه ${c.users} مستخدم` : ''} · <a href="https://www.youtube.com/watch?v=${esc(c.id)}" target="_blank" rel="noopener">فتح</a></div></div>
+      <span class="chip ${ST[c.status][1]}">${ST[c.status][0]}</span>
+      ${c.status === 'published' ? `<span class="chip">${esc(c.category)}</span><button class="btn bad sm" data-cv-act="unpublish" type="button">إزالة</button>`
+        : `<select class="input" data-cat-sel style="max-width:130px">${opts(c.category)}</select><button class="btn good sm" data-cv-act="publish" type="button">نشر ✓</button>${c.status === 'queued' ? '<button class="btn bad sm" data-cv-act="reject" type="button">رفض</button>' : ''}`}</div>`).join('') : '<p class="muted">لا توجد مقاطع.</p>';
+  };
+  app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; app.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('good', x === b)); draw(); }));
+  app.querySelector('[data-f="all"]').classList.add('good');
+  $('#cvQ').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
+  $('#cvPlus').addEventListener('click', () => { const f = $('#cvForm'); f.style.display = f.style.display === 'none' ? 'grid' : 'none'; if (f.style.display === 'grid') $('#cvUrl').focus(); });
+  $('#cvAdd').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await api('POST', '/api/admin/curated/add', { url: $('#cvUrl').value, category: $('#cvCat').value }); toast('انضاف ونشر ✓'); curated(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+  });
+  $('#cvList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cv-act]'); if (!b) return;
     const row = b.closest('[data-cv]'); const id = row.dataset.cv; const act = b.dataset.cvAct;
     b.disabled = true;
     try {
-      await api('POST', `/api/admin/curated/${act}`, act === 'publish' ? { id, category: row.querySelector('[data-cat-sel]').value } : { id });
-      toast(act === 'publish' ? 'انتشر ✓' : 'تم'); curated();
+      let cat = row.querySelector('[data-cat-sel]')?.value;
+      if (act === 'publish' && !clips.find((c) => c.id === id)?.status !== 'queued') { /* a clip people added: publish it directly */ }
+      const inQueue = clips.find((c) => c.id === id)?.status === 'queued';
+      if (act === 'publish' && !inQueue) await api('POST', '/api/admin/curated/add', { url: `https://www.youtube.com/watch?v=${id}`, category: cat });
+      else await api('POST', `/api/admin/curated/${act}`, act === 'publish' ? { id, category: cat } : { id });
+      toast('تم ✓'); curated();
     } catch (err) { b.disabled = false; toast(err.message); }
-  }));
+  });
+  draw();
 }
 
 // 🎟️ discount codes: how many days each gives, a use limit, on/off, and how many times each was used
@@ -307,13 +381,13 @@ async function config() {
     const id = `cfg-${i.key.replace(/\./g, '-')}`;
     const ctl = i.type === 'bool'
       ? `<label class="sw"><input type="checkbox" id="${id}" ${i.value ? 'checked' : ''}><i></i><span>${i.value ? 'شغّال' : 'مطفي'}</span></label>`
-      : i.type === 'int' ? `<input class="input num" id="${id}" type="number" min="${i.min}" max="${i.max}" value="${esc(i.value)}">`
+      : i.type === 'int' || i.type === 'num' ? `<input class="input num" id="${id}" type="number" min="${i.min}" max="${i.max}" step="${i.type === 'num' ? '0.01' : '1'}" value="${esc(i.value)}">`
         : i.type === 'longtext' ? `<textarea class="input" id="${id}" rows="3" maxlength="${i.max || 300}">${esc(i.value)}</textarea>`
           : `<input class="input en" dir="ltr" id="${id}" value="${esc(i.value)}" maxlength="${i.max || 200}" placeholder="${esc(i.def || '')}">`;
     return `<div class="cfg" data-k="${esc(i.key)}" data-t="${i.type}"><div class="cfg-h"><b>${esc(i.label)}</b>${i.changed ? '<span class="chip warn">معدَّل</span>' : ''}</div>
       <p class="tiny muted" style="margin:0 0 6px">${esc(i.help || '')}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${ctl}${i.type !== 'bool' ? '<button class="btn sm good" data-cs type="button">حفظ</button>' : ''}${i.changed ? '<button class="btn sm" data-cr type="button">رجّعه للافتراضي</button>' : ''}
-        <span class="tiny muted">الافتراضي: <span class="num">${esc(i.def === '' ? '—' : i.def === true ? 'شغّال' : i.def === false ? 'مطفي' : i.def)}</span>${i.type === 'int' ? ` · من ${i.min} إلى ${i.max}` : ''}</span></div></div>`;
+        <span class="tiny muted">الافتراضي: <span class="num">${esc(i.def === '' ? '—' : i.def === true ? 'شغّال' : i.def === false ? 'مطفي' : i.def)}</span>${i.type === 'int' || i.type === 'num' ? ` · من ${i.min} إلى ${i.max}` : ''}</span></div></div>`;
   };
   shell(`<h1>الذكاء والموقع <span class="muted tiny">التعديل يسري خلال ثواني، بدون رفعة</span></h1>
     ${groups.map((g) => `<section class="card" style="display:grid;gap:16px"><h2>${esc(g.title)}</h2>${g.items.map(field).join('')}</section>`).join('')}`);
@@ -325,7 +399,7 @@ async function config() {
       if (!confirm(input.checked ? 'تشغيل هذا الإعداد الحين؟' : 'إطفاء هذا الإعداد الحين؟')) { input.checked = !input.checked; return; }
       send(key, input.checked);
     });
-    box.querySelector('[data-cs]')?.addEventListener('click', () => send(key, box.dataset.t === 'int' ? Number(input.value) : input.value));
+    box.querySelector('[data-cs]')?.addEventListener('click', () => send(key, box.dataset.t === 'int' || box.dataset.t === 'num' ? Number(input.value) : input.value));
     box.querySelector('[data-cr]')?.addEventListener('click', async () => { try { await api('DELETE', `/api/admin/config/${encodeURIComponent(key)}`); toast('رجع للافتراضي ✓'); config(); } catch (err) { toast(err.message); } });
   });
 }
@@ -356,14 +430,53 @@ async function audit() {
       ${log.map((l) => `<tr><td class="num">${esc(String(l.at).slice(0, 16).replace('T', ' '))}</td><td>${esc(l.by)}</td><td>${esc(l.what)}</td><td class="tiny">${esc(show(l.from))}</td><td class="tiny">${esc(show(l.to))}</td></tr>`).join('')}</table>` : '<p class="muted">ما فيه تعديلات بعد.</p>'}</section>`);
 }
 
-const VIEWS = { overview, users, team, payouts, settings, curated, promos, notices, words, config, system, audit };
+// 💬 the learners' opinions («اقتراحاتكم») — they reach the panel as they are sent
+async function feedback() {
+  const { items } = await api('GET', '/api/admin/feedback');
+  let seen = 0; try { seen = Number(localStorage.getItem('ad.fbSeen')) || 0; } catch { /* no storage */ }
+  const top = items.reduce((m, f) => Math.max(m, f.id), 0);
+  shell(`<h1>الآراء <span class="muted tiny">(${items.length}${items.filter((f) => f.id > seen).length ? ` · جديد ${items.filter((f) => f.id > seen).length}` : ''})</span></h1>
+    <p class="muted tiny" style="margin:0">كل رأي يرسله مستخدم من «اقتراحاتكم» يوصلك هنا، ونسخة على الإيميل لو الإيميل مفعّل.</p>
+    ${items.length ? items.map((f) => `<section class="card fb ${f.id > seen ? 'new' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(f.name || f.username || 'زائر')}${f.id > seen ? ' <span class="chip warn">جديد</span>' : ''}</b><span class="tiny muted num">${esc(String(f.created_at).slice(0, 16).replace('T', ' '))}</span></div>
+      <p style="white-space:pre-wrap;margin:6px 0">${esc(f.message)}</p><div class="tiny muted">${f.page ? `الصفحة: ${esc(f.page)}` : ''}${f.contact ? ` · للتواصل: <span class="num">${esc(f.contact)}</span>` : ''}</div></section>`).join('') : '<section class="card"><p class="muted">ما وصلك رأي بعد.</p></section>'}`);
+  try { localStorage.setItem('ad.fbSeen', String(top)); } catch { /* no storage */ }
+}
+
+// 💵 sales and profit — from the ledger the owner keeps here (the site has no payment gateway yet)
+async function finance() {
+  const { sales, finance: f } = await api('GET', '/api/admin/finance');
+  shell(`<h1>المبيعات والأرباح</h1>
+    <div class="kpis">
+      <div class="kpi"><b class="num">${f.sales.toFixed(2)}</b><span>إجمالي المبيعات (ريال)<small>${f.count} عملية مسجّلة</small></span></div>
+      <div class="kpi"><b class="num">${f.sales_month.toFixed(2)}</b><span>مبيعات هذا الشهر</span></div>
+      <div class="kpi"><b class="num">${f.payouts.toFixed(2)}</b><span>عمولات فريق محوّلة</span></div>
+      <div class="kpi"><b class="num">${f.ai_sar.toFixed(2)}</b><span>تكلفة الذكاء الاصطناعي (ريال)<small>$${f.ai_usd.toFixed(2)} × ${f.rate}</small></span></div>
+      <a class="kpi lk big net" href="#m/subscribers"><b class="num">${f.net.toFixed(2)}</b><span>الصافي التقريبي (ريال)<small>مبيعات − عمولات − ذكاء</small></span><i aria-hidden="true">‹</i></a></div>
+    <p class="muted tiny" style="margin:0">الموقع ما فيه بوابة دفع بعد، فالمبيعات تُسجَّل هنا يدويًا (لما يدفع أحد). كل الأرقام حقيقية من اللي تسجلينه ومن الفريق وتكلفة الذكاء. سعر الدولار يتغيّر من «التحكم».</p>
+    <section class="card" style="display:grid;gap:10px"><h2 style="margin:0">تسجيل بيعة</h2>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input num" id="sAmt" type="number" min="1" step="0.01" placeholder="المبلغ بالريال" style="max-width:150px"><input class="input" id="sWho" placeholder="العميل" style="flex:1;min-width:120px"><input class="input" id="sPlan" placeholder="الخطة (شهري…)" style="max-width:150px"><input class="input num" id="sDate" type="date" value="${new Date().toISOString().slice(0, 10)}" style="max-width:160px"></div>
+      <div class="row" style="gap:8px"><input class="input" id="sNote" placeholder="ملاحظة (اختياري)" style="flex:1"><button class="btn good" id="sAdd" type="button">تسجيل</button></div></section>
+    <section class="card scroll"><h2>السجل</h2>${sales.length ? `<table><tr><th>التاريخ</th><th>العميل</th><th>الخطة</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr>
+      ${sales.map((x) => `<tr data-s="${x.id}"><td class="num">${esc(x.date)}</td><td>${esc(x.who)}</td><td>${esc(x.plan)}</td><td class="num">${x.amount.toFixed(2)}</td><td class="tiny">${esc(x.note)}</td><td><button class="btn sm bad" data-sd type="button">حذف</button></td></tr>`).join('')}</table>` : '<p class="muted">ما سجلتي مبيعات بعد.</p>'}</section>`);
+  $('#sAdd').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await api('POST', '/api/admin/finance/sales', { amount: Number($('#sAmt').value), who: $('#sWho').value, plan: $('#sPlan').value, date: $('#sDate').value, note: $('#sNote').value }); toast('تم التسجيل ✓'); finance(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+  });
+  app.querySelectorAll('[data-sd]').forEach((b) => b.addEventListener('click', async () => { if (!confirm('تحذفين هذي البيعة؟')) return; try { await api('DELETE', `/api/admin/finance/sales/${b.closest('[data-s]').dataset.s}`); finance(); } catch (err) { toast(err.message); } }));
+}
+
+const VIEWS = { overview, users, team, payouts, settings, curated, promos, notices, words, config, system, audit, feedback, finance };
 async function load() {
   try {
+    const t = fromHash();
+    const m = t.match(/^(m|u)\/(.+)$/);
+    if (m) { tab = t; await (m[1] === 'm' ? metricPage(m[2]) : userPage(m[2])); return; }
+    if (VIEWS[t]) tab = t;
     if (tab !== 'overview' && !pendingCount) { try { pendingCount = (await api('GET', '/api/admin/payouts')).payouts.filter((p) => p.status === 'pending').length; } catch { /* the view below reports it */ } }
     await VIEWS[tab]();
   } catch (err) {
-    app.innerHTML = `<div class="card gate"><h1>لوحة التحكم</h1><p class="muted">${err.status === 401 ? 'سجّل الدخول من الموقع بحساب المسؤول أولًا.' : esc(err.message)}</p><a class="btn primary" href="/" style="display:inline-block;text-decoration:none">فتح الموقع</a></div>`;
+    app.innerHTML = `<div class="card gate"><h1>لوحة التحكم</h1><p class="muted">${err.status === 401 ? 'سجّل الدخول من الموقع بحساب المسؤول أولًا.' : esc(err.message)}</p><p><a class="btn" href="/">← الموقع</a></p></div>`;
   }
 }
-window.addEventListener('hashchange', () => { const t = location.hash.replace('#', ''); if (VIEWS[t] && t !== tab) { tab = t; load(); } });
+window.addEventListener('hashchange', () => { load(); });
 load();

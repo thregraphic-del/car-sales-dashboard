@@ -1,6 +1,6 @@
 // 🎬 Curated videos: the owner's list, shown to everyone in «مصادر التعلم». A video someone shares waits in a queue
 // until the owner publishes it with a category. Stored as one small JSON setting (no extra cost per request).
-import { get, run } from '../db/index.js';
+import { all, get, run } from '../db/index.js';
 import { parseYoutubeId, oembed } from '../lib/youtube.js';
 import { httpError } from '../lib/errors.js';
 
@@ -65,4 +65,29 @@ export async function unpublish(id) {
   state.videos = state.videos.filter((v) => v.id !== id);
   await save(state);
   return state;
+}
+
+/** The owner adds a video straight to the published list (no waiting in the queue). */
+export async function addDirect(url, category) {
+  const id = parseYoutubeId(String(url || ''));
+  if (!id) throw httpError(400, 'الرابط غير صحيح. الصق رابط فيديو يوتيوب.');
+  if (!CATEGORIES.includes(category)) throw httpError(400, 'اختاري التصنيف.');
+  const meta = await oembed(id).catch(() => null);
+  const state = await load();
+  const item = { id, title: clean(meta?.title) || id, channel: clean(meta?.author_name, 60), category, at: new Date().toISOString(), published_at: new Date().toISOString() };
+  state.queue = state.queue.filter((q) => q.id !== id);
+  state.videos = [item, ...state.videos.filter((v) => v.id !== id)];
+  await save(state);
+  return state;
+}
+
+/** EVERY clip: the published ones, the ones waiting, and every clip anybody added to the site (loaded before), each with its status. */
+export async function allClips() {
+  const state = await load();
+  const rows = await all("SELECT youtube_id AS id, MAX(title) AS title, MAX(channel) AS channel, COUNT(*) AS n, MIN(created_at) AS first_at FROM sources WHERE kind = 'youtube' AND youtube_id IS NOT NULL GROUP BY youtube_id ORDER BY n DESC, first_at DESC LIMIT 500");
+  const out = new Map();
+  for (const r of rows) out.set(r.id, { id: r.id, title: r.title, channel: r.channel, users: Number(r.n) || 0, added_at: r.first_at, status: 'loaded' });
+  for (const q of state.queue) out.set(q.id, { ...(out.get(q.id) || { users: 0 }), id: q.id, title: q.title, channel: q.channel, category: q.category, status: 'queued', added_at: q.at });
+  for (const v of state.videos) out.set(v.id, { ...(out.get(v.id) || { users: 0 }), id: v.id, title: v.title, channel: v.channel, category: v.category, status: 'published', added_at: v.published_at || v.at });
+  return [...out.values()];
 }

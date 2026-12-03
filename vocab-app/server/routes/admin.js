@@ -10,6 +10,9 @@ import { getSettings, saveSettings, overview, listUsers, listTeam, addCredit, li
 import * as curated from '../data/curated.js';
 import { listSettings, saveSetting, resetSetting, auditLog } from '../data/settings-registry.js';
 import { usersWithStatus, userAction, searchWords, editWord, systemStatus } from '../data/admin-tools.js';
+import * as metrics from '../data/admin-metrics.js';
+import { listSales, addSale, deleteSale } from '../data/finance.js';
+import { listFeedback } from '../data/feedback.js';
 import { createNotice, deleteNotice, listNotices, AUDIENCES } from '../data/notifications.js';
 
 const router = Router();
@@ -25,6 +28,8 @@ router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
 router.get('/curated', wrap(async () => ({ ...(await curated.adminView()), categories: curated.CATEGORIES })));
 router.get('/promos', wrap(async () => ({ codes: await promo.listCodes() })));
 router.put('/promos', wrap(async (req) => ({ codes: await promo.saveCodes(req.body?.codes) })));
+router.get('/curated/all', wrap(async () => ({ clips: await curated.allClips(), categories: curated.CATEGORIES })));
+router.post('/curated/add', wrap(async (req) => { const r = await curated.addDirect(req.body?.url, req.body?.category); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, 'أضاف مقطعًا للمقاطع المقترحة', { url: String(req.body?.url || '').slice(0, 80) }); return r; }));
 router.post('/curated/publish', wrap(async (req) => curated.publish(String(req.body?.id || ''), String(req.body?.category || ''))));
 router.post('/curated/reject', wrap(async (req) => curated.reject(String(req.body?.id || ''))));
 router.post('/curated/unpublish', wrap(async (req) => curated.unpublish(String(req.body?.id || ''))));
@@ -32,6 +37,14 @@ router.post('/payouts/:id', wrap(async (req) => ({ ok: true, payouts: await deci
 router.get('/settings', wrap(async () => ({ settings: await getSettings() })));
 router.put('/settings', wrap(async (req) => ({ ok: true, settings: await saveSettings(req.body || {}) })));
 
+// 📊 the real numbers: the home screen, the page behind each button, one customer, the money, the opinions
+router.get('/dashboard', wrap(async () => ({ ...(await metrics.overview()), finance: await metrics.finance() })));
+router.get('/metric/:name', wrap(async (req) => metrics.metric(String(req.params.name))));
+router.get('/users/:id/detail', wrap(async (req) => metrics.userDetail(idParam(req))));
+router.get('/finance', wrap(async () => ({ sales: await listSales(), finance: await metrics.finance() })));
+router.post('/finance/sales', wrap(async (req) => { await addSale(req.body || {}); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, `سجّل بيعة ${Number(req.body?.amount) || 0} ريال`); return { sales: await listSales(), finance: await metrics.finance() }; }));
+router.delete('/finance/sales/:id', wrap(async (req) => { await deleteSale(idParam(req)); return { sales: await listSales(), finance: await metrics.finance() }; }));
+router.get('/feedback', wrap(async (req) => ({ items: await listFeedback(req.userId, { admin: true }) })));
 // ⚙️ the settings list (drawn from one registry), 📜 the audit log
 router.get('/config', wrap(async () => ({ groups: await listSettings() })));
 router.put('/config', wrap(async (req) => ({ value: await saveSetting(String(req.body?.key || ''), req.body?.value, req.user), groups: await listSettings() })));
