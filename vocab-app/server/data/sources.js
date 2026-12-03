@@ -10,6 +10,7 @@ import { isSimplified } from './simplest.js';
 import { usageOf } from '../lib/usage.js';
 import { all, get, run, insert, tx } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
+import { config } from '../config.js';
 import { findSpan, spanFinder } from '../lib/matcher.js';
 import { upsertVocabulary, vocabularyBook, examplesFor, vocabularyPublic } from './vocabulary.js';
 
@@ -386,7 +387,8 @@ export async function sourceView(sourceId, userId, range = null) {
     let from = c;
     while (from > 0 && (allLines[from - 1].start_seconds ?? 0) >= range.atSec - 30) from -= 1;
     let to = c;
-    while (to < allLines.length - 1 && (allLines[to + 1].start_seconds ?? 0) <= range.atSec + 150) to += 1;
+    const ahead = Math.max(30, config.limits.firstPartMinutes * 60 - 30); // the first part: «clip.first_minutes» minutes in total
+    while (to < allLines.length - 1 && (allLines[to + 1].start_seconds ?? 0) <= range.atSec + ahead) to += 1;
     if (to - from < 40) to = Math.min(allLines.length - 1, from + 40);
     range = { from: allLines[from]?.idx ?? 0, to: allLines[to]?.idx ?? 0 };
   }

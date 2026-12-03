@@ -40,7 +40,7 @@ function withinBudget() {
   return true;
 }
 /** Configured and not temporarily paused after a failure. */
-export const aiAvailable = () => aiConfigured() && Date.now() >= pausedUntil;
+export const aiAvailable = () => aiConfigured() && Date.now() >= pausedUntil && !config.ai.paused;
 
 export function aiStatus() {
   return {

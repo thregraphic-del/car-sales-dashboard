@@ -28,7 +28,7 @@ export const buildConfig = async (req) => ({
   paid: await paidFor(req),
   can_set_paid: isOwner(req),
   contact: await publicContact(),
-  limits: { daily_goal_min: config.limits.dailyGoalMin, daily_goal_max: config.limits.dailyGoalMax, import_chunk_rows: config.limits.importChunkRows },
+  limits: { daily_goal_min: config.limits.dailyGoalMin, daily_goal_max: config.limits.dailyGoalMax, import_chunk_rows: config.limits.importChunkRows, practice_size: config.limits.practiceDefault, translate_lanes: config.limits.translateLanes },
 });
 router.get('/config', wrap(buildConfig));
 

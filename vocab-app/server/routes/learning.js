@@ -48,7 +48,7 @@ router.get('/practice', wrap(async (req) => learning.practiceSet(req.userId, {
   vids: req.query.vids ? idList(req.query.vids, 1000) : undefined,
   seen: req.query.seen ? idList(req.query.seen, 2000) : undefined,
   focus: oneOf(req.query.focus, ['smart', 'difficult', 'due', 'new'], 'smart'),
-  size: Math.max(1, Math.min(config.limits.practiceMax, num(req.query.size) || 10)),
+  size: Math.max(1, Math.min(config.limits.practiceMax, num(req.query.size) || (num(req.query.source_id) ? config.limits.practiceDefault : 10))),
 })));
 
 const REVIEW_SOURCE = /^(flashcard|today|listening|quiz|lastday|game:[a-z0-9-]{1,40})$/;

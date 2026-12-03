@@ -19,17 +19,32 @@ function toast(msg) {
   setTimeout(() => t.remove(), 3200);
 }
 
-const TABS = [['overview', 'نظرة عامة'], ['users', 'العملاء'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['curated', '🎬 المقاطع'], ['promos', '🎟️ الأكواد'], ['settings', 'الإعدادات والأسعار']];
+// Seven sections; a section may have several pages (tabs). Every page is one function below.
+const SECTIONS = [
+  ['home', '🏠 الرئيسية', [['overview', 'نظرة عامة']]],
+  ['people', '👥 العملاء', [['users', 'العملاء']]],
+  ['money', '💰 المال', [['promos', '🎟️ الأكواد'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['settings', 'الأسعار والتواصل']]],
+  ['content', '📚 المحتوى', [['curated', '🎬 المقاطع'], ['words', '📖 القاموس والمعاني']]],
+  ['messages', '📣 الرسائل', [['notices', 'رسالة للكل']]],
+  ['control', '⚙️ التحكم', [['config', 'الذكاء والموقع']]],
+  ['system', '🖥️ النظام', [['system', 'الحالة'], ['audit', 'سجل التعديلات']]],
+];
+const TABS = SECTIONS.flatMap(([, , tabs]) => tabs);
+const sectionOf = (t) => SECTIONS.find(([, , tabs]) => tabs.some(([k]) => k === t)) || SECTIONS[0];
 const TASK_AR = { translate: 'ترجمة', summary: 'ملخص', recap: 'سوالف', words: 'كلمات', explain: 'شرح', forms: 'تصريف', synonyms: 'مرادفات', suggest: 'اقتراح', ar2en: 'عربي→إنجليزي' };
 let tab = (location.hash || '').replace('#', '') || 'overview';
 if (!TABS.some(([k]) => k === tab)) tab = 'overview';
 let pendingCount = 0;
 
 function shell(inner) {
+  const [secId, , tabs] = sectionOf(tab);
   app.innerHTML = `<header class="ad-top"><div class="ad-top-in">
     <div class="ad-brand">3Goal <small>لوحة التحكم</small></div>
-    <nav class="ad-tabs" role="tablist">${TABS.map(([k, l]) => `<button class="ad-tab" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${k === 'payouts' && pendingCount ? `<span class="n">${pendingCount}</span>` : ''}</button>`).join('')}</nav>
-    <a class="ad-back" href="/">← الموقع</a></div></header><main>${inner}</main>`;
+    <a class="ad-back" href="/">← الموقع</a>
+    <nav class="ad-tabs" role="tablist" aria-label="الأقسام">${SECTIONS.map(([id, l, t]) => `<button class="ad-tab" role="tab" data-sec="${id}" aria-selected="${id === secId}">${l}${id === 'money' && pendingCount ? `<span class="n">${pendingCount}</span>` : ''}</button>`).join('')}</nav>
+    ${tabs.length > 1 ? `<nav class="ad-tabs ad-sub" role="tablist" aria-label="صفحات القسم">${tabs.map(([k, l]) => `<button class="ad-tab" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${k === 'payouts' && pendingCount ? `<span class="n">${pendingCount}</span>` : ''}</button>`).join('')}</nav>` : ''}
+    </div></header><main>${inner}</main>`;
+  app.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => { tab = SECTIONS.find(([id]) => id === b.dataset.sec)[2][0][0]; location.hash = tab; load(); }));
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; location.hash = tab; load(); }));
 }
 
@@ -60,10 +75,25 @@ async function overview() {
 
 async function users() {
   const { users: list } = await api('GET', '/api/admin/users');
+  const ROLE = { admin: 'مسؤول', guest: 'زائر', user: 'عميل' };
   shell(`<h1>العملاء <span class="muted tiny">(${list.length})</span></h1>
-    <section class="card scroll"><table><tr><th>الاسم</th><th>المستخدم</th><th>النوع</th><th>انضم</th><th>كلمات</th><th>مقاطع</th><th>ذكاء اصطناعي (الشهر)</th></tr>
-    ${list.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${esc(u.username || '—')}</td><td><span class="chip ${u.role === 'admin' ? 'good' : ''}">${u.role === 'admin' ? 'مسؤول' : u.role === 'guest' ? 'ضيف' : 'عميل'}</span></td><td class="num">${date(u.created_at)}</td><td class="num">${u.words}</td><td class="num">${u.sources}</td><td class="num">${usd(u.ai_month)}</td></tr>`).join('')}
+    <input class="input" id="uq" type="search" placeholder="ابحث بالاسم أو اسم المستخدم…" aria-label="بحث">
+    <section class="card scroll"><table><tr><th>الاسم</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th>انضم</th><th>كلمات</th><th>مقاطع</th><th>ذكاء (الشهر)</th><th>إجراءات</th></tr>
+    ${list.map((u) => `<tr data-u="${u.id}" data-q="${esc(`${u.name} ${u.username}`.toLowerCase())}"><td>${esc(u.name)}${u.blocked ? ' <span class="chip bad">موقوف</span>' : ''}</td><td class="num">${esc(u.username || '—')}</td>
+      <td><span class="chip ${u.role === 'admin' ? 'good' : ''}">${ROLE[u.role] || esc(u.role)}</span></td>
+      <td>${u.subscribed ? `<span class="chip good">مشترك</span><div class="tiny muted num">${esc(date(u.until))}</div>` : '<span class="muted tiny">—</span>'}</td>
+      <td class="num">${esc(date(u.created_at))}</td><td class="num">${u.words}</td><td class="num">${u.sources}</td><td class="num">${usd(u.ai_month)}</td>
+      <td>${u.role === 'admin' ? '' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-ua="grant" data-days="30">+٣٠ يوم</button>${u.subscribed ? '<button class="btn sm" data-ua="cancel">إلغاء اشتراك</button>' : ''}<button class="btn sm bad" data-ua="${u.blocked ? 'unblock' : 'block'}">${u.blocked ? 'تفعيل' : 'إيقاف'}</button></div>`}</td></tr>`).join('')}
     </table></section>`);
+  $('#uq').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); app.querySelectorAll('tr[data-u]').forEach((r) => { r.hidden = !!q && !r.dataset.q.includes(q); }); });
+  app.querySelectorAll('[data-ua]').forEach((b) => {
+    let armed = null;
+    b.addEventListener('click', async () => {
+      if (!armed) { const old = b.textContent; b.textContent = 'أكيد؟'; armed = setTimeout(() => { b.textContent = old; armed = null; }, 3500); return; } // two taps: the first asks «are you sure»
+      clearTimeout(armed); b.disabled = true;
+      try { await api('POST', `/api/admin/users/${b.closest('[data-u]').dataset.u}`, { action: b.dataset.ua, days: Number(b.dataset.days) || undefined }); toast('تم ✓'); users(); } catch (err) { toast(err.message); b.disabled = false; }
+    });
+  });
 }
 
 async function team() {
@@ -205,7 +235,128 @@ async function promos() {
   });
 }
 
-const VIEWS = { overview, users, team, payouts, settings, curated, promos };
+// 📣 a message to everybody: the learners see it once when they open the site
+async function notices() {
+  const { notices: list, audiences } = await api('GET', '/api/admin/notices');
+  const now = new Date();
+  shell(`<h1>الرسائل <span class="muted tiny">أرسلي أي رسالة للكل</span></h1>
+    <div class="cols">
+      <section class="card" style="display:grid;gap:12px"><h2>رسالة جديدة</h2>
+        <label class="f">العنوان <small id="tCount">0 / 80</small><input class="input" id="nTitle" maxlength="80" placeholder="مثال: ميزة جديدة 🎉"></label>
+        <label class="f">النص <small id="bCount">0 / 600</small><textarea class="input" id="nBody" rows="5" maxlength="600" placeholder="اكتبي الرسالة هنا…"></textarea></label>
+        <label class="f">رابط عند الضغط <small>اختياري: رابط https أو صفحة داخل الموقع مثل #/words</small><input class="input en" id="nLink" dir="ltr" placeholder="https://… أو #/words"></label>
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <label class="f" style="flex:1;min-width:150px">لمن؟<select class="input" id="nAud">${Object.entries(audiences).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+          <label class="f" style="flex:1;min-width:120px">تبقى ظاهرة (أيام)<input class="input num" id="nDays" type="number" min="1" max="365" value="14"></label></div>
+        <div><button class="btn primary" id="nSend" type="button">إرسال 📣</button></div>
+        <p class="tiny muted" style="margin:0">كل شخص يشوفها مرة وحدة لما يفتح الموقع. اللي سجّل بعد إرسالها ما تطلع له.</p></section>
+      <section class="card" aria-label="معاينة"><h2>المعاينة</h2><div class="nt-prev" id="nPrev"><div class="nt-ic">📣</div><b id="pT">العنوان</b><p id="pB">نص الرسالة</p><span class="btn sm primary" id="pL" hidden>فتح</span></div></section>
+    </div>
+    <section class="card scroll"><h2>المرسلة (${list.length})</h2>${list.length ? `<table><tr><th>العنوان</th><th>لمن</th><th>أُرسلت</th><th>شافوها</th><th>الحالة</th><th></th></tr>
+      ${list.map((n) => `<tr data-n="${n.id}"><td><b>${esc(n.title)}</b><div class="tiny muted">${esc(String(n.body).slice(0, 90))}</div></td><td>${esc(audiences[n.audience] || n.audience)}</td><td class="num">${esc(date(n.created_at))}</td><td class="num">${n.seen}</td>
+      <td><span class="chip ${n.active ? 'good' : ''}">${n.active ? 'ظاهرة' : 'منتهية'}</span></td><td><button class="btn sm bad" data-nd>حذف</button></td></tr>`).join('')}</table>` : '<p class="muted">ما أرسلتي رسائل بعد.</p>'}</section>`);
+  const upd = () => {
+    $('#tCount').textContent = `${$('#nTitle').value.length} / 80`; $('#bCount').textContent = `${$('#nBody').value.length} / 600`;
+    $('#pT').textContent = $('#nTitle').value || 'العنوان'; $('#pB').textContent = $('#nBody').value || 'نص الرسالة'; $('#pL').hidden = !$('#nLink').value.trim();
+  };
+  ['#nTitle', '#nBody', '#nLink'].forEach((q) => $(q).addEventListener('input', upd));
+  let armed = null;
+  $('#nSend').addEventListener('click', async (e) => {
+    if (!$('#nTitle').value.trim() || !$('#nBody').value.trim()) return toast('اكتبي العنوان والنص');
+    const b = e.currentTarget;
+    if (!armed) { b.textContent = 'أكيد؟ تنرسل للكل الحين'; armed = setTimeout(() => { b.textContent = 'إرسال 📣'; armed = null; }, 4000); return; }
+    clearTimeout(armed); b.disabled = true;
+    try { await api('POST', '/api/admin/notices', { title: $('#nTitle').value, body: $('#nBody').value, link: $('#nLink').value, audience: $('#nAud').value, days: Number($('#nDays').value) }); toast('انرسلت ✓'); notices(); } catch (err) { toast(err.message); b.disabled = false; armed = null; b.textContent = 'إرسال 📣'; }
+  });
+  app.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('تحذفين هذي الرسالة؟')) return;
+    try { await api('DELETE', `/api/admin/notices/${b.closest('[data-n]').dataset.n}`); notices(); } catch (err) { toast(err.message); }
+  }));
+}
+
+// 📖 the dictionary: search any word and correct its meaning by hand (a hand-corrected meaning is never changed by the automatic check)
+async function words() {
+  shell(`<h1>القاموس والمعاني</h1>
+    <p class="muted tiny" style="margin:0">ابحثي عن أي كلمة (إنجليزي أو عربي) وعدّلي معناها. التعديل يسري على كل المستخدمين، ويُقفل: الفحص الآلي ما يغيّره بعدها.</p>
+    <input class="input en" id="wq" type="search" dir="ltr" placeholder="ابحثي: along, across, …" aria-label="بحث عن كلمة" autofocus>
+    <section class="card" id="wlist"><p class="muted">اكتبي كلمة، أو شوفي آخر الكلمات المضافة.</p></section>`);
+  const LV = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const draw = async () => {
+    const { words: list } = await api('GET', `/api/admin/words?q=${encodeURIComponent($('#wq').value)}`);
+    $('#wlist').innerHTML = list.length ? list.map((w) => `<div class="w-row" data-w="${w.id}">
+      <div class="w-term"><b class="en" dir="ltr">${esc(w.term)}</b> <span class="tiny muted">${esc(w.part_of_speech || '')}</span>
+        <span class="chip ${Number(w.meaning_checked) ? 'good' : ''}">${Number(w.meaning_checked) ? 'مدقَّق' : 'لم يُدقَّق'}</span><span class="chip">${esc(w.origin || '')}</span></div>
+      <input class="input" data-ar value="${esc(w.arabic || '')}" aria-label="المعنى">
+      <select class="input" data-lv aria-label="المستوى">${LV.map((l) => `<option ${l === (w.level || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="btn sm good" data-save type="button">حفظ</button></div>`).join('') : '<p class="muted">ما لقيت شي.</p>';
+  };
+  let t = 0;
+  $('#wq').addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 250); });
+  $('#wlist').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-save]'); if (!b) return;
+    const row = b.closest('[data-w]'); b.disabled = true;
+    try { await api('PUT', `/api/admin/words/${row.dataset.w}`, { arabic: row.querySelector('[data-ar]').value, level: row.querySelector('[data-lv]').value }); toast('تم الحفظ ✓'); draw(); } catch (err) { toast(err.message); b.disabled = false; }
+  });
+  draw();
+}
+
+// ⚙️ the settings: drawn from the server's one list (type, limits, default) — a new setting appears here by itself
+async function config() {
+  const { groups } = await api('GET', '/api/admin/config');
+  const field = (i) => {
+    const id = `cfg-${i.key.replace(/\./g, '-')}`;
+    const ctl = i.type === 'bool'
+      ? `<label class="sw"><input type="checkbox" id="${id}" ${i.value ? 'checked' : ''}><i></i><span>${i.value ? 'شغّال' : 'مطفي'}</span></label>`
+      : i.type === 'int' ? `<input class="input num" id="${id}" type="number" min="${i.min}" max="${i.max}" value="${esc(i.value)}">`
+        : i.type === 'longtext' ? `<textarea class="input" id="${id}" rows="3" maxlength="${i.max || 300}">${esc(i.value)}</textarea>`
+          : `<input class="input en" dir="ltr" id="${id}" value="${esc(i.value)}" maxlength="${i.max || 200}" placeholder="${esc(i.def || '')}">`;
+    return `<div class="cfg" data-k="${esc(i.key)}" data-t="${i.type}"><div class="cfg-h"><b>${esc(i.label)}</b>${i.changed ? '<span class="chip warn">معدَّل</span>' : ''}</div>
+      <p class="tiny muted" style="margin:0 0 6px">${esc(i.help || '')}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${ctl}${i.type !== 'bool' ? '<button class="btn sm good" data-cs type="button">حفظ</button>' : ''}${i.changed ? '<button class="btn sm" data-cr type="button">رجّعه للافتراضي</button>' : ''}
+        <span class="tiny muted">الافتراضي: <span class="num">${esc(i.def === '' ? '—' : i.def === true ? 'شغّال' : i.def === false ? 'مطفي' : i.def)}</span>${i.type === 'int' ? ` · من ${i.min} إلى ${i.max}` : ''}</span></div></div>`;
+  };
+  shell(`<h1>الذكاء والموقع <span class="muted tiny">التعديل يسري خلال ثواني، بدون رفعة</span></h1>
+    ${groups.map((g) => `<section class="card" style="display:grid;gap:16px"><h2>${esc(g.title)}</h2>${g.items.map(field).join('')}</section>`).join('')}`);
+  const send = async (key, value, ok = 'تم ✓') => { try { await api('PUT', '/api/admin/config', { key, value }); toast(ok); config(); } catch (err) { toast(err.message); config(); } };
+  app.querySelectorAll('.cfg').forEach((box) => {
+    const key = box.dataset.k;
+    const input = box.querySelector('input,textarea');
+    if (box.dataset.t === 'bool') input.addEventListener('change', () => {
+      if (!confirm(input.checked ? 'تشغيل هذا الإعداد الحين؟' : 'إطفاء هذا الإعداد الحين؟')) { input.checked = !input.checked; return; }
+      send(key, input.checked);
+    });
+    box.querySelector('[data-cs]')?.addEventListener('click', () => send(key, box.dataset.t === 'int' ? Number(input.value) : input.value));
+    box.querySelector('[data-cr]')?.addEventListener('click', async () => { try { await api('DELETE', `/api/admin/config/${encodeURIComponent(key)}`); toast('رجع للافتراضي ✓'); config(); } catch (err) { toast(err.message); } });
+  });
+}
+
+// 🖥️ one look at the whole system
+async function system() {
+  const s = await api('GET', '/api/admin/system');
+  const pct = s.meanings.total ? Math.round((s.meanings.checked / s.meanings.total) * 100) : 100;
+  const cr = s.credits;
+  shell(`<h1>حالة النظام</h1>
+    <div class="kpis">
+      ${kpi(esc(s.app.version), 'نسخة الموقع')}${kpi(s.database.engine === 'postgres' ? 'Postgres' : 'SQLite', 'قاعدة البيانات')}
+      ${kpi(s.ai.configured ? (s.ai.paused_by_owner ? 'موقوف منك' : s.ai.available ? 'شغّال' : 'متوقف مؤقتًا') : 'غير مفعّل', 'الذكاء الاصطناعي', s.ai.available ? '' : 'warn')}
+      ${cr ? kpi(`${cr.left ?? '—'}`, `رصيد Netlify المتبقي (من ${cr.plan})`) : ''}
+      ${kpi(s.counts.users, 'عملاء مسجّلون')}${kpi(s.counts.sources, 'مقاطع ونصوص')}${kpi(s.counts.notices, 'رسائل مرسلة')}</div>
+    <section class="card"><h2>تدقيق المعاني</h2><p class="muted small" style="margin:0 0 8px">الكلمات اللي مرّت على فحص المعاني الدقيق: <b class="num">${s.meanings.checked}</b> من <b class="num">${s.meanings.total}</b> (${pct}٪). الباقي يتدقّق تدريجيًا لما المستخدمين يفتحون «كلماتي» والمقاطع.</p>
+      <div class="bars"><div class="bar"><span></span><i style="width:${Math.max(2, pct)}%"></i><span class="num">${pct}٪</span></div></div></section>
+    <section class="card"><h2>النموذج الحالي</h2><p class="num" style="margin:0">${esc(s.ai.model || '—')}</p>${s.ai.last_error ? `<p class="tiny" style="color:var(--bad)">آخر خطأ: ${esc(s.ai.last_error)}</p>` : ''}
+      <p class="tiny muted">يتغيّر من «التحكم ← الذكاء والموقع».</p></section>`);
+}
+
+// 📜 every change made from the panel: who, what, the old and the new value
+async function audit() {
+  const { log } = await api('GET', '/api/admin/audit');
+  const show = (v) => (v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'شغّال' : 'مطفي') : String(v).slice(0, 60));
+  shell(`<h1>سجل التعديلات</h1>
+    <section class="card scroll">${log.length ? `<table><tr><th>متى</th><th>مين</th><th>شنو</th><th>كان</th><th>صار</th></tr>
+      ${log.map((l) => `<tr><td class="num">${esc(String(l.at).slice(0, 16).replace('T', ' '))}</td><td>${esc(l.by)}</td><td>${esc(l.what)}</td><td class="tiny">${esc(show(l.from))}</td><td class="tiny">${esc(show(l.to))}</td></tr>`).join('')}</table>` : '<p class="muted">ما فيه تعديلات بعد.</p>'}</section>`);
+}
+
+const VIEWS = { overview, users, team, payouts, settings, curated, promos, notices, words, config, system, audit };
 async function load() {
   try {
     if (tab !== 'overview' && !pendingCount) { try { pendingCount = (await api('GET', '/api/admin/payouts')).payouts.filter((p) => p.status === 'pending').length; } catch { /* the view below reports it */ } }

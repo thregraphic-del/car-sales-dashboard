@@ -1692,7 +1692,7 @@ export async function render(view, { segments, params }) {
   };
   // the translation is made in THREE lanes at once, starting at the learner's place and 60 / 120 lines after it, so the first
   // minutes appear almost at once and the whole clip is ready in a third of the time (the same AI work, side by side)
-  const EXTRA_LANES = [60, 120];
+  const EXTRA_LANES = [60, 120, 180].slice(0, Math.max(0, (state.config?.limits?.translate_lanes ?? 3) - 1)); // «ai.translate_lanes» in the control panel
   const laneFrom = async (start) => {
     let cursor = start;
     for (let n = 0; alive && showAr && n < APP_CONFIG.maxAiSteps; n += 1) {

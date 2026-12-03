@@ -9,7 +9,7 @@ import { learningSignals } from '../lib/srs.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, '..', '..');
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 export const DEFAULT_SQLITE_PATH = path.join(ROOT, 'data', 'lexitube.db');
 
 export function resolvePath(p) {
@@ -195,6 +195,12 @@ export function migrate(d) {
   if (version < 15) {
     // v15: a word's Arabic meanings are checked once by the careful meaning check, then kept.
     if (!columnsOf(d, 'vocabulary').includes('meaning_checked')) d.exec('ALTER TABLE vocabulary ADD COLUMN meaning_checked INTEGER NOT NULL DEFAULT 0');
+  }
+  if (version < 16) {
+    // v16: messages the owner sends to everybody from the control panel.
+    d.exec(`CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL, link TEXT,
+      audience TEXT NOT NULL DEFAULT 'all', created_at TEXT NOT NULL, expires_at TEXT)`);
   }
   d.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }

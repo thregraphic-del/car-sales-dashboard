@@ -3753,3 +3753,9 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .rshell-note { margin: 0 0 12px; min-height: 1.4em; text-align: center; }
 .rshell-line { height: 18px; margin: 12px 0; border-radius: 9px; }
 #view.opening > :not(.rshell) { display: none !important; }
+
+/* 📣 the owner's message card */
+.notice-card { text-align: center; padding: 6px 4px 2px; }
+.notice-card h2 { margin: 8px 0 6px; }
+.notice-card p { color: var(--ink-2); margin: 0; line-height: 1.8; }
+.notice-ic { font-size: 40px; line-height: 1; }

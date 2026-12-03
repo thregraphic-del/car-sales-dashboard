@@ -49,3 +49,24 @@ label.f small { color: var(--muted); font-weight: 400; }
 .gate { max-width: 420px; margin: 18vh auto; text-align: center; }
 .pr-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 70px; gap: 8px; margin-bottom: 8px; }
 @media (max-width: 640px) { .pr-row { grid-template-columns: 1fr 1fr; } }
+
+/* sub-tabs, switches, message preview, dictionary rows, settings rows */
+.ad-sub { flex-basis: 100%; }
+.ad-sub .ad-tab { background: transparent; border: 1.5px solid var(--line); padding: 6px 14px; font-size: 13.5px; }
+.ad-sub .ad-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.chip.warn { background: color-mix(in srgb, var(--gold) 22%, transparent); color: #8a5a00; }
+.chip.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.nt-prev { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 20px 14px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.nt-prev p { margin: 0; color: var(--ink-2); white-space: pre-line; } .nt-ic { font-size: 34px; }
+.w-row { display: grid; grid-template-columns: 1.2fr 2fr 90px 70px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.w-term { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 720px) { .w-row { grid-template-columns: 1fr 1fr; } .w-term { grid-column: 1 / -1; } .w-row [data-ar] { grid-column: 1 / -1; } }
+.cfg { border-bottom: 1px solid var(--line); padding-bottom: 14px; } .cfg:last-child { border-bottom: 0; padding-bottom: 0; }
+.cfg-h { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; }
+.cfg .input { max-width: 420px; }
+.sw { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 600; }
+.sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw i { width: 46px; height: 26px; border-radius: 99px; background: var(--surface-3, #d8d3c8); position: relative; transition: background .15s; display: inline-block; }
+.sw i::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sw input:checked + i { background: var(--accent); } .sw input:checked + i::after { inset-inline-start: 23px; }
+.sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }

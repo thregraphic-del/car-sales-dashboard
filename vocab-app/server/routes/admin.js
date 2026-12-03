@@ -8,12 +8,16 @@ import { isOwner } from '../lib/paid.js';
 import { creditStatus } from '../data/credits.js';
 import { getSettings, saveSettings, overview, listUsers, listTeam, addCredit, listPayouts, decidePayout } from '../data/team.js';
 import * as curated from '../data/curated.js';
+import { listSettings, saveSetting, resetSetting, auditLog } from '../data/settings-registry.js';
+import { usersWithStatus, userAction, searchWords, editWord, systemStatus } from '../data/admin-tools.js';
+import { createNotice, deleteNotice, listNotices, AUDIENCES } from '../data/notifications.js';
 
 const router = Router();
 router.use((req, _res, next) => (isOwner(req) ? next() : next(httpError(403, 'هذه اللوحة لصاحب الموقع فقط.'))));
 
 router.get('/overview', wrap(async () => ({ ...(await overview()), credits: await creditStatus().catch(() => null) })));
-router.get('/users', wrap(async () => ({ users: await listUsers() })));
+router.get('/users', wrap(async () => ({ users: await usersWithStatus(await listUsers()) })));
+router.post('/users/:id', wrap(async (req) => userAction(idParam(req), req.body?.action, req.body || {}, req.user)));
 router.get('/team', wrap(async () => ({ members: await listTeam() })));
 router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await listTeam() })));
 router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
@@ -27,5 +31,25 @@ router.post('/curated/unpublish', wrap(async (req) => curated.unpublish(String(r
 router.post('/payouts/:id', wrap(async (req) => ({ ok: true, payouts: await decidePayout(idParam(req), req.body?.action, req.body?.note) })));
 router.get('/settings', wrap(async () => ({ settings: await getSettings() })));
 router.put('/settings', wrap(async (req) => ({ ok: true, settings: await saveSettings(req.body || {}) })));
+
+// ⚙️ the settings list (drawn from one registry), 📜 the audit log
+router.get('/config', wrap(async () => ({ groups: await listSettings() })));
+router.put('/config', wrap(async (req) => ({ value: await saveSetting(String(req.body?.key || ''), req.body?.value, req.user), groups: await listSettings() })));
+router.delete('/config/:key', wrap(async (req) => ({ value: await resetSetting(String(req.params.key), req.user), groups: await listSettings() })));
+router.get('/audit', wrap(async () => ({ log: await auditLog(150) })));
+// 📣 messages to everybody
+router.get('/notices', wrap(async () => ({ notices: await listNotices(), audiences: AUDIENCES })));
+router.post('/notices', wrap(async (req) => {
+  const id = await createNotice(req.body || {});
+  const { audit } = await import('../data/settings-registry.js');
+  await audit(req.user, `أرسل رسالة: ${String(req.body?.title || '').slice(0, 40)}`, { notice: id });
+  return { id, notices: await listNotices() };
+}));
+router.delete('/notices/:id', wrap(async (req) => { await deleteNotice(idParam(req)); return { notices: await listNotices() }; }));
+// 📚 the dictionary editor
+router.get('/words', wrap(async (req) => ({ words: await searchWords(req.query.q) })));
+router.put('/words/:id', wrap(async (req) => editWord(idParam(req), req.body || {}, req.user)));
+// 🖥️ the system
+router.get('/system', wrap(async () => ({ ...(await systemStatus()), credits: await creditStatus().catch(() => null) })));
 
 export default router;

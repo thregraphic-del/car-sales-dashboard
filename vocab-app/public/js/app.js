@@ -336,6 +336,27 @@ let homeData = null; // the home page's numbers, from the boot or the snapshot (
 /** The home page's data, if it was asked for early (used once). */
 export const takePreloadedToday = () => { const t = homeData; homeData = null; return t; };
 
+/** 📣 the owner's messages: shown one by one, once each (the last one seen is remembered on the server). */
+function showNotices(list) {
+  const queue = (Array.isArray(list) ? list : []).filter((n) => n && n.title);
+  if (!queue.length || document.querySelector('#modalRoot .modal')) return;
+  let i = 0;
+  const seen = (n) => { api.markNoticeSeen(n.id).catch(() => {}); };
+  const show = () => {
+    const n = queue[i];
+    const last = i === queue.length - 1;
+    const box = openModal(`<div class="notice-card"><div class="notice-ic" aria-hidden="true">📣</div>
+      <h2>${esc(n.title)}</h2><p style="white-space:pre-line">${esc(n.body)}</p>
+      <div class="stack" style="gap:8px;margin-top:14px">
+        ${n.link ? `<a class="btn primary" href="${esc(n.link)}" ${/^https:/.test(n.link) ? 'target="_blank" rel="noopener"' : ''} id="ntGo">فتح</a>` : ''}
+        <button type="button" class="btn ${n.link ? '' : 'primary'}" id="ntNext">${last ? 'تمام' : `التالي (${queue.length - i - 1})`}</button></div></div>`,
+    { onClose: () => seen(n) });
+    box.querySelector('#ntNext').addEventListener('click', () => { closeModal(); if (!last) { i += 1; setTimeout(show, 120); } });
+    box.querySelector('#ntGo')?.addEventListener('click', () => { seen(n); closeModal(); });
+  };
+  show();
+}
+
 /** The fresh boot answer arrived after the page was drawn from the snapshot: swap it in quietly. */
 async function reconcile(snap) {
   const b = await bootP;
@@ -353,6 +374,7 @@ async function reconcile(snap) {
   state.groups = b.groups;
   seedList('/api/groups', b.groups);
   writeSnap(b, b.today || snap.today);
+  showNotices(b.notices);
   // the home page was drawn from older numbers: draw it again with the fresh ones, unless the learner already moved on
   if (landsHome && b.today && JSON.stringify(b.today) !== JSON.stringify(snap.today) && (location.hash === '' || location.hash === '#/' || location.hash === '#') && !document.querySelector('#modalRoot .modal')) {
     homeData = b.today;
@@ -497,6 +519,9 @@ async function init() {
     const d = e.detail || {};
     openModal(`<div class="pg-done"><div class="pg-fl">${flameFull()}</div><h2>أحسنت! 👏</h2><p>حققت هدف التدريب على الكلمات</p><p class="tiny muted en-inline">${d.count} / ${d.n}</p><div class="pg-act"><button class="btn primary" data-close>أكمل التدريب</button><a class="btn ghost" href="#/" data-close>لوحة الأهداف</a></div></div>`);
   });
+  window.addEventListener('lexitube:maintenance', (e) => {
+    $('#view').innerHTML = `<div class="card empty"><div class="icon">🛠️</div><h3>الموقع تحت صيانة</h3><p>${esc(e.detail || '')}</p></div>`;
+  });
   window.addEventListener('offline', () => toast('انقطع الإنترنت — بنكمل أول ما يرجع'));
   window.addEventListener('online', () => toast('رجع الإنترنت ✓'));
   window.addEventListener('lexitube:auth', () => {
@@ -548,6 +573,7 @@ async function init() {
     homeData = landsHome && usable ? usable.today : null;
     if (usable) writeSnap(usable, usable.today);
     await start(usable);
+    showNotices(usable?.notices);
   }
 }
 

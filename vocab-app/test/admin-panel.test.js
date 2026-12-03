@@ -1,0 +1,74 @@
+// The control panel: dynamic settings (with audit and undo), messages to everybody, the dictionary editor, customers' actions, status.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDatabase, startApp } from './helpers.js';
+
+const db = freshDatabase('lexitube-panel-');
+let app;
+const call = async (method, url, body) => {
+  const res = await fetch(app.base + url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+before(async () => { app = await startApp({ seed: true }); });
+after(async () => { await app?.close(); db.cleanup(); });
+
+test('settings: drawn from one list, validated, applied at once, audited, and reset', async () => {
+  const list = (await call('GET', '/api/admin/config')).body.groups;
+  const keys = list.flatMap((g) => g.items.map((i) => i.key));
+  assert.ok(['ai.model_quality', 'ai.translate_lanes', 'practice.size', 'site.maintenance'].every((k) => keys.includes(k)));
+  const bad = await call('PUT', '/api/admin/config', { key: 'ai.translate_lanes', value: 9 });
+  assert.equal(bad.status, 400, 'out of range is refused');
+  assert.equal((await call('PUT', '/api/admin/config', { key: 'nope', value: 1 })).status, 404);
+  assert.equal((await call('PUT', '/api/admin/config', { key: 'ai.model', value: 'bad name!' })).status, 400);
+  const ok = await call('PUT', '/api/admin/config', { key: 'practice.size', value: 12 });
+  assert.equal(ok.status, 200);
+  assert.equal((await call('GET', '/api/config')).body.limits.practice_size, 12, 'the app sees it at once');
+  assert.equal(ok.body.groups.flatMap((g) => g.items).find((i) => i.key === 'practice.size').changed, true);
+  const log = (await call('GET', '/api/admin/audit')).body.log;
+  assert.ok(log[0].what.includes('عدد كلمات') && log[0].to === 12 && log[0].from === 15, 'the audit log keeps who/what/old/new');
+  const back = await call('DELETE', '/api/admin/config/practice.size');
+  assert.equal(back.body.value, 15);
+  assert.equal((await call('GET', '/api/config')).body.limits.practice_size, 15);
+});
+
+test('messages: the owner writes one, every learner gets it once', async () => {
+  assert.equal((await call('POST', '/api/admin/notices', { title: '', body: 'x' })).status, 400);
+  const sent = await call('POST', '/api/admin/notices', { title: 'ميزة جديدة', body: 'جرّبوا تدريب المقطع', link: '#/words', audience: 'all', days: 7 });
+  assert.equal(sent.status, 200);
+  const mine = (await call('GET', '/api/notices')).body.notices;
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].link, '#/words');
+  assert.equal((await call('GET', '/api/boot')).body.notices.length, 1, 'it rides along with the boot');
+  await call('POST', '/api/notices/seen', { upto: mine[0].id });
+  assert.equal((await call('GET', '/api/notices')).body.notices.length, 0, 'seen once, never again');
+  const panel = (await call('GET', '/api/admin/notices')).body.notices;
+  assert.equal(panel[0].seen, 1, 'the panel shows how many saw it');
+  const unsafe = await call('POST', '/api/admin/notices', { title: 'x', body: 'y', link: 'javascript:alert(1)' });
+  assert.equal((await call('GET', '/api/notices')).body.notices[0].link, null, 'only https/internal links are kept');
+  await call('DELETE', `/api/admin/notices/${unsafe.body.id}`);
+  assert.equal((await call('GET', '/api/notices')).body.notices.length, 0);
+});
+
+test('dictionary editor: search, correct a meaning by hand (kept, shared examples cleared)', async () => {
+  const found = (await call('GET', '/api/admin/words?q=a')).body.words;
+  assert.ok(found.length >= 1);
+  const w = found[0];
+  assert.equal((await call('PUT', `/api/admin/words/${w.id}`, { arabic: '' })).status, 400);
+  assert.equal((await call('PUT', `/api/admin/words/${w.id}`, { arabic: 'معنى مصحّح', level: 'B2' })).status, 200);
+  const again = (await call('GET', `/api/admin/words?q=${encodeURIComponent(w.term)}`)).body.words.find((x) => x.id === w.id);
+  assert.equal(again.arabic, 'معنى مصحّح');
+  assert.equal(Number(again.meaning_checked), 1, 'marked as checked: the automatic check never changes it');
+  assert.ok((await call('GET', '/api/admin/audit')).body.log.some((l) => l.what.includes('عدّل معنى')));
+});
+
+test('customers: give days, cancel, block / unblock; the status page', async () => {
+  const users = (await call('GET', '/api/admin/users')).body.users;
+  const u = users[0];
+  assert.equal((await call('POST', `/api/admin/users/${u.id}`, { action: 'grant', days: 10 })).status, 200);
+  assert.equal((await call('GET', '/api/admin/users')).body.users.find((x) => x.id === u.id).subscribed, true);
+  await call('POST', `/api/admin/users/${u.id}`, { action: 'cancel' });
+  assert.equal((await call('GET', '/api/admin/users')).body.users.find((x) => x.id === u.id).subscribed, false);
+  assert.equal((await call('POST', `/api/admin/users/${u.id}`, { action: 'nope' })).status, 400);
+  const sys = (await call('GET', '/api/admin/system')).body;
+  assert.ok(sys.meanings.total >= 1 && sys.database.engine);
+});

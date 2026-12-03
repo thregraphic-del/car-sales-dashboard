@@ -99,6 +99,8 @@ async function rawRequest(method, url, body, retried = false) {
     // Session expired or signed out elsewhere: show the login screen.
     window.dispatchEvent(new CustomEvent('lexitube:auth'));
   }
+  // 🛠️ the owner switched maintenance on: the app shows the owner's message
+  if (res.status === 503 && data?.code === 'maintenance') window.dispatchEvent(new CustomEvent('lexitube:maintenance', { detail: data.error }));
   // 👤 a guest reached the free trial: the app shows a kind «سجّل» card
   if (res.status === 403 && data?.code === 'guest_limit') window.dispatchEvent(new CustomEvent('lexitube:guest-limit', { detail: data.error }));
   if (!res.ok) {
@@ -120,6 +122,7 @@ export const qs = (params = {}) => {
 export const api = {
   /** Opening the site: sign-in state + settings + groups (+ today's numbers on the home page) in ONE request. */
   boot: (today = false) => request('GET', `/api/boot${today ? '?today=1' : ''}`),
+  markNoticeSeen: (upto) => request('POST', '/api/notices/seen', { upto }),
   config: () => request('GET', '/api/config'),
   tourSeen: (tour) => request('POST', '/api/me/tours', { tour }),
   updateMe: (patch) => request('PATCH', '/api/me', patch),

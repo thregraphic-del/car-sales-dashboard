@@ -1,6 +1,8 @@
 // Central configuration. Every environment variable and tunable value lives
 // here — change behaviour in one place instead of hunting through the code.
 
+import { ov } from './lib/overrides.js';
+
 const env = (k, d = '') => (process.env[k] ?? '').toString().trim() || d;
 const int = (k, d) => (Number.isFinite(Number(process.env[k])) && process.env[k] !== '' && process.env[k] !== undefined ? Number(process.env[k]) : d);
 
@@ -43,12 +45,13 @@ export const config = {
     provider: 'openrouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     apiKey: () => env('OPENROUTER_API_KEY'), // read lazily, never logged or returned
-    model: () => env('OPENROUTER_MODEL', 'openrouter/auto'),
+    model: () => ov('ai.model', '') || env('OPENROUTER_MODEL', 'openrouter/auto'),
     // optional stronger model for the tasks where a wrong Arabic meaning hurts (meanings, word popups, word choice, subtitles)
-    modelQuality: () => env('OPENROUTER_MODEL_QUALITY', ''),
+    modelQuality: () => ov('ai.model_quality', '') || env('OPENROUTER_MODEL_QUALITY', ''),
+    get paused() { return ov('ai.paused', false) === true; }, // the owner's emergency stop
     // Netlify functions stop after 60 s; one AI call must finish well before.
     timeoutMs: int('AI_TIMEOUT_MS', process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME ? 25000 : 45000),
-    translateBatch: int('AI_TRANSLATE_BATCH', 15),
+    get translateBatch() { return ov('ai.translate_batch', int('AI_TRANSLATE_BATCH', 15)); },
     enhanceBatch: int('AI_ENHANCE_BATCH', 40),
     pauseAfterNetworkErrorMs: 2 * 60 * 1000,
     pauseAfterAuthErrorMs: 10 * 60 * 1000,
@@ -56,7 +59,7 @@ export const config = {
     pauseAfterServerErrorMs: 60 * 1000,
     maxCallsPerMinute: int('AI_MAX_CALLS_PER_MINUTE', 30),
     // Cost control: AI requests per learner per day (answers from the cache are free).
-    get dailyLimitPerUser() { return int('AI_DAILY_LIMIT_PER_USER', 100); }, // 100 commands a day per learner; word meanings are not counted
+    get dailyLimitPerUser() { return ov('ai.daily_limit', int('AI_DAILY_LIMIT_PER_USER', 100)); }, // 100 commands a day per learner; word meanings are not counted
     // Longest text the learner can select for "explain with AI".
     explainMaxChars: 300,
   },
@@ -89,6 +92,9 @@ export const config = {
     dailyGoalMin: 4,
     dailyGoalMax: 40,
     practiceMax: 30,
+    get practiceDefault() { return ov('practice.size', 15); },
+    get firstPartMinutes() { return ov('clip.first_minutes', 3); },
+    get translateLanes() { return ov('ai.translate_lanes', 3); },
     importChunkRows: 2000,
     importItems: 500,
   },

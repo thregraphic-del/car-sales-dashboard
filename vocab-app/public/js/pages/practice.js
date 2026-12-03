@@ -69,7 +69,7 @@ export async function render(view, { params }) {
     distractors = (await api.practice({ size: 1 })).distractors;
     label = 'جلسة اليوم';
   } else {
-    const r = await api.practice({ ids: params.ids, exact: params.exact, group_id: group, source_id: params.source, vids: params.vids, seen: params.source && !params.vids ? [...seenOf(params.source)].slice(-600).join(',') || undefined : undefined, focus, size: params.size ? Math.max(3, Math.min(30, Number(params.size) || 10)) : params.source ? 15 : 10 });
+    const r = await api.practice({ ids: params.ids, exact: params.exact, group_id: group, source_id: params.source, vids: params.vids, seen: params.source && !params.vids ? [...seenOf(params.source)].slice(-600).join(',') || undefined : undefined, focus, size: params.size ? Math.max(3, Math.min(30, Number(params.size) || 10)) : params.source ? (state.config?.limits?.practice_size || 15) : 10 });
     words = r.words;
     clipLeft = r.remaining || 0;
     if (params.source && !params.vids) {
@@ -277,7 +277,7 @@ export async function render(view, { params }) {
   function sourceActions(missed = []) {
     const back = `<a class="btn primary" href="#/source/${esc(params.source)}">↩ رجوع للمقطع</a>`;
     // more words of the SAME clip, until it has none left; then the round can start again from the top
-    const more = `<a class="btn" href="${href({ ...base, vids: undefined, n: Date.now() })}">${clipLeft > 0 ? `➕ ${Math.min(15, clipLeft)} كلمة أخرى من المقطع` : '🔁 خلّصت كلمات المقطع — ابدأ من جديد'}</a>`;
+    const more = `<a class="btn" href="${href({ ...base, vids: undefined, n: Date.now() })}">${clipLeft > 0 ? `➕ ${Math.min(state.config?.limits?.practice_size || 15, clipLeft)} كلمة أخرى من المقطع` : '🔁 خلّصت كلمات المقطع — ابدأ من جديد'}</a>`;
     const hard = missed.length ? `<a class="btn" href="${href({ ...base, vids: missed.map((m) => m.vocabulary_id).join(','), n: Date.now() })}">${icon.repeat} راجع الصعب (${missed.length})</a>` : '';
     return back + more + hard;
   }

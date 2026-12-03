@@ -16,6 +16,9 @@ import { parseYoutubeId } from './lib/youtube.js';
 import authRoutes from './routes/auth.js';
 import settingsRoutes from './routes/settings.js';
 import bootRoutes from './routes/boot.js';
+import noticeRoutes from './routes/notices.js';
+import { refreshOverrides } from './data/settings-registry.js';
+import { ov } from './lib/overrides.js';
 import learningRoutes from './routes/learning.js';
 import sourceRoutes from './routes/sources.js';
 import wordRoutes from './routes/words.js';
@@ -62,8 +65,13 @@ function sameOrigin(req, res, next) {
 
 let localUserReady = null;
 
+// Maintenance mode (owner's switch): everybody but the owner gets the message; signing in and the boot still answer, so the owner can enter.
+const MAINTENANCE_OPEN = /^\/api\/(auth\/|boot|version)/;
+const maintenanceBlocks = (req) => config.auth.required && ov('site.maintenance', false) === true && req.user?.role !== 'admin' && !MAINTENANCE_OPEN.test(req.originalUrl);
+
 async function authenticate(req, res, next) {
   try {
+    await refreshOverrides(); // the owner's panel settings (at most one read every 20 s)
     if (!config.auth.required) {
       // Local app without login: one learner, created on first use.
       localUserReady ??= ensureUser(DEFAULT_USER_ID).catch((err) => {
@@ -76,6 +84,8 @@ async function authenticate(req, res, next) {
     }
     req.user = await userFromToken(readCookie(req, config.auth.cookieName));
     if (req.user) req.userId = req.user.id;
+    if (req.user && req.user.role !== 'admin' && ov('blocked', new Set()).has(req.user.id) && !/^\/api\/auth\/logout/.test(req.originalUrl)) return res.status(403).json({ error: 'تم إيقاف هذا الحساب. تواصل مع الدعم.', code: 'blocked' });
+    if (maintenanceBlocks(req)) return res.status(503).json({ error: ov('site.maintenance_message', 'الموقع تحت صيانة قصيرة، نرجع لك بعد قليل.'), code: 'maintenance' });
     if (req.user || PUBLIC_PATHS.has(req.originalUrl.split('?')[0]) || (req.method === 'GET' && /^\/api\/social\/share\/[a-f0-9]+$/.test(req.originalUrl.split('?')[0]))) return aiContext.run(aiCtx(req), next);
     return res.status(401).json({ error: 'سجّل الدخول أولًا.', code: 'auth' });
   } catch (err) {
@@ -172,6 +182,7 @@ app.use(compression({ threshold: 1024 })); // gzip the big JSON (the word list) 
 
   app.use('/api/auth', authRoutes);
   app.use('/api', bootRoutes);
+  app.use('/api/notices', noticeRoutes);
   app.use('/api', settingsRoutes);
   app.use('/api', learningRoutes);
   app.use('/api/sources', sourceRoutes);

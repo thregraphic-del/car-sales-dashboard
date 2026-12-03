@@ -76,3 +76,24 @@ test('boot: signed out → only the sign-in state; a guest → the app data too'
   assert.equal(inn.body.config.user.guest, true);
   assert.ok(Array.isArray(inn.body.groups) && inn.body.today);
 });
+
+test('control panel: maintenance mode stops everybody but the owner; a blocked account is refused', async () => {
+  const owner = await call('POST', '/api/auth/login', { username: 'owner1', password: 'pw0123' });
+  assert.equal(owner.status, 200);
+  const g = await call('POST', '/api/auth/guest');
+  assert.equal((await call('GET', '/api/words', null, g.cookie)).status, 200);
+  await call('PUT', '/api/admin/config', { key: 'site.maintenance', value: true }, owner.cookie);
+  const stopped = await call('GET', '/api/words', null, g.cookie);
+  assert.equal(stopped.status, 503);
+  assert.equal(stopped.body.code, 'maintenance');
+  assert.equal((await call('GET', '/api/words', null, owner.cookie)).status, 200, 'the owner still works');
+  assert.equal((await call('GET', '/api/boot', null, g.cookie)).status, 200, 'the boot still answers');
+  await call('DELETE', '/api/admin/config/site.maintenance', null, owner.cookie);
+  assert.equal((await call('GET', '/api/words', null, g.cookie)).status, 200);
+  // block the guest
+  const uid = (await call('GET', '/api/auth/status', null, g.cookie)).body.user.id;
+  await call('POST', `/api/admin/users/${uid}`, { action: 'block' }, owner.cookie);
+  assert.equal((await call('GET', '/api/words', null, g.cookie)).body.code, 'blocked');
+  await call('POST', `/api/admin/users/${uid}`, { action: 'unblock' }, owner.cookie);
+  assert.equal((await call('GET', '/api/words', null, g.cookie)).status, 200);
+});
