@@ -1,6 +1,6 @@
 // Game: صح أم خطأ بالصوت — hear the word (not shown), is this its meaning?
-import { speak } from '../audio.js';
-import { esc, icon, shuffle } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, icon, shuffle } from '../core/ui.js';
 import { reveal, letters, senseSet } from './shared.js';
 
 export default {

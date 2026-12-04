@@ -2,8 +2,8 @@
 // administrator (it may need the setup code); later learners register with
 // their own username (and the invite code when the site uses one).
 // Reachable as /login and /register.
-import { api } from '../api.js';
-import { esc } from '../ui.js';
+import { api } from '../core/api.js';
+import { esc } from '../core/ui.js';
 
 const refCode = () => { try { return localStorage.getItem('lt.ref') || ''; } catch { return ''; } };
 

@@ -1,15 +1,15 @@
 // اليوم — a daily learning home, one clear task:
 //   greeting + 🔔 (what's new · daily reminder) · 🔥 streak with this week's days
 //   · «مراجعة كلمات آخر يوم» (the main task) · this week's progress.
-import { api } from '../api.js';
-import { maybeTour } from '../tour.js';
-import { maybeOnboard } from '../onboarding.js';
-import { state } from '../state.js';
+import { api } from '../core/api.js';
+import { maybeTour } from '../help/tour.js';
+import { maybeOnboard } from '../help/onboarding.js';
+import { state } from '../core/state.js';
 import { noteStatsFresh, takePreloadedToday } from '../app.js';
-import { esc, icon, openModal, closeModal, toast, flameFull } from '../ui.js';
-import { dayStr, goalFor, dayCounts, GOAL_TYPES, goalTypes, setGoalTypes, setGoalN, progress, ADVANCED_GOALS } from '../goal.js';
-import { setPending, checkDouble, doubleInfo } from '../streak-rescue.js';
-import { getReminder, reminderSummary, openReminderFlow } from '../reminder.js';
+import { esc, icon, openModal, closeModal, toast, flameFull } from '../core/ui.js';
+import { dayStr, goalFor, dayCounts, GOAL_TYPES, goalTypes, setGoalTypes, setGoalN, progress, ADVANCED_GOALS } from '../habit/goal.js';
+import { setPending, checkDouble, doubleInfo } from '../habit/streak-rescue.js';
+import { getReminder, reminderSummary, openReminderFlow } from '../habit/reminder.js';
 
 const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } };

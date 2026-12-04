@@ -1,6 +1,6 @@
 // Building blocks shared by the review games.
-import { speak } from '../audio.js';
-import { esc, shuffle, termRegex, highlight } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, shuffle, termRegex, highlight } from '../core/ui.js';
 import { normalizeArabic } from '../shared/text.js';
 
 export const letters = (w) => w.term.replace(/\b(something|someone)\b/gi, '').replace(/\s+/g, ' ').trim();

@@ -1,8 +1,8 @@
 // Game: صح أو خطأ (True or false)
-import { esc } from '../ui.js';
+import { esc } from '../core/ui.js';
 import { distractors, reveal } from './shared.js';
 import { sayBtns } from './shared.js';
-import { speak } from '../audio.js';
+import { speak } from '../core/audio.js';
 
 export default {
   key: 'truefalse',

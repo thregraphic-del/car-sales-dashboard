@@ -44,18 +44,16 @@ offline dictionary and shows «شرح الذكاء الاصطناعي غير م�
 
 ## Developer guide
 
-### Structure
+### Structure (the full map with "where do I edit what" is in `docs/PROJECT_GUIDE.md`)
 
 ```
 public/                    Frontend (static, no build step) — served by Netlify's CDN
   index.html, css/app.css  Shell and all styles (colors/spacing are CSS variables at the top of app.css)
-  js/app.js                Router + navigation          js/config.js   frontend constants (timings, limits)
-  js/api.js                Every API call in one place  js/state.js    shared state
-  js/components.js, ui.js  Reusable UI (word panel, cards, group picker, icons, toasts)
-  js/pages/*.js            One file per page: today, add, reader, words, practice, settings, login
+  js/app.js                Boot + router + navigation   js/admin.js   the owner's control panel
+  js/pages/*.js            One file per page: today, add, reader, words, practice, settings, login…
   js/games/*.js            One file per review game + games/index.js (registry) and shared.js
-  js/quiz.js               Round engine: runs any registered game, records every answer as a review
-  js/data-transfer.js      Backup import / reading a local lexitube.db in the browser (sql.js in vendor/)
+  js/core/                 api.js (every API call in one place), state, ui (helpers/modal/toast), config, components (word panel, cards), audio, source-cache…
+  js/add/ reader/ grammar/ practice/ habit/ help/ settings/   page-specific parts, grouped by feature (quiz engine: practice/quiz.js; backup import: settings/data-transfer.js)
   js/shared/text.js        Text rules shared with the server (match keys, tokens, tiers)
 server/                    Backend (Node 22, Express)
   config.js                ALL settings and environment variables (model, limits, timeouts, learning mix)
@@ -103,7 +101,7 @@ test/                      node:test suites — run on SQLite and on real Postgr
   (resolve `true`/`false`; or `round(stage, ctx)` for a whole-round game like `speed.js`), then add it to `GAMES` in
   `games/index.js`. It appears on the Practice page and every answer is scheduled by the review system automatically.
 - **Add an API feature:** data access in `server/data/<feature>.js`, logic in `server/services/`, endpoint in
-  `server/routes/<feature>.js` (mounted in `server/app.js`), client call in `public/js/api.js`, UI in `public/js/pages/`.
+  `server/routes/<feature>.js` (mounted in `server/app.js`), client call in `public/js/core/api.js`, UI in `public/js/pages/`.
 - **Add a filter to My Words:** server `listWords()` in `server/data/words.js` + route params in `server/routes/words.js`; UI in `pages/words.js`.
 - **Change the AI model / prompts / timeouts:** `server/config.js` (`ai`) and `server/services/extractor.js`; transport and caching are in `services/ai.js`.
 - **Change colors:** CSS variables at the top of `public/css/app.css` (light and dark).

@@ -8,24 +8,24 @@
 // while playing; when paused it checks a few times a second so seeking still
 // moves the highlight. Clicking a sentence (outside its words) or its time
 // seeks the video there.
-import { api } from '../api.js';
-import { startTour, maybeTour } from '../tour.js';
-import { onboardingStep, setOnboardingStep } from '../onboarding.js';
-import { state, grammarOn } from '../state.js';
-import { notePassed, noteWatched } from '../goal.js';
-import { summaryHtml } from '../summary-view.js';
-import { openGptNote } from '../gpt-note.js';
-import { askChatGpt } from '../chatgpt-ask.js';
-import { esc, icon, levelChip, usageDot, fmtTime, fmtDuration, toast, $, emptyState, openModal, closeModal, applyTheme, copyText } from '../ui.js';
-import { openWordPanel, closeWordPanel, isPanelOpen, bindSpeech, celebrateGoal } from '../components.js';
+import { api } from '../core/api.js';
+import { startTour, maybeTour } from '../help/tour.js';
+import { onboardingStep, setOnboardingStep } from '../help/onboarding.js';
+import { state, grammarOn } from '../core/state.js';
+import { notePassed, noteWatched } from '../habit/goal.js';
+import { summaryHtml } from '../reader/summary-view.js';
+import { openGptNote } from '../reader/gpt-note.js';
+import { askChatGpt } from '../reader/chatgpt-ask.js';
+import { esc, icon, levelChip, usageDot, fmtTime, fmtDuration, toast, $, emptyState, openModal, closeModal, applyTheme, copyText } from '../core/ui.js';
+import { openWordPanel, closeWordPanel, isPanelOpen, bindSpeech, celebrateGoal } from '../core/components.js';
 import { tokenize, quickTier } from '../shared/text.js';
 import { buildTimeline, positionAt, steadyPosition, wordIndexByChar, dedupeLines, speechEnd } from '../shared/sync.js';
 import { refreshStats } from '../app.js';
-import { readSourceCache, writeSourceCache } from '../source-cache.js';
-import { readerShell } from '../reader-shell.js';
-import { APP_CONFIG } from '../config.js';
-import { speak, stop as stopSpeech } from '../audio.js';
-import { attachGrammar } from '../grammar-mode.js';
+import { readSourceCache, writeSourceCache } from '../core/source-cache.js';
+import { readerShell } from '../reader/reader-shell.js';
+import { APP_CONFIG } from '../core/config.js';
+import { speak, stop as stopSpeech } from '../core/audio.js';
+import { attachGrammar } from '../grammar/grammar-mode.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

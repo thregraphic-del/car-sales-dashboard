@@ -1,5 +1,5 @@
 // Game: املأ الفراغ (Fill in the blank)
-import { esc, icon } from '../ui.js';
+import { esc, icon } from '../core/ui.js';
 import { blankable, distractors, choice } from './shared.js';
 
 export default {

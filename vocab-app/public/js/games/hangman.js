@@ -1,5 +1,5 @@
 // Game: خمّن الكلمة (Guess the word) — pick letters before 6 misses.
-import { esc } from '../ui.js';
+import { esc } from '../core/ui.js';
 import { letters, reveal } from './shared.js';
 
 export default {

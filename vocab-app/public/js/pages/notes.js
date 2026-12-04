@@ -1,11 +1,11 @@
 // 📒 «أفكار» — the summaries the learner kept from videos, with their own notes.
 // ✎ edit the note; type @ then a minute (e.g. @3 or @3:20) to pick the sentence said at that
 // moment and write about it (it is kept with the note and opens the video right there).
-import { api } from '../api.js';
-import { esc, icon, toast, emptyState } from '../ui.js';
-import { summaryHtml } from '../summary-view.js';
-import { openGptNote } from '../gpt-note.js';
-import { askChatGpt } from '../chatgpt-ask.js';
+import { api } from '../core/api.js';
+import { esc, icon, toast, emptyState } from '../core/ui.js';
+import { summaryHtml } from '../reader/summary-view.js';
+import { openGptNote } from '../reader/gpt-note.js';
+import { askChatGpt } from '../reader/chatgpt-ask.js';
 
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const TOKEN = /@(\d{1,3})(?::(\d{1,2}))?/g;

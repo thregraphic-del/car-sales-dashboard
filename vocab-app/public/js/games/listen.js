@@ -1,6 +1,6 @@
 // Game: استمع واختر (Listen & choose)
-import { speak } from '../audio.js';
-import { esc, icon } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, icon } from '../core/ui.js';
 import { distractors, choice } from './shared.js';
 
 export default {

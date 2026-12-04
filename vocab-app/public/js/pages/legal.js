@@ -1,6 +1,6 @@
 // 📜 السياسة والخصوصية والشروط — the owner writes them in the admin panel; this page only shows them.
-import { api } from '../api.js';
-import { esc, icon } from '../ui.js';
+import { api } from '../core/api.js';
+import { esc, icon } from '../core/ui.js';
 
 const body = (t) => (String(t || '').trim()
   ? String(t).trim().split(/\n\s*\n/).map((p) => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('')

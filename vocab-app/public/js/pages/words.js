@@ -1,11 +1,11 @@
 // كلماتي — everything saved, organised in learner-named groups.
-import { api } from '../api.js';
-import { state, loadGroups, grammarOn } from '../state.js';
-import { esc, icon, emptyState, toast, openModal, closeModal, num, levelChip } from '../ui.js';
-import { wordRowHtml, bindWordList, openWordCard, bindSpeech } from '../components.js';
-import { libTabs } from '../grammar-library.js';
-import { TYPES, GAME_ORDER } from '../quiz.js';
-import { filterBarHtml, filterBarClick, placeMenus, closeOnOutside, ytThumb, LEVELS, WHEN_OPTS } from '../filter-bar.js';
+import { api } from '../core/api.js';
+import { state, loadGroups, grammarOn } from '../core/state.js';
+import { esc, icon, emptyState, toast, openModal, closeModal, num, levelChip } from '../core/ui.js';
+import { wordRowHtml, bindWordList, openWordCard, bindSpeech } from '../core/components.js';
+import { libTabs } from '../grammar/grammar-library.js';
+import { TYPES, GAME_ORDER } from '../practice/quiz.js';
+import { filterBarHtml, filterBarClick, placeMenus, closeOnOutside, ytThumb, LEVELS, WHEN_OPTS } from '../practice/filter-bar.js';
 
 // ✅ states from the quiz answers (see answerState on the server)
 const FILTERS = [
@@ -18,7 +18,7 @@ const FILTERS = [
 
 export async function render(view, { params }) {
   // 📚 «القواعد» lives beside the words in the same library
-  if (params.tab === 'grammar' && grammarOn()) return (await import('../grammar-library.js')).render(view, { params });
+  if (params.tab === 'grammar' && grammarOn()) return (await import('../grammar/grammar-library.js')).render(view, { params });
   let [all] = await Promise.all([api.words(), loadGroups()]); // both at once
   const f = { filter: params.filter || 'all', group: params.group ? Number(params.group) : null, q: '', levels: [], when: params.when !== undefined ? params.when : (params.tab === 'practice' ? 'today' : ''), source: params.source ? Number(params.source) : null, sort: 'new', count: 0, view: 'list' };
   // switching between «الكلمات» and «تدرّب» keeps the same filters (the page is drawn again: they travel through the session)

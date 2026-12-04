@@ -1,5 +1,5 @@
 // Game: اختر المعنى (Choose the meaning)
-import { esc, icon } from '../ui.js';
+import { esc, icon } from '../core/ui.js';
 import { distractors, choice } from './shared.js';
 
 export default {

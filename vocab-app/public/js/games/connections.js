@@ -1,6 +1,6 @@
 // Game: روابط الكلمات (Word connections) — match words with meanings, 6 at a time.
-import { speak } from '../audio.js';
-import { esc, shuffle } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, shuffle } from '../core/ui.js';
 
 /** Match-the-pairs round over a set of words; resolves with Map(uv_id → correct). */
 function connectRound(stage, set) {

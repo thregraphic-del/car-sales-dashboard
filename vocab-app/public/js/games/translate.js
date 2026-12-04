@@ -1,5 +1,5 @@
 // Game: اكتبها بالإنجليزية (Translation)
-import { esc, termRegex, levelChip } from '../ui.js';
+import { esc, termRegex, levelChip } from '../core/ui.js';
 import { reveal } from './shared.js';
 
 export default {

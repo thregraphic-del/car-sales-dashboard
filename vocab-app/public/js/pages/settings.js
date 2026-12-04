@@ -1,12 +1,12 @@
-import { api } from '../api.js';
-import { state, grammarOn, applyGrammarMode } from '../state.js';
-import { esc, icon, toast, num, openModal, closeModal, applyTheme } from '../ui.js';
+import { api } from '../core/api.js';
+import { state, grammarOn, applyGrammarMode } from '../core/state.js';
+import { esc, icon, toast, num, openModal, closeModal, applyTheme } from '../core/ui.js';
 import { refreshStats } from '../app.js';
-import { readDataFiles, importSnapshot, countsOf, TABLES } from '../data-transfer.js';
-import { feedbackCardHtml, bindFeedbackCard } from '../feedback.js';
-import { costReportHtml, bindCostReport } from '../cost-report.js';
-import { bindTeamCard } from '../team.js';
-import { socialRowAll } from '../social.js';
+import { readDataFiles, importSnapshot, countsOf, TABLES } from '../settings/data-transfer.js';
+import { feedbackCardHtml, bindFeedbackCard } from '../help/feedback.js';
+import { costReportHtml, bindCostReport } from '../settings/cost-report.js';
+import { bindTeamCard } from '../settings/team.js';
+import { socialRowAll } from '../settings/social.js';
 
 // one icon family for the page: thin outline, same size (the section icons come from the shared set)
 const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

@@ -1,21 +1,21 @@
 // App shell: four everyday destinations + settings, and a tiny hash router.
-import { api, warm, seedList } from './api.js';
-import { state, loadGroups, applyGrammarMode } from './state.js';
-import { stop as stopAudio, speak } from './audio.js';
-import { closeWordPanel, openWordPanel } from './components.js';
-import { icon, $, closeModal, esc, openModal, toast, applyTheme, flameFull } from './ui.js';
-import { startIcons } from './emoji-icons.js';
+import { api, warm, seedList } from './core/api.js';
+import { state, loadGroups, applyGrammarMode } from './core/state.js';
+import { stop as stopAudio, speak } from './core/audio.js';
+import { closeWordPanel, openWordPanel } from './core/components.js';
+import { icon, $, closeModal, esc, openModal, toast, applyTheme, flameFull } from './core/ui.js';
+import { startIcons } from './core/emoji-icons.js';
 import { BUILD_ID } from './build-id.js';
-import { watchForUpdates } from './update-check.js';
-import { setPending, checkDouble, remindOnce } from './streak-rescue.js';
-import { openFeedback } from './feedback.js';
-import { goalText, noteActive, endSession } from './goal.js';
-import { startReminder } from './reminder.js';
-import { startTooltips } from './tooltips.js';
-import { startInfo } from './info.js';
-import './help-video.js';
-import './open-app.js';
-import { socialRow } from './social.js';
+import { watchForUpdates } from './core/update-check.js';
+import { setPending, checkDouble, remindOnce } from './habit/streak-rescue.js';
+import { openFeedback } from './help/feedback.js';
+import { goalText, noteActive, endSession } from './habit/goal.js';
+import { startReminder } from './habit/reminder.js';
+import { startTooltips } from './help/tooltips.js';
+import { startInfo } from './help/info.js';
+import './help/help-video.js';
+import './core/open-app.js';
+import { socialRow } from './settings/social.js';
 
 const NAV = [
   { path: '/', label: 'اليوم', icon: 'today', page: 'today', badge: true },
@@ -397,7 +397,7 @@ async function start(boot = null) {
     try { localStorage.setItem('lt.seen', '1'); } catch { /* ignore */ }
     state.config = config;
     state.user = state.config.user;
-    import('./tour.js').then((m) => m.syncTours(state.config.tours || [])).catch(() => {});
+    import('./help/tour.js').then((m) => m.syncTours(state.config.tours || [])).catch(() => {});
   } catch (err) {
     if (err.status === 401) return showAuth();
     $('#view').innerHTML = `<div class="card empty"><div class="icon">⚠️</div><h3>الخادم غير متاح</h3><p>${esc(err.message)}</p></div>`;
@@ -424,7 +424,7 @@ async function start(boot = null) {
     }, 30000);
     window.addEventListener('hashchange', route);
     setTimeout(loadCredits, 4000); // once per visit (owner only), after the page is up
-    if (state.config?.ai?.configured) import('./say-ar.js').then((m) => m.watchSayAr()).catch(() => {});
+    if (state.config?.ai?.configured) import('./reader/say-ar.js').then((m) => m.watchSayAr()).catch(() => {});
   }
   return route();
 }

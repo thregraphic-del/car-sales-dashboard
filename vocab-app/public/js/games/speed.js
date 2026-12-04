@@ -1,5 +1,5 @@
 // Game: تحدّي الدقيقة (60-second challenge) — a timed round, not per word.
-import { esc, shuffle } from '../ui.js';
+import { esc, shuffle } from '../core/ui.js';
 import { distractors , sayBtns } from './shared.js';
 
 /** 60-second challenge: as many meanings as possible; each word scored once. */

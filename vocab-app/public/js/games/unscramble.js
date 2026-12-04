@@ -1,5 +1,5 @@
 // Game: رتّب الحروف (Unscramble)
-import { esc, shuffle } from '../ui.js';
+import { esc, shuffle } from '../core/ui.js';
 import { letters, reveal } from './shared.js';
 
 export default {

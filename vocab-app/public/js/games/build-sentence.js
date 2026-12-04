@@ -1,6 +1,6 @@
 // Game: ركّب الجملة (Build the sentence)
-import { speak } from '../audio.js';
-import { esc, shuffle, highlight } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, shuffle, highlight } from '../core/ui.js';
 import { buildable, arabicFor } from './shared.js';
 import { sayBtns } from './shared.js';
 

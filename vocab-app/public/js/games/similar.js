@@ -1,9 +1,9 @@
 // Game: الكلمات المتشابهة (Look-alike words) — words that start or end the same,
 // or differ by a letter or two, shown together with the shared or different
 // part highlighted; then a "spot the difference" round.
-import { api } from '../api.js';
-import { speak } from '../audio.js';
-import { esc, shuffle } from '../ui.js';
+import { api } from '../core/api.js';
+import { speak } from '../core/audio.js';
+import { esc, shuffle } from '../core/ui.js';
 
 // Well-known confusing pairs, used when the learner's own words give too few groups.
 const CLASSIC = [

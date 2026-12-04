@@ -60,12 +60,23 @@ server/                 the API (Express 5, one Netlify Function)
   db/                   one DB API over Postgres (prod) / SQLite (local) / PGlite (tests): index.js + a driver each
 public/                 the frontend (static, no build step; ES modules; hash router)
   index.html            the app shell        admin.html  the owner's panel
-  js/app.js             boot (one /api/boot call + on-device snapshot), router, nav, global listeners
-  js/api.js             the ONLY place that calls the API (fetch wrapper, list cache, retries)
-  js/pages/*.js         one file per page: today, add, reader (the big one), words, practice, settings, subscription, notes…
-  js/games/*.js         one file per game (+ shared.js: choice(), distractors(), hints)
-  js/admin.js           the whole owner's panel (SPA: sections → tabs → views; charts are plain SVG)
-  js/shared/            code used by both server and browser (text.js: word matching, Arabic normalisation)
+  js/                   (entry files stay at the top: app.js boot, admin.js the panel, boot.js, build-id.js (written by the build))
+    app.js              boot (one /api/boot call + on-device snapshot), router, nav, global listeners
+    pages/              ONE FILE PER PAGE: today, add, reader (the big one), words, practice, settings, subscription, notes, login…
+    games/              one file per game (+ shared.js: choice(), distractors(), hints)
+    core/               infrastructure used everywhere: api.js (the ONLY place that calls the API), state, ui (helpers, modal, toast),
+                        config, components (word panel/cards), audio, source-cache (IndexedDB copy of clips), bg-jobs, update-check,
+                        open-app (YouTube/ChatGPT deep links), emoji-icons
+    add/                «أضف» page parts: add-extras, channel-fields, site-fields, packs-data, my-texts, my-videos
+    reader/             clip-page parts: reader-shell (instant skeleton), summary-view, gpt-note, chatgpt-ask, say-ar, story
+    grammar/            the grammar mode/library/practice/word helpers
+    practice/           quiz engine, flashcards, practice-builder, listen, twins, filter-bar
+    habit/              daily goal, reminder, streak rescue
+    help/               onboarding, guided tour, info button, tooltips, help video, feedback
+    settings/           team/contact, social links, cost report, data transfer (import/export)
+    shared/             code used by both server and browser (text.js: word matching, Arabic normalisation; grammar catalogs)
+    data/               bundled data files
+    admin.js            the whole owner's panel (SPA: sections → tabs → views; charts are plain SVG)
   css/app.css           the learner site's styles     css/admin.css  the panel's styles
 netlify/
   functions/api.mjs     wraps server/app.js as the single function (/api/*)
@@ -73,7 +84,7 @@ netlify/
   database/migrations/  Postgres migrations NNN_name/migration.sql   (see §6)
 scripts/                check.mjs (build check), seed.mjs, ui-smoke.mjs (Playwright layout test)
 test/*.test.js          node:test suites (≈ 320 tests), see §8
-docs/                   this guide + review checklist
+docs/                   this guide, the review checklist, and the assistant's history files (HANDOFF.md, PENDING.md = numbered change log, Arabic)
 ```
 
 ---
@@ -101,9 +112,9 @@ a service in `server/services/` → queries in `server/data/` → DB (`server/db
 | Add a clip (transcript, words, save) | `routes/sources.js`, `services/sources.js#analyzeYoutube`, `data/sources.js#saveSource` (bulk inserts), `lib/youtube.js` |
 | Progressive loading of a long clip | `data/sources.js#sourceView` (first part ≈ 3 min around the saved place, then chunks), `pages/reader.js` (`loadRest`, `mergeLines`, IndexedDB copy in `source-cache.js`) |
 | Translation (Arabic) | `services/sources.js#translateSource` (15-line steps; retries with half on slow AI), `pages/reader.js` (`translateOnce`, 3 parallel lanes, backoff) |
-| Word popup / meanings | `services/lookup.js`, `services/extractor.js#lookupWithAi`, `components.js` (panel) |
+| Word popup / meanings | `services/lookup.js`, `services/extractor.js#lookupWithAi`, `core/components.js` (panel) |
 | **Meaning quality guard** | `services/dictionary.js#ensureMeanings` + `extractor.js#meaningsWithAi`: each word's meanings are checked once (`vocabulary.meaning_checked`) and corrected. Triggered on click, clip open, «كلماتي», after saving. `lib/meaning-fixes.js` = hand-written exact meanings. |
-| Saved words, groups, practice | `data/words.js`, `data/learning.js` (`practiceSet`, `sourcePractice`), `pages/words.js`, `pages/practice.js`, `games/*` |
+| Saved words, groups, practice | `data/words.js`, `data/learning.js` (`practiceSet`, `sourcePractice`), `pages/words.js`, `pages/practice.js`, `games/*`, `practice/*` |
 | Daily goal / streak / plan | `data/goal.js`, `data/learning.js`, `pages/today.js` |
 | Subscriptions / watch limits / promo codes | `data/watch.js`, `data/promo.js`, `pages/subscription.js` |
 | Owner's messages to everyone | `data/notifications.js`, `routes/notices.js`, `routes/boot.js` (rides along), `app.js#showNotices`, panel «الرسائل» |
@@ -132,7 +143,7 @@ many small things: subscriptions `sub:<uid>`, watch seconds `watch:<uid>:<day>`,
 | I want to… | Edit |
 |---|---|
 | change text/layout of a page | `public/js/pages/<page>.js`, styles in `public/css/app.css` (append blocks; CSP forbids inline JS/handlers) |
-| add an API endpoint | route in `server/routes/<area>.js` → service → data function; call it only from `public/js/api.js` |
+| add an API endpoint | route in `server/routes/<area>.js` → service → data function; call it only from `public/js/core/api.js` |
 | add a game | new file in `public/js/games/` (copy `meaning.js`), register in `games/index.js` |
 | change an AI prompt | `server/services/extractor.js` (and **bump the task name suffix**) |
 | fix a small word's meaning for good | `server/lib/meaning-fixes.js` (applied once per deploy to existing rows) |
@@ -162,7 +173,7 @@ Any change to a page should also be looked at in a real browser (the layout is R
 - No inline JS in HTML (CSP). Events via `addEventListener`.
 - iOS Safari matters: never `preventDefault()` on `touchstart`/`pointerdown` of a button (it cancels the tap).
 - Cost awareness: each deploy and each AI call costs money; prefer work done once and saved (shared DB rows), never background polling.
-- The owner's changes are numbered in `PENDING.md` (history of every change, Arabic).
+- The owner's changes are numbered in `docs/PENDING.md` (history of every change, Arabic).
 
 ## 10. Known issues / review notes
 See `FOR_DEVELOPER.md` (dependency advisory, short passwords by product decision, default promo code, manual sales ledger, in-app messages only)

@@ -1,5 +1,5 @@
 // Game: تحدّي السياق (Context challenge)
-import { esc, highlight, termRegex } from '../ui.js';
+import { esc, highlight, termRegex } from '../core/ui.js';
 
 // the English sentence with the word replaced by a blank: ____
 const cloze = (sentence, term) => {

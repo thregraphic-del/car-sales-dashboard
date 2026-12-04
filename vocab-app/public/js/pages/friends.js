@@ -1,8 +1,8 @@
 // 👥 أصدقائي — share progress, add friends, weekly leaderboard, word challenges (each plays when they like).
-import { api } from '../api.js';
-import { state } from '../state.js';
-import { esc, toast, shuffle } from '../ui.js';
-import { speak } from '../audio.js';
+import { api } from '../core/api.js';
+import { state } from '../core/state.js';
+import { esc, toast, shuffle } from '../core/ui.js';
+import { speak } from '../core/audio.js';
 
 const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}.`;
 

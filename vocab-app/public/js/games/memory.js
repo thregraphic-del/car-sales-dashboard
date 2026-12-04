@@ -1,6 +1,6 @@
 // Game: لعبة الذاكرة (Memory) — flip two cards: an English word and its meaning.
-import { speak } from '../audio.js';
-import { esc, shuffle } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, shuffle } from '../core/ui.js';
 
 function memoryRound(stage, set) {
   return new Promise((resolve) => {

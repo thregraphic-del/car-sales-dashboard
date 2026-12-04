@@ -1,7 +1,7 @@
 // The practice builder's choices, run on made-up words (the same code the page runs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectWords, DEFAULTS, videoList } from '../public/js/practice-builder.js';
+import { selectWords, DEFAULTS, videoList } from '../public/js/practice/practice-builder.js';
 
 const NOW = new Date('2026-11-05T12:00:00Z').getTime();
 const DAY = 86400000;

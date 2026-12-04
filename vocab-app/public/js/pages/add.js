@@ -1,14 +1,14 @@
 // أضف — one box for everything: a YouTube link, a word list, notes or a text.
-import { bindMyVideos } from '../my-videos.js';
-import { bindMyTexts } from '../my-texts.js';
-import { api } from '../api.js';
-import { startJob } from '../bg-jobs.js';
-import { state, loadGroups } from '../state.js';
-import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal, closeModal } from '../ui.js';
-import { groupPickerHtml, bindGroupPicker } from '../components.js';
-import { pickBannerHtml, onPicked } from '../onboarding.js';
-import { bindAttach, packsHtml, bindPacks, suggestionsHtml, bindSuggestions, suggestWordsHtml, bindSuggestWords, channelsHtml, bindChannels, bindCurated, fieldsHtml, bindFields } from '../add-extras.js';
-import { openingShell } from '../reader-shell.js';
+import { bindMyVideos } from '../add/my-videos.js';
+import { bindMyTexts } from '../add/my-texts.js';
+import { api } from '../core/api.js';
+import { startJob } from '../core/bg-jobs.js';
+import { state, loadGroups } from '../core/state.js';
+import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal, closeModal } from '../core/ui.js';
+import { groupPickerHtml, bindGroupPicker } from '../core/components.js';
+import { pickBannerHtml, onPicked } from '../help/onboarding.js';
+import { bindAttach, packsHtml, bindPacks, suggestionsHtml, bindSuggestions, suggestWordsHtml, bindSuggestWords, channelsHtml, bindChannels, bindCurated, fieldsHtml, bindFields } from '../add/add-extras.js';
+import { openingShell } from '../reader/reader-shell.js';
 
 const ICO = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',

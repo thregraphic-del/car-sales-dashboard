@@ -11,7 +11,7 @@ import { httpError } from '../lib/errors.js';
 import { matchKey } from '../../public/js/shared/text.js';
 import { clearLearningData } from './demo.js';
 
-// Parents before children (the same order as public/js/data-transfer.js).
+// Parents before children (the same order as public/js/settings/data-transfer.js).
 export const TABLES = ['sources', 'transcript_lines', 'vocabulary', 'examples', 'occurrences', 'user_vocabulary', 'review_logs',
   'daily_plans', 'daily_plan_items', 'word_groups', 'word_group_items'];
 

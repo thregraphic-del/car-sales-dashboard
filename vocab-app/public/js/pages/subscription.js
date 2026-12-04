@@ -1,6 +1,6 @@
 // ⭐ «اشتراكي»: the plan, today's minutes, the 5-day trial and cancelling. The payment is not connected yet, so the trial button says so.
-import { api } from '../api.js';
-import { esc, icon, toast } from '../ui.js';
+import { api } from '../core/api.js';
+import { esc, icon, toast } from '../core/ui.js';
 
 const mins = (s) => Math.floor((Number(s) || 0) / 60);
 const dateTxt = (iso) => (iso ? new Date(iso).toLocaleDateString('ar-SA', { day: 'numeric', month: 'long', year: 'numeric' }) : '');

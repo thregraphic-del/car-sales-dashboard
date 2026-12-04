@@ -1,6 +1,6 @@
 // Game: اسمع وأكمل الجملة — hear a sentence, pick the missing word.
-import { speak } from '../audio.js';
-import { esc, icon } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, icon } from '../core/ui.js';
 import { blankable, distractors, choice } from './shared.js';
 
 export default {

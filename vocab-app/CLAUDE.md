@@ -12,7 +12,7 @@ The site runs on a credit-based Netlify plan. Running out of credits takes the w
 3. **Never add background work**: no scheduled functions, no polling loops, no timers that call
    the server repeatedly. Work happens only when the learner uses the page, and only once per item.
 4. **Batch deploys — 30 changes per deploy** (raised from 20 by the owner on 2026-11-16): the owner sends notes during the day. Do NOT deploy
-   them one by one: add each to `PENDING.md`, build it, and deploy only when the list reaches
+   them one by one: add each to `docs/PENDING.md`, build it, and deploy only when the list reaches
    30 changes (or the owner explicitly says «ارفع»). After a deploy, empty the list.
 5. **Before each change, report**: its estimated cost (credits, deploys, any running cost) and how
    many deploys are left (remaining credits ÷ 15, from the 🔔 credits bell or the owner's number),
@@ -25,4 +25,4 @@ The site runs on a credit-based Netlify plan. Running out of credits takes the w
    A fix is only «done» after it was seen working in a real browser (Playwright is installed), not just after the tests.
 
 ## Handoff
-`HANDOFF.md` = the full project summary (rules, stack, keys without values, pages, current batch). Read it first in a new chat.
+`docs/HANDOFF.md` = the full project summary (rules, stack, keys without values, pages, current batch). Read it first in a new chat.

@@ -1,9 +1,9 @@
 // A page of its own for the clip's settings (not a sheet over the clip): speed, font size, where the video sits,
 // two switches for practising, the word list, the time strip and the sentence times. Choices are kept on this
 // device and the clip picks them up when it opens again. Nothing here runs in the background.
-import { onboardingStep, finishOnboarding } from '../onboarding.js';
-import { startTour } from '../tour.js';
-import { icon, esc, toast } from '../ui.js';
+import { onboardingStep, finishOnboarding } from '../help/onboarding.js';
+import { startTour } from '../help/tour.js';
+import { icon, esc, toast } from '../core/ui.js';
 
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };

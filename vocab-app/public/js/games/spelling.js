@@ -1,6 +1,6 @@
 // Game: اكتب ما تسمع (Spelling)
-import { speak } from '../audio.js';
-import { esc, icon } from '../ui.js';
+import { speak } from '../core/audio.js';
+import { esc, icon } from '../core/ui.js';
 import { letters, reveal } from './shared.js';
 
 export default {

@@ -1,17 +1,17 @@
 // تدرّب — one place to practise. The system chooses the words (mistakes first,
 // then due, then difficult, then new); the learner just presses start.
 // After every round, missed words can be replayed immediately.
-import { api } from '../api.js';
-import { state, loadGroups, grammarOn } from '../state.js';
-import { esc, icon, emptyState } from '../ui.js';
-import { runQuiz, TYPES, canPlay, GAME_ORDER } from '../quiz.js';
-import { runFlashcards } from '../flashcards.js';
-import { runListening } from '../listen.js';
-import { runStory } from '../story.js';
+import { api } from '../core/api.js';
+import { state, loadGroups, grammarOn } from '../core/state.js';
+import { esc, icon, emptyState } from '../core/ui.js';
+import { runQuiz, TYPES, canPlay, GAME_ORDER } from '../practice/quiz.js';
+import { runFlashcards } from '../practice/flashcards.js';
+import { runListening } from '../practice/listen.js';
+import { runStory } from '../reader/story.js';
 import { refreshStats } from '../app.js';
-import { renderBuilder } from '../practice-builder.js';
-import { renderGrammarSection } from '../grammar-practice.js';
-import { runTwins } from '../twins.js';
+import { renderBuilder } from '../practice/practice-builder.js';
+import { renderGrammarSection } from '../grammar/grammar-practice.js';
+import { runTwins } from '../practice/twins.js';
 
 const twinsCard = () => `<a class="card tw-entry" href="#/practice?mode=twins"><span class="tw-entry-ic">${icon.search}</span><span><b>المتشابهة</b><small>كلمات متشابهة في النطق أو الكتابة — تعرّف عليها واختبر نفسك</small></span><span class="tw-entry-go" aria-hidden="true">‹</span></a>`;
 

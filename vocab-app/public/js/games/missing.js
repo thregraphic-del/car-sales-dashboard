@@ -1,5 +1,5 @@
 // Game: الحروف الناقصة (Missing letters) — fill the hidden letters of the word.
-import { esc, icon } from '../ui.js';
+import { esc, icon } from '../core/ui.js';
 import { letters, reveal } from './shared.js';
 
 export default {
