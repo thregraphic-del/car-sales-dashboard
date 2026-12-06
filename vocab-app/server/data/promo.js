@@ -12,10 +12,10 @@ async function savedList() {
   try { return JSON.parse(row?.value || '[]'); } catch { return []; }
 }
 
-/** The codes with how many times each was used. Until the owner adds one, the default «000» works. */
+/** The codes with how many times each was used. Until the owner adds one, only PROMO_CODE (if set in the host) works — there is no built-in default. */
 export async function listCodes() {
   let list = await savedList();
-  if (!list.length) list = [{ code: process.env.PROMO_CODE || '000', days: 30, limit: 0, per_account: 1, active: true }];
+  if (!list.length && process.env.PROMO_CODE) list = [{ code: process.env.PROMO_CODE, days: 30, limit: 0, per_account: 1, active: true }];
   const uses = await all("SELECT key FROM app_settings WHERE key LIKE 'promo-use:%'");
   const count = new Map();
   for (const { key } of uses) {

@@ -130,6 +130,8 @@ router.post('/email', wrap(async (req, res) => {
   // An email that belongs to another account: its password opens that account, and the words
   // of this one move to it. Without the password nothing changes.
   const e = String(req.body?.email || '').trim().toLowerCase();
+  // the owner's address is never taken here: this route does not confirm ownership of an email, and the owner role follows that email
+  if (e && e === auth.OWNER_EMAIL && req.user.role !== 'admin') throw httpError(403, 'هذا الإيميل غير متاح.');
   await releaseStalePending(e);
   const owner = e ? await get('SELECT value FROM app_settings WHERE key = ?', `email-user:${e}`) : null;
   const holder = owner?.value && Number(owner.value) !== req.user.id ? await get('SELECT username FROM users WHERE id = ?', Number(owner.value)) : null;
