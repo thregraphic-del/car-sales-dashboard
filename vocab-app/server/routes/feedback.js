@@ -5,6 +5,7 @@ import { wrap } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import { addFeedback, listFeedback } from '../data/feedback.js';
 import { sendMail, mailConfigured } from '../services/mail.js';
+import { OWNER_EMAIL } from '../services/auth.js';
 
 const router = Router();
 const recent = new Map(); // simple per-user rate limit
@@ -29,7 +30,7 @@ router.get('/', wrap(async (req) => ({
   items: await listFeedback(req.userId, { admin: req.user?.role === 'admin' || !config.auth.required }),
 })));
 
-/** 📩 A copy of each suggestion goes to the owner's inbox (GMAIL_USER). Never blocks or fails the request. */
+/** 📩 A copy of each suggestion goes to the owner's inbox (GMAIL_USER, else OWNER_EMAIL). Never blocks or fails the request. */
 async function emailOwner({ message, contact, page, user }) {
   if (!mailConfigured()) return;
   const who = user?.username || user?.name || (user?.id ? `#${user.id}` : 'زائر');
@@ -37,7 +38,7 @@ async function emailOwner({ message, contact, page, user }) {
   if (contact) lines.push(`للتواصل: ${contact}`);
   try {
     await Promise.race([
-      sendMail({ to: process.env.GMAIL_USER, subject: `💡 اقتراح من ${who}`, text: lines.join('\n') }),
+      sendMail({ to: process.env.GMAIL_USER || OWNER_EMAIL, subject: `💡 اقتراح من ${who}`, text: lines.join('\n') }),
       new Promise((_, no) => setTimeout(() => no(new Error('mail timeout')), 8000)),
     ]);
   } catch (e) {

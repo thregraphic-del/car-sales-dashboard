@@ -541,3 +541,4 @@ after a word's meaning closes, a clear «خدمة النصوص وصلت حدها
 
 | 296 | 🔒 Security: the settings route no longer lets a learner save the owner's email (it would have made them the owner); no built-in promo code «000» any more (only PROMO_CODE if set); `ws` advisory fixed (`npm audit fix`) | built (preview, not deployed) | in the batch | 0 |
 | 297 | 🔒 The sign-up code step no longer signs anyone in without a pending, correct code (a guest could open any account); a visitor can now enter the code (was «سجّل الدخول أولًا»); «حساب جديد» asks for the email once; 5 wrong tries / expiry keep the account unconfirmed («نسيت كلمة المرور» confirms it) | built (not deployed) | in the batch | 0 |
+| 298 | ✉️ Codes can be sent through Resend (`RESEND_API_KEY`) from `no-reply@thregoal.site` instead of the owner's Gmail | built (not deployed) | in the batch | 0 in code (Resend plan limits apply) |
