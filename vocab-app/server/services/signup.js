@@ -38,13 +38,16 @@ export async function isPendingVerify(userId) {
   return Boolean(await val(`verify:${userId}`));
 }
 
-/** True when the code is right (and clears the pending state). Five wrong tries cancel it. */
+/**
+ * True when the code is right (and clears the pending state). No pending code is NEVER a pass: this route signs the
+ * person in. After five wrong tries or 30 minutes the account stays unconfirmed (a password reset by email confirms it).
+ */
 export async function checkVerify(userId, code) {
   const raw = await val(`verify:${userId}`);
-  if (!raw) return true; // nothing pending
+  if (!raw) throw httpError(400, 'الكود غير صحيح.');
   const v = JSON.parse(raw);
-  if (Date.now() > v.exp) { await del(`verify:${userId}`); throw httpError(400, 'انتهت صلاحية الكود. اطلبي تسجيل جديد.'); }
-  if (v.tries >= 5) { await del(`verify:${userId}`); throw httpError(429, 'أخطأت كثير. سجّل من جديد.'); }
+  if (Date.now() > v.exp) throw httpError(400, 'انتهت صلاحية الكود. استخدم «نسيت كلمة المرور» عشان تدخل.');
+  if (v.tries >= 5) throw httpError(429, 'أخطأت كثير. استخدم «نسيت كلمة المرور» عشان تدخل.');
   if (v.h !== sha(`${userId}:${String(code || '').trim()}`)) {
     await set(`verify:${userId}`, JSON.stringify({ ...v, tries: v.tries + 1 }));
     throw httpError(400, 'الكود غير صحيح.');

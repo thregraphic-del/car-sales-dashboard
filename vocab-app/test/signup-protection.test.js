@@ -27,7 +27,7 @@ test('the confirmation code: right one passes; five wrong tries cancel it', asyn
   await run("INSERT INTO app_settings (key, value) VALUES ('verify:42', ?)", JSON.stringify({ h: sha('42:123456'), exp: Date.now() + 60000, tries: 0 }));
   await assert.rejects(() => checkVerify(42, '000000'), (e) => e.status === 400);
   assert.equal(await checkVerify(42, '123456'), true);
-  await assert.equal(await checkVerify(42, 'anything'), true, 'nothing pending any more');
+  await assert.rejects(() => checkVerify(42, 'anything'), (e) => e.status === 400, 'nothing pending is never a pass');
   await run("INSERT INTO app_settings (key, value) VALUES ('verify:43', ?)", JSON.stringify({ h: sha('43:654321'), exp: Date.now() + 60000, tries: 0 }));
   for (let i = 0; i < 5; i += 1) await assert.rejects(() => checkVerify(43, '000000'));
   await assert.rejects(() => checkVerify(43, '654321'), (e) => e.status === 429, 'cancelled after five wrong tries');

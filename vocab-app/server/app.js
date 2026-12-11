@@ -38,7 +38,7 @@ import teamRoutes from './routes/team.js';
 import twinsRoutes from './routes/twins.js';
 import adminRoutes from './routes/admin.js';
 
-const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/boot', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
+const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/boot', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/verify', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
 
 function readCookie(req, name) {
   const header = req.headers.cookie || '';

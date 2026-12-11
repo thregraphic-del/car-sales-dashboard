@@ -88,5 +88,6 @@ export async function resetWithCode(login, code, password) {
   const p = checkNewPassword(password);
   await setCredentials(user.id, user.username, await hashPassword(p));
   await del(`reset:${user.id}`);
+  await del(`verify:${user.id}`); // the emailed reset code proves the address: the account is confirmed
   return getUser(user.id);
 }
