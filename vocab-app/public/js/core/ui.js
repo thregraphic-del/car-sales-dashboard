@@ -192,6 +192,9 @@ export function openModal(html, { wide = false, onClose } = {}) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   box.innerHTML = `<button class="btn icon sm ghost modal-close" data-close aria-label="إغلاق">${icon.x}</button>${html}`;
+  // screen readers announce the window by its title
+  const title = box.querySelector('h1, h2, h3');
+  if (title) { title.id ||= 'modalTitle'; box.setAttribute('aria-labelledby', title.id); } else box.setAttribute('aria-label', 'نافذة');
   root.appendChild(box);
   requestAnimationFrame(() => root.classList.add('open'));
   const onKey = (e) => e.key === 'Escape' && closeModal();

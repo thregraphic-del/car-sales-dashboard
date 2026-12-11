@@ -202,7 +202,7 @@ export function startTour(kind = 'home', { onDone } = {}) {
   document.querySelector('.tour')?.remove();
   const root = document.createElement('div');
   root.className = 'tour';
-  root.innerHTML = '<div class="tour-spot"></div><div class="tour-card" role="dialog" aria-live="polite"></div>';
+  root.innerHTML = '<div class="tour-spot"></div><div class="tour-card" role="dialog" aria-label="جولة تعريفية" aria-live="polite"></div>';
   document.body.appendChild(root);
   const spot = root.querySelector('.tour-spot');
   const card = root.querySelector('.tour-card');

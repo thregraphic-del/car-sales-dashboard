@@ -31,5 +31,12 @@ if (process.env.NETLIFY) {
   const indexFile = path.join(root, 'public/index.html');
   fs.writeFileSync(indexFile, fs.readFileSync(indexFile, 'utf8').replace('/js/pages/today.js?v=dev', `/js/pages/today.js?v=${id}`));
   console.log(`build stamped ${id}`);
+  // smaller stylesheets on the live site (only here: on a computer this would overwrite the source files)
+  const { transform } = await import('esbuild');
+  for (const name of ['app.css', 'fonts.css', 'admin.css']) {
+    const file = path.join(root, 'public/css', name);
+    const { code } = await transform(fs.readFileSync(file, 'utf8'), { loader: 'css', minify: true });
+    fs.writeFileSync(file, code);
+  }
 }
 console.log('build check ok: API loads, no secrets in public/');
