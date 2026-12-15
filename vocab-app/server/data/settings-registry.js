@@ -22,6 +22,7 @@ export const REGISTRY = [
   { key: 'practice.size', group: 'learning', type: 'int', min: 5, max: 30, def: 15, label: 'عدد كلمات تمرين المقطع', help: 'كم كلمة تطلع في «تدرّب» آخر المقطع، وفي كل «كلمات أخرى».' },
   { key: 'clip.first_minutes', group: 'learning', type: 'int', min: 1, max: 10, def: 3, label: 'الجزء الأول من المقطع (دقائق)', help: 'يفتح المقطع بهذا الجزء بسرعة، والباقي يكمل بالخلفية.' },
   { key: 'finance.usd_to_sar', group: 'finance', type: 'num', min: 1, max: 10, def: 3.75, label: 'سعر الدولار بالريال', help: 'يُستخدم لتحويل تكلفة الذكاء الاصطناعي (بالدولار) لحساب الصافي التقريبي في لوحة المال.' },
+  { key: 'share.ios_shortcut_url', group: 'site', type: 'text', def: '', max: 300, label: 'رابط اختصار الآيفون (مشاركة من يوتيوب)', help: 'الصقي هنا رابط الاختصار (iCloud) بعد ما تسوينه مرة وحدة في تطبيق «الاختصارات». يظهر زر «أضف الاختصار» لمستخدمي الآيفون في صفحة «أضف».' },
   { key: 'site.maintenance', group: 'site', type: 'bool', def: false, label: 'وضع الصيانة', help: 'يوقف الموقع عن كل المستخدمين ويطلع لهم الرسالة تحت. أنتِ (المالك) تدخلين عادي.' },
   { key: 'site.maintenance_message', group: 'site', type: 'longtext', def: 'الموقع تحت صيانة قصيرة، نرجع لك بعد قليل.', max: 300, label: 'رسالة الصيانة', help: 'تطلع للمستخدمين لما يكون وضع الصيانة شغّال.' },
 ];
@@ -57,6 +58,7 @@ export function cleanValue(def, raw) {
   const t = String(raw ?? '').trim();
   if (t.length > (def.max || 200)) throw httpError(400, `«${def.label}»: النص طويل (الحد ${def.max || 200} حرف).`);
   if (def.key.startsWith('ai.model') && t && !/^[A-Za-z0-9._:/@+-]+$/.test(t)) throw httpError(400, 'اسم النموذج يحتوي حروفًا غير مسموحة.');
+  if (def.key === 'share.ios_shortcut_url' && t && !/^https:\/\/(www\.)?icloud\.com\/shortcuts\/[A-Za-z0-9]+\/?$/.test(t)) throw httpError(400, 'الصقي رابط الاختصار كما هو من «الاختصارات» (يبدأ بـ https://www.icloud.com/shortcuts/).');
   return t;
 }
 

@@ -84,3 +84,11 @@ test('customers: the sign-in name shown is the EMAIL (the username itself is a g
   assert.equal(detail.summary[0].value, 'owner.test@gmail.com');
   assert.ok((await call('GET', '/api/admin/metric/users')).body.tables[0].rows.some((r) => r[1] === 'owner.test@gmail.com'));
 });
+
+test('settings: the iPhone shortcut link must be a real iCloud shortcuts link, and the app gets it', async () => {
+  assert.equal((await call('PUT', '/api/admin/config', { key: 'share.ios_shortcut_url', value: 'https://evil.example/x' })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/config', { key: 'share.ios_shortcut_url', value: 'https://www.icloud.com/shortcuts/abc123def456' })).status, 200);
+  assert.equal((await call('GET', '/api/config')).body.limits.share_ios_url, 'https://www.icloud.com/shortcuts/abc123def456');
+  await call('DELETE', '/api/admin/config/share.ios_shortcut_url');
+  assert.equal((await call('GET', '/api/config')).body.limits.share_ios_url, '');
+});
