@@ -11,6 +11,7 @@ import { setPending, checkDouble, remindOnce } from './habit/streak-rescue.js';
 import { openFeedback } from './help/feedback.js';
 import { goalText, noteActive, endSession } from './habit/goal.js';
 import { startReminder } from './habit/reminder.js';
+import { youtubeUrlIn } from './shared/text.js';
 import { startTooltips } from './help/tooltips.js';
 import { startInfo } from './help/info.js';
 import './help/help-video.js';
@@ -313,6 +314,16 @@ async function showAuth(status) {
     },
   });
 }
+
+// 📤 «مشاركة»: a link shared to the site (the phone's Share sheet on Android after installing, or an iPhone Shortcut that opens
+// /share?url=…) lands on the add page with the link in the box, and the add page starts it at once.
+(() => {
+  if (!/^\/share\/?$/.test(location.pathname)) return;
+  const q = new URLSearchParams(location.search);
+  const link = youtubeUrlIn([q.get('url'), q.get('text'), q.get('title'), q.get('u')].filter(Boolean).join(' '))
+    || [q.get('url'), q.get('text'), q.get('u')].filter((x) => /^https?:\/\//i.test(String(x || '').trim())).map((x) => x.trim())[0] || '';
+  history.replaceState(null, '', `/${link ? `#/add?u=${encodeURIComponent(link)}` : '#/add'}`);
+})();
 
 // 🏁 opening the site lands on «اليوم» (today's progress); «أضف» is one tap away in the bar
 applyGrammarMode();

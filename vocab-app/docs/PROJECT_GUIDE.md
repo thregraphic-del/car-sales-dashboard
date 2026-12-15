@@ -117,6 +117,7 @@ a service in `server/services/` → queries in `server/data/` → DB (`server/db
 | Saved words, groups, practice | `data/words.js`, `data/learning.js` (`practiceSet`, `sourcePractice`), `pages/words.js`, `pages/practice.js`, `games/*`, `practice/*` |
 | Daily goal / streak / plan | `data/goal.js`, `data/learning.js`, `pages/today.js` |
 | Subscriptions / watch limits / promo codes | `data/watch.js`, `data/promo.js`, `pages/subscription.js` |
+| **Share a link to the site** | `public/manifest.json` (`share_target` → `/share`), `public/js/app.js` (the `/share` entry → `#/add?u=…`), `pages/add.js` (starts it at once; the «الصق وأضف مباشرة» button), `shared/text.js#youtubeUrlIn`. Android: appears in the Share sheet once the site is installed. iPhone: no Web Share Target, so an iOS Shortcut opens `/share?url=…`. |
 | Owner's messages to everyone | `data/notifications.js`, `routes/notices.js`, `routes/boot.js` (rides along), `app.js#showNotices`, panel «الرسائل» |
 | **Control panel** | `public/admin.html`, `public/js/admin.js`, `server/routes/admin.js` + `data/admin-metrics.js` (real numbers), `admin-tools.js` (customers, dictionary editor, status), `finance.js` (manual sales ledger) |
 | **Dynamic settings** | `data/settings-registry.js` (ONE list; the panel draws fields from it; saved in `app_settings` as `cfg:<key>`; applied in ≤ 20 s; audited) → `lib/overrides.js` → `config.js` |

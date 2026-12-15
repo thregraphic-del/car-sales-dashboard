@@ -173,3 +173,12 @@ export function lineAt(lines, t, lead = 0.3) {
   return found;
 }
 
+
+/**
+ * The first YouTube link inside a text (what a «share» sends: «Title https://youtu.be/…», or just the link) — or ''.
+ * Shared by the share entry (app.js) and the «الصق وأضف» button (pages/add.js).
+ */
+export function youtubeUrlIn(text) {
+  const m = String(text || '').match(/https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[).,;!?]+$/, '') : '';
+}
