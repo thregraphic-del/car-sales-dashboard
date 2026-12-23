@@ -7,6 +7,7 @@ import { feedbackCardHtml, bindFeedbackCard } from '../help/feedback.js';
 import { costReportHtml, bindCostReport } from '../settings/cost-report.js';
 import { bindTeamCard } from '../settings/team.js';
 import { socialRowAll } from '../settings/social.js';
+import { legalBody } from './legal.js';
 
 // one icon family for the page: thin outline, same size (the section icons come from the shared set)
 const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -125,9 +126,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       <details class="set-sec"><summary><span class="ss-i">${icon.star}</span><b>اشتراكي</b></summary><div class="ss-body">
         <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">${icon.star}</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
       </div></details>
-      <details class="set-sec"><summary><span class="ss-i">${icon.doc}</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
-        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">${icon.doc}</span><span><b>الشروط والسياسات</b><small>الأسعار والشروط والخصوصية والاسترجاع</small></span></button>
-      </div></details>
+      <details class="set-sec" id="legalSec"><summary><span class="ss-i">${icon.doc}</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body" id="legalList"><p class="muted small">جاري التحميل…</p></div></details>
       ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">${icon.trash}</span><b>حذف الحساب</b></summary><div class="ss-body stack">
         <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتب كلمة المرور واكتب «حذف» للتأكيد.</p>
         <input class="input en" id="delPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
@@ -253,7 +252,16 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
     } catch (err) { toast(err.message); }
     return undefined;
   });
-  $('#legalLink')?.addEventListener('click', () => { location.hash = '#/legal'; });
+  // the five pages (prices, terms, privacy, refund, contact): each is a row; tapping it opens its text right under it. Loaded once, when the section is opened.
+  $('#legalSec')?.addEventListener('toggle', async (e) => {
+    const box = $('#legalList');
+    if (!e.target.open || !box || box.dataset.ready) return;
+    try {
+      const { sections } = await api.legal();
+      box.dataset.ready = '1';
+      box.innerHTML = sections.map((x) => `<details class="legal-acc"><summary>${esc(x.title)}</summary><div class="legal-text">${legalBody(x.text)}</div></details>`).join('');
+    } catch (err) { box.innerHTML = `<p class="small muted">${esc(err.message)}</p>`; }
+  });
   $('#delAccount')?.addEventListener('click', async () => {
     if (!confirm('متأكد تحذف الحساب وكل بياناته نهائياً؟')) return;
     try {
