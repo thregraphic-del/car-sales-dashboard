@@ -126,7 +126,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
         <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">${icon.star}</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
       </div></details>
       <details class="set-sec"><summary><span class="ss-i">${icon.doc}</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body">
-        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">${icon.doc}</span><span><b>اقرأ السياسة والشروط</b><small>الخصوصية وشروط الاستخدام</small></span></button>
+        <button type="button" class="set-rowbtn" id="legalLink"><span class="ss-i sm">${icon.doc}</span><span><b>الشروط والسياسات</b><small>الأسعار والشروط والخصوصية والاسترجاع</small></span></button>
       </div></details>
       ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">${icon.trash}</span><b>حذف الحساب</b></summary><div class="ss-body stack">
         <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتب كلمة المرور واكتب «حذف» للتأكيد.</p>

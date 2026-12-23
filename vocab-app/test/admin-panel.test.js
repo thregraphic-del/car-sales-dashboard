@@ -92,3 +92,26 @@ test('settings: the iPhone shortcut link must be a real iCloud shortcuts link, a
   await call('DELETE', '/api/admin/config/share.ios_shortcut_url');
   assert.equal((await call('GET', '/api/config')).body.limits.share_ios_url, '');
 });
+
+test('policies: five pages with the default text for everyone; the owner edits one, the rest stay; empty = default again', async () => {
+  const keys = ['pricing', 'terms', 'privacy', 'refund', 'contact'];
+  let sec = (await call('GET', '/api/legal')).body.sections;
+  assert.deepEqual(sec.map((x) => x.key), keys);
+  assert.ok(sec.every((x) => x.title && x.text.length > 50), 'each page has a title and the default text');
+  assert.match(sec.find((x) => x.key === 'pricing').text, /٢٨ ريالًا/);
+  assert.match(sec.find((x) => x.key === 'contact').text, /thregoal1@gmail\.com/);
+  const refundDefault = sec.find((x) => x.key === 'refund').text;
+  // saving something else (e.g. the help video) must not freeze the defaults into the database
+  assert.equal((await call('PUT', '/api/admin/settings', { help_video: '' })).status, 200);
+  // edit one page only
+  assert.equal((await call('PUT', '/api/admin/settings', { legal: { terms: 'شروطي الجديدة' } })).status, 200);
+  sec = (await call('GET', '/api/legal')).body.sections;
+  assert.equal(sec.find((x) => x.key === 'terms').text, 'شروطي الجديدة');
+  assert.equal(sec.find((x) => x.key === 'refund').text, refundDefault);
+  // empty (or the same as the default) = back to the default text
+  await call('PUT', '/api/admin/settings', { legal: { terms: '   ' } });
+  assert.ok((await call('GET', '/api/legal')).body.sections.find((x) => x.key === 'terms').text.length > 500);
+  // the admin editor shows what visitors see (default text prefilled)
+  const s = (await call('GET', '/api/admin/settings')).body.settings;
+  assert.equal(s.legal.refund, refundDefault);
+});

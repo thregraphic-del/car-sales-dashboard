@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { all, get, run, insert } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { normPhone } from './users.js';
+import { LEGAL_KEYS, LEGAL_DEFAULTS } from './legal-defaults.js';
 
 const SETTINGS_KEY = 'team:settings';
 const nowIso = () => new Date().toISOString();
@@ -25,7 +26,8 @@ export async function getSettings() {
     min_payout: Number.isFinite(v.min_payout) ? v.min_payout : DEFAULTS.min_payout,
     contact: { ...DEFAULTS.contact, ...(v.contact || {}) },
     pricing: Array.isArray(v.pricing) ? v.pricing : [],
-    legal: { privacy: String(v.legal?.privacy || ''), terms: String(v.legal?.terms || '') },
+    // each page: what the owner saved, or the default text when she left it empty
+    legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, String(v.legal?.[k] || '').trim() ? String(v.legal[k]) : LEGAL_DEFAULTS[k]])),
     help_video: String(v.help_video || ''),
   };
 }
@@ -50,7 +52,15 @@ export async function saveSettings(patch = {}) {
     const u = String(patch.help_video || '').trim();
     cur.help_video = /^https:\/\/drive\.google\.com\/[^\s<>"']+$/.test(u) ? u.slice(0, 500) : '';
   }
-  if (patch.legal) cur.legal = { privacy: String(patch.legal.privacy || '').slice(0, 30000), terms: String(patch.legal.terms || '').slice(0, 30000) };
+  if (patch.legal && typeof patch.legal === 'object') {
+    // only the pages sent are changed; a page saved empty (or the same as the default) goes back to the default text
+    cur.legal = { ...cur.legal };
+    for (const k of LEGAL_KEYS) {
+      if (patch.legal[k] === undefined) continue;
+      const t = String(patch.legal[k] || '').replace(/\r/g, '').trim().slice(0, 30000);
+      cur.legal[k] = t === LEGAL_DEFAULTS[k] ? '' : t;
+    }
+  }
   if (patch.min_payout !== undefined) cur.min_payout = Math.max(1, Math.min(100000, Number(patch.min_payout) || DEFAULTS.min_payout));
   if (patch.contact) {
     const c = patch.contact;
@@ -71,8 +81,10 @@ export async function saveSettings(patch = {}) {
   if (Array.isArray(patch.pricing)) {
     cur.pricing = patch.pricing.slice(0, 12).map((p) => ({ name: clean(p.name, 40), price: Math.max(0, Number(p.price) || 0), period: clean(p.period, 20), note: clean(p.note, 120) })).filter((p) => p.name);
   }
+  // never freeze the default text into the database: a page equal to its default is stored empty
+  cur.legal = Object.fromEntries(LEGAL_KEYS.map((k) => [k, cur.legal[k] === LEGAL_DEFAULTS[k] ? '' : cur.legal[k]]));
   await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', SETTINGS_KEY, JSON.stringify(cur));
-  return cur;
+  return getSettings();
 }
 
 /** What every visitor may see: how to reach the owner. */

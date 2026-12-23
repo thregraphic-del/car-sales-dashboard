@@ -45,6 +45,7 @@ export async function render(view, { onDone, mode: initial, status: given }) {
         ${status.guest_allowed && !status.guest ? '<a class="link-btn" href="/" style="justify-self:start">أو جرّب الموقع بدون تسجيل ←</a>' : ''}
         ${status.guest ? '<a class="link-btn" href="/" style="justify-self:start">← رجوع للموقع (كضيف)</a>' : ''}
       </div>
+      <p class="legal-links"><a href="/legal.html?s=terms">الشروط والأحكام</a>·<a href="/legal.html?s=privacy">الخصوصية</a>·<a href="/legal.html?s=refund">الاسترجاع</a>·<a href="/legal.html?s=pricing">الأسعار</a>·<a href="/legal.html?s=contact">تواصل معنا</a></p>
     </div>`;
     const $ = (s) => view.querySelector(s);
     ($('#user') || $('#email')).focus();
