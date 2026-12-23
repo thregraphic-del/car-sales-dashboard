@@ -5,6 +5,8 @@ import { api } from '../core/api.js';
 import { startJob } from '../core/bg-jobs.js';
 import { state, loadGroups } from '../core/state.js';
 import { esc, icon, levelChip, thumbHtml, relDate, toast, fmtTime, $, openModal, closeModal } from '../core/ui.js';
+import { youtubeUrlIn } from '../shared/text.js';
+import { platform, isStandalone, canInstall, promptInstall } from '../core/install.js';
 import { groupPickerHtml, bindGroupPicker } from '../core/components.js';
 import { pickBannerHtml, onPicked } from '../help/onboarding.js';
 import { bindAttach, packsHtml, bindPacks, suggestionsHtml, bindSuggestions, suggestWordsHtml, bindSuggestWords, channelsHtml, bindChannels, bindCurated, fieldsHtml, bindFields } from '../add/add-extras.js';
@@ -54,6 +56,8 @@ export async function render(view, { params }) {
         <div class="add-ph" id="addPh" aria-hidden="true"><div class="ph-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="12" height="16" rx="3"/><path d="M9 5.5V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5v1M9.5 12h5M9.5 15.5h3"/></svg><span id="phTxt">الصق هنا</span></div>
           <div class="ph-rest"><div>رابط: يوتيوب، تيك توك، مقال</div><div>نص: فقرة، ملخص، حوار</div><label for="attachInput" id="attachBtn" class="ph-file" title="صورة لصفحة كلمات، PDF، Word أو ملف نصي">ملف: PDF, Word, صورة ${ICO.clip}</label></div></div>
       </div>
+      <div class="add-pasterow"><button type="button" class="btn add-paste" id="pasteGo" hidden>الصق وأضف مباشرة</button></div>
+      <div class="share-guide hidden" id="shareGuide"></div>
       <div class="ah-foot"><p class="ah-hint" id="hint">ما يهم التنسيق، إحنا نستخرجه تلقائيًا ✨</p>
         <div class="ah-actions"><button type="button" class="ah-clip" id="attachMenu" aria-label="استيراد ملف أو صورة" title="استيراد ملف أو صورة، أو التقاط صورة">${ICO.clip}</button>
           <button class="btn primary" id="go" disabled><span id="goLabel">استخرج</span>${ICO.arrow}</button></div></div>
@@ -192,6 +196,46 @@ export async function render(view, { params }) {
   });
   if (params.text) input.value = params.text;
   update();
+  // 📤 a link that came from «مشاركة» (or a Shortcut): it is already the learner's decision, so it starts at once
+  if (params.u) {
+    const link = youtubeUrlIn(params.u) || String(params.u).trim();
+    history.replaceState(null, '', '#/add'); // a refresh must not add it again
+    input.value = link;
+    update();
+    if (isYoutube(link) || isArticle(link)) setTimeout(() => { if (view.isConnected && !go.disabled) go.click(); }, 300);
+  }
+  // 📤 the easiest way to add a YouTube video: «مشاركة» inside YouTube. Android: install the site once; iPhone: add the owner's shortcut once.
+  (() => {
+    const box = $('#shareGuide', view);
+    let hidden = false; try { hidden = localStorage.getItem('share.guide.off') === '1'; } catch { /* no storage */ }
+    if (!box || hidden) return;
+    const os = platform();
+    const iosUrl = state.config?.limits?.share_ios_url || '';
+    const lines = [];
+    if (isStandalone()) lines.push('<b>من يوتيوب:</b> اضغط <b>مشاركة</b> ← اختر <b>3Goal</b> ويفتح الفيديو هنا ويبدأ.');
+    else if (os === 'android') lines.push('<b>أسهل طريقة:</b> ثبّت التطبيق مرة وحدة، وبعدها من يوتيوب: <b>مشاركة ← 3Goal</b>.', canInstall() ? '<button type="button" class="btn sm primary" id="sgInstall">ثبّت 3Goal الحين</button>' : '<span class="tiny muted">من قائمة المتصفح (⋮) اختر «تثبيت التطبيق».</span>');
+    else if (os === 'ios' && iosUrl) lines.push('<b>أسهل طريقة:</b> أضف الاختصار مرة وحدة، وبعدها من يوتيوب: <b>مشاركة ← 3Goal</b>.', `<a class="btn sm primary" id="sgIos" href="${esc(iosUrl)}" rel="noopener">أضف الاختصار</a>`);
+    else lines.push('<b>أسهل طريقة:</b> في يوتيوب اضغط <b>مشاركة ← نسخ الرابط</b>، ارجع هنا، واضغط <b>الصق وأضف مباشرة</b>.');
+    if (lines.length > 1 || isStandalone()) lines.push('<span class="tiny muted">أو: انسخ الرابط وارجع هنا واضغط «الصق وأضف مباشرة».</span>');
+    box.innerHTML = `<button type="button" class="sg-x" id="sgX" aria-label="إخفاء">✕</button>${lines.map((l) => `<p>${l}</p>`).join('')}`;
+    box.classList.remove('hidden');
+    $('#sgX', view)?.addEventListener('click', () => { box.classList.add('hidden'); try { localStorage.setItem('share.guide.off', '1'); } catch { /* ignore */ } });
+    $('#sgInstall', view)?.addEventListener('click', async (e) => { const ok = await promptInstall(); if (ok) toast('تم التثبيت ✓ — من يوتيوب: مشاركة ← 3Goal'); else e.target.remove(); });
+  })();
+  // 📋 one tap instead of «hold, then paste»: read the copied link and start it
+  const pasteBtn = $('#pasteGo', view);
+  if (pasteBtn && navigator.clipboard?.readText) {
+    pasteBtn.hidden = false;
+    pasteBtn.addEventListener('click', async () => {
+      let t = '';
+      try { t = await navigator.clipboard.readText(); } catch { toast('الجوال ما سمح بقراءة المنسوخ. المس الخانة والصق.'); input.focus(); return; }
+      const link = youtubeUrlIn(t) || (isArticle(t.trim()) ? t.trim() : '');
+      if (!link) { toast('ما لقينا رابط في المنسوخ. انسخ رابط الفيديو من يوتيوب أول.'); return; }
+      input.value = link;
+      update();
+      go.click();
+    });
+  }
   bindAttach(view, { input, go, status });
   // 📎 beside «استخرج»: import a file or a photo, or take a picture
   $('#attachMenu', view)?.addEventListener('click', () => {
