@@ -38,3 +38,29 @@ test('translateSource: a slow answer is retried with half of the batch', async (
     delete process.env.OPENROUTER_API_KEY;
   }
 });
+
+test('translateSource: a busy AI (rate limit) is a passing problem — it says how long to wait, and the clip is not marked failed', async () => {
+  const realFetch = globalThis.fetch;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('/chat/completions')) return realFetch(url, init);
+    return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const u = (await dbi.get('SELECT id FROM users LIMIT 1')).id;
+    const { saveSource } = await import('../server/data/sources.js');
+    const lines = Array.from({ length: 20 }, (_, i) => ({ idx: i, start: i * 3, text: `Another sentence number ${i} of the clip.` }));
+    const id = await saveSource({ kind: 'youtube', youtube_id: 'RRRRRRRRRRR', title: 'R', extractor: 'dictionary' }, lines, [], u);
+    const { translateSource } = await import('../server/services/sources.js');
+    const first = await translateSource(id, u, 0);
+    assert.ok(first.ai_error, 'the error is reported');
+    assert.ok(first.retry_after_s > 0, `the page is told how long to wait (${first.retry_after_s})`);
+    assert.notEqual((await dbi.get('SELECT translation_status AS s FROM sources WHERE id = ?', id)).s, 'failed', 'not marked failed');
+    // while AI is paused after that, the next ask answers at once with the remaining wait
+    const second = await translateSource(id, u, 0);
+    assert.ok(second.retry_after_s > 0 && second.retry_after_s <= 60);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});

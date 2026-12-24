@@ -28,5 +28,8 @@ test('reader: a translation step where «the AI did not answer» is asked again,
   assert.ok(at > 0);
   const body = src.slice(at, at + 900);
   assert.match(body, /r\.complete && r\.ai_error/, 'an AI error inside a «complete» answer is retried');
-  assert.match(body, /sleep\(Math\.min\(30000/, 'with a growing pause');
+  assert.match(body, /Math\.min\(30000, 2500/, 'with a growing pause');
+  assert.match(body, /retry_after_s/, 'and waits as long as the server says AI will be busy');
+  // it also starts again whenever the learner reaches lines that are still missing, so it never stays stuck
+  assert.match(src, /resumeTranslationNear\(lineId\)/, 'resumes near the playhead');
 });

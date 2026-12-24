@@ -1671,13 +1671,15 @@ export async function render(view, { segments, params }) {
   const translateOnce = async (from) => {
     let r;
     for (let t = 0; ; t++) {
+      let wait = Math.min(30000, 2500 * 2 ** t);
       try {
         r = await api.translateStep(id, from);
-        if (!(r.complete && r.ai_error && untranslated() > 0) || t >= 5 || !alive) break;
+        if (!(r.complete && r.ai_error && untranslated() > 0) || t >= 8 || !alive) break;
+        if (r.retry_after_s) wait = Math.min(60000, r.retry_after_s * 1000 + 500); // the server says how long AI will be busy: wait exactly that
       } catch (err) {
-        if (t >= 5 || !alive || (err.status && err.status < 500)) throw err;
+        if (t >= 8 || !alive || (err.status && err.status < 500)) throw err;
       }
-      await sleep(Math.min(30000, 2500 * 2 ** t));
+      await sleep(wait);
     }
     for (const { id: lineId, ar, en } of r.lines || []) {
       const line = data.lines.find((l) => l.id === lineId);
@@ -1692,6 +1694,16 @@ export async function render(view, { segments, params }) {
   };
   // the translation is made in THREE lanes at once, starting at the learner's place and 60 / 120 lines after it, so the first
   // minutes appear almost at once and the whole clip is ready in a third of the time (the same AI work, side by side)
+  // …and it never stays stuck: whenever the learner moves to a line with untranslated lines just ahead of it, the translation starts again
+  // (at most once every 15 s, and only while the learner is reading — nothing runs in the background)
+  let lastTrTry = 0;
+  const resumeTranslationNear = (lineId) => {
+    if (!showAr || translating || document.hidden || Date.now() - lastTrTry < 15000) return;
+    const at = data.lines.find((l) => l.id === lineId)?.idx;
+    if (at == null || !data.lines.some((l) => l.idx >= at && l.idx <= at + 25 && !l.text_ar)) return;
+    lastTrTry = Date.now();
+    ensureTranslation();
+  };
   const EXTRA_LANES = [60, 120, 180].slice(0, Math.max(0, (state.config?.limits?.translate_lanes ?? 3) - 1)); // «ai.translate_lanes» in the control panel
   const laneFrom = async (start) => {
     let cursor = start;
@@ -1968,6 +1980,7 @@ export async function render(view, { segments, params }) {
     linesEl.querySelectorAll('.w-now, .w-said').forEach((w) => w.classList.remove('w-now', 'w-said'));
     currentId = lineId;
     currentWord = -1;
+    resumeTranslationNear(lineId);
     grammar?.near(lineId);
     const el = lineId != null && linesEl.querySelector(`.line[data-id="${lineId}"]`);
     if (!el) return;

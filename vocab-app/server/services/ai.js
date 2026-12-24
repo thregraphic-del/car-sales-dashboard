@@ -39,6 +39,8 @@ function withinBudget() {
   calls.push(now);
   return true;
 }
+/** How many seconds AI stays paused (a short wait after a busy/slow/failed answer); 0 when it is not paused. */
+export const pauseLeftSeconds = () => Math.max(0, Math.ceil((pausedUntil - Date.now()) / 1000));
 /** Configured and not temporarily paused after a failure. */
 export const aiAvailable = () => aiConfigured() && Date.now() >= pausedUntil && !config.ai.paused;
 

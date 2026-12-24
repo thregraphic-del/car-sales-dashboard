@@ -15,7 +15,7 @@ import { parseYoutubeId, getVideoWithTranscript, getVideoMeta, parsePastedTransc
 import { readArticle } from '../lib/article.js';
 import { extractVocabulary, extractChunkWithAi, toSentences, translateWithAi, translateToEnglishWithAi, suspiciousTranslations, alignWithAi, ExtractionError } from './extractor.js';
 import { chunkRanges, batchRanges } from '../lib/align.js';
-import { aiConfigured, aiAvailable, AiError, OFFLINE_MESSAGE, unavailableMessage } from './ai.js';
+import { aiConfigured, aiAvailable, AiError, OFFLINE_MESSAGE, unavailableMessage, pauseLeftSeconds } from './ai.js';
 import * as sources from '../data/sources.js';
 
 const REFINE_CHUNK = 25;
@@ -365,7 +365,8 @@ export async function translateSource(sourceId, userId, from = 0) {
     await sources.setTranslationStatus(sourceId, 'unavailable');
     return { complete: true, ...before, status: 'unavailable', ai_error: OFFLINE_MESSAGE };
   }
-  if (!aiAvailable()) return { complete: true, ...before, status: src.translation_status, ai_error: unavailableMessage() };
+  // AI is only paused for a short while (busy / slow / a hiccup): say how long, so the page waits that long and asks again instead of giving up
+  if (!aiAvailable()) return { complete: true, ...before, status: src.translation_status, ai_error: unavailableMessage(), retry_after_s: Math.min(60, pauseLeftSeconds()) };
   let batch = await sources.untranslatedLines(sourceId, config.ai.translateBatch, from);
   let map;
   try {
@@ -379,6 +380,8 @@ export async function translateSource(sourceId, userId, from = 0) {
     }
   } catch (err) {
     if (!(err instanceof AiError)) throw err;
+    // busy / slow / bad gateway: a passing problem, not a failed clip — the page asks again in a few seconds
+    if ([429, 502, 503, 504].includes(err.status)) return { complete: true, ...before, status: src.translation_status, ai_error: err.message, retry_after_s: Math.min(60, Math.max(8, pauseLeftSeconds())) };
     await sources.setTranslationStatus(sourceId, 'failed');
     return { complete: true, ...before, status: 'failed', ai_error: err.message };
   }

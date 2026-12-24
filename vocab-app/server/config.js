@@ -53,11 +53,11 @@ export const config = {
     timeoutMs: int('AI_TIMEOUT_MS', process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME ? 25000 : 45000),
     get translateBatch() { return ov('ai.translate_batch', int('AI_TRANSLATE_BATCH', 15)); },
     enhanceBatch: int('AI_ENHANCE_BATCH', 40),
-    pauseAfterNetworkErrorMs: 2 * 60 * 1000,
-    pauseAfterAuthErrorMs: 10 * 60 * 1000,
+    pauseAfterNetworkErrorMs: 45 * 1000,
+    pauseAfterAuthErrorMs: 3 * 60 * 1000, // a wrong key or no credit: short, so a top-up works again within minutes
     pauseAfterRateLimitMs: 30 * 1000,
-    pauseAfterServerErrorMs: 60 * 1000,
-    maxCallsPerMinute: int('AI_MAX_CALLS_PER_MINUTE', 30),
+    pauseAfterServerErrorMs: 20 * 1000,
+    maxCallsPerMinute: int('AI_MAX_CALLS_PER_MINUTE', 60), // translation runs in 3 lanes at once, plus word checks: 30 was reached in normal use
     // Cost control: AI requests per learner per day (answers from the cache are free).
     get dailyLimitPerUser() { return ov('ai.daily_limit', int('AI_DAILY_LIMIT_PER_USER', 100)); }, // 100 commands a day per learner; word meanings are not counted
     // Longest text the learner can select for "explain with AI".
