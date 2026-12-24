@@ -7,6 +7,13 @@ import { listPayouts } from './team.js';
 import { ledgerSummary } from './finance.js';
 import { emailMap, emailFor } from './admin-tools.js';
 
+/** How a customer is shown in the panel's lists: the email first (it is the sign-in name), else the name, else the username. */
+const who = (emails, u) => emailFor(emails, u) || u.name || u.username || `#${u.id}`;
+async function labelMap(sql) {
+  const emails = await emailMap();
+  return new Map((await all(sql)).map((u) => [u.id, who(emails, u)]));
+}
+
 const toInt = (v) => Number(v) || 0;
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const dayStr = (d) => d.toISOString().slice(0, 10);
@@ -103,7 +110,7 @@ export async function overview() {
   const watchMin = watch.reduce((n, r) => n + r.min, 0);
   const subs = (await subscriptions()).filter((s) => s.active);
   const fin = await finance();
-  const names = new Map((await all("SELECT id, name, username FROM users WHERE role <> 'guest'")).map((u) => [u.id, u.name || u.username || `#${u.id}`]));
+  const names = await labelMap("SELECT id, name, username FROM users WHERE role <> 'guest'");
   const stats = await all("SELECT user_id, COUNT(*) AS words FROM user_vocabulary WHERE state = 'saved' GROUP BY user_id");
   const wordsOf = new Map(stats.map((r) => [r.user_id, toInt(r.words)]));
   const accRows = await all('SELECT user_id, COUNT(*) AS n, SUM(correct) AS ok FROM review_logs WHERE substr(created_at, 1, 10) >= ? GROUP BY user_id', from30);
@@ -164,7 +171,7 @@ export async function metric(name) {
     for (const r of g) { const e = byDay.get(r.day) || { n: 0, hit: 0 }; e.n += 1; if (r.hit) e.hit += 1; byDay.set(r.day, e); }
     const per = new Map();
     for (const r of g) { const e = per.get(r.user_id) || { n: 0, hit: 0 }; e.n += 1; if (r.hit) e.hit += 1; per.set(r.user_id, e); }
-    const names = new Map((await all('SELECT id, name, username FROM users')).map((u) => [u.id, u.name || u.username || `#${u.id}`]));
+    const names = await labelMap('SELECT id, name, username FROM users');
     return {
       title: 'تحقيق الهدف اليومي',
       summary: [{ label: 'أيام نشاط', value: g.length }, { label: 'حققوا الهدف', value: g.filter((x) => x.hit).length }, { label: 'المعدل', value: `${pct(g.filter((x) => x.hit).length, g.length)}٪` }],
@@ -211,6 +218,7 @@ export async function metric(name) {
   }
   if (name === 'words') {
     const lv = await all("SELECT v.level AS level, COUNT(*) AS n FROM user_vocabulary uv JOIN vocabulary v ON v.id = uv.vocabulary_id WHERE uv.state = 'saved' GROUP BY v.level");
+    const emails = await emailMap();
     const per = await all("SELECT u.id, u.name, u.username, COUNT(*) AS n FROM user_vocabulary uv JOIN users u ON u.id = uv.user_id WHERE uv.state = 'saved' AND u.role <> 'guest' GROUP BY u.id, u.name, u.username ORDER BY n DESC LIMIT 30");
     const byDay = countBy(await all("SELECT substr(saved_at, 1, 10) AS d FROM user_vocabulary WHERE state = 'saved' AND substr(saved_at, 1, 10) >= ?", from30), 'd');
     const total = lv.reduce((n, r) => n + toInt(r.n), 0);
@@ -218,14 +226,14 @@ export async function metric(name) {
       title: 'الكلمات المحفوظة',
       summary: [{ label: 'إجمالي المحفوظ', value: total }, { label: 'كلمات فريدة متابَعة', value: toInt((await get("SELECT COUNT(DISTINCT vocabulary_id) AS c FROM user_vocabulary WHERE state = 'saved'")).c) }],
       charts: [{ kind: 'bars', title: 'كلمات محفوظة يوميًا', points: days.map((d) => ({ x: shortDay(d), y: byDay.get(d) || 0 })) }, { kind: 'donut', title: 'حسب المستوى', slices: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((l) => ({ label: l, value: toInt(lv.find((x) => x.level === l)?.n) })) }],
-      tables: [{ title: 'الأكثر حفظًا', columns: ['العميل', 'الكلمات'], rows: per.map((r) => [{ text: r.name || r.username || `#${r.id}`, user: r.id }, toInt(r.n)]) }],
+      tables: [{ title: 'الأكثر حفظًا', columns: ['العميل', 'الكلمات'], rows: per.map((r) => [{ text: who(emails, r), user: r.id }, toInt(r.n)]) }],
     };
   }
   if (name === 'watch') {
     const w = await watchRows(from30);
     const by = new Map(); for (const r of w) by.set(r.day, (by.get(r.day) || 0) + r.min);
     const per = new Map(); for (const r of w) per.set(r.user_id, (per.get(r.user_id) || 0) + r.min);
-    const names = new Map((await all('SELECT id, name, username FROM users')).map((u) => [u.id, u.name || u.username || `#${u.id}`]));
+    const names = await labelMap('SELECT id, name, username FROM users');
     return {
       title: 'دقائق المشاهدة',
       summary: [{ label: 'إجمالي آخر ٣٠ يوم (دقيقة)', value: Math.round(w.reduce((n, r) => n + r.min, 0)) }, { label: 'مشاهدون', value: per.size }],
@@ -235,7 +243,7 @@ export async function metric(name) {
   }
   if (name === 'subscribers') {
     const subs = await subscriptions();
-    const names = new Map((await all('SELECT id, name, username FROM users')).map((u) => [u.id, u.name || u.username || `#${u.id}`]));
+    const names = await labelMap('SELECT id, name, username FROM users');
     return {
       title: 'المشتركون',
       summary: [{ label: 'مشتركون الآن', value: subs.filter((s) => s.active).length }, { label: 'تجريبي', value: subs.filter((s) => s.active && s.trial).length }, { label: 'منتهٍ أو ملغى', value: subs.filter((s) => !s.active).length }],

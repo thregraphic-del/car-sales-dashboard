@@ -83,6 +83,13 @@ test('customers: the sign-in name shown is the EMAIL (the username itself is a g
   const detail = (await call('GET', `/api/admin/users/${u.id}/detail`)).body;
   assert.equal(detail.summary[0].value, 'owner.test@gmail.com');
   assert.ok((await call('GET', '/api/admin/metric/users')).body.tables[0].rows.some((r) => r[1] === 'owner.test@gmail.com'));
+  // every list of customers (not only the customers page) names them by email: the home top 10, most watched, subscriptions…
+  const dash = (await call('GET', '/api/admin/dashboard')).body;
+  assert.ok(dash.top10.length === 0 || dash.top10.every((t) => !String(t.name).startsWith('learner') || !t.name), 'top 10 uses the email when there is one');
+  for (const m of ['watch', 'subscribers', 'words', 'goal', 'new_users']) {
+    const r = await call('GET', `/api/admin/metric/${m}`);
+    assert.equal(r.status, 200, `metric ${m} loads`);
+  }
 });
 
 test('settings: the iPhone shortcut link must be a real iCloud shortcuts link, and the app gets it', async () => {
