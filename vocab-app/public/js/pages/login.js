@@ -30,11 +30,10 @@ export async function render(view, { onDone, mode: initial, status: given }) {
           ? `<p class="small ink-2">هذا أول حساب في الموقع، وسيكون حساب <b>المسؤول</b>. بعده يستطيع كل شخص إنشاء حسابه الخاص، ولكل حساب كلماته وتقدّمه المنفصل تمامًا.</p>
              ${needCode ? '<p class="tiny muted">تجد رمز الإعداد في حسابك على Netlify: المشروع ← Project configuration ← Environment variables ← <span class="en-inline">SETUP_CODE</span>.</p>' : ''}`
           : reg
-            ? '<p class="small ink-2">لكل حساب كلماته ومجموعاته وتقدّمه الخاص — لا يراها غيرك.</p>'
+            ? ''
             : '<p class="small ink-2">ادخل وكمّل من وين ما وقفت.</p>'}
         <form id="authForm" autocomplete="on">
           ${reg && needCode ? `<label class="field">${first ? 'رمز الإعداد' : 'رمز الدعوة'}<input class="input en" id="code" autocomplete="one-time-code" required></label>` : ''}
-          ${reg && !first ? `<label class="field">كود فريق أو صديق <span class="tiny muted">(اختياري)</span><input class="input en" id="refcode" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABC" value="${esc(refCode())}"></label>` : ''}
           ${reg ? '<label class="field">الإيميل <span class="tiny muted">(مهم: بدونه ما تقدر تسترجع حسابك إذا نسيت كلمة المرور)</span><input class="input en" id="email" type="email" autocomplete="email" required maxlength="200"></label>' : ''}
           ${reg ? '' : '<label class="field">الإيميل<input class="input en" id="user" type="email" autocomplete="email" required maxlength="200"></label>'}
           <label class="field">كلمة المرور<span class="pw-wrap"><input class="input en" id="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? 'minlength="4" maxlength="7"' : ''} required><button type="button" class="pw-eye" id="pwEye" aria-label="إظهار كلمة المرور">👁</button></span></label>
@@ -44,11 +43,18 @@ export async function render(view, { onDone, mode: initial, status: given }) {
         ${reg ? '' : '<button type="button" class="link-btn" id="forgot" style="justify-self:start">نسيت كلمة المرور؟</button>'}
         ${status.guest_allowed && !status.guest ? '<a class="link-btn" href="/" style="justify-self:start">أو جرّب الموقع بدون تسجيل ←</a>' : ''}
         ${status.guest ? '<a class="link-btn" href="/" style="justify-self:start">← رجوع للموقع (كضيف)</a>' : ''}
+        ${reg && !first ? `<div class="refbox"><button type="button" class="ref-toggle" id="refToggle" aria-expanded="false"><span aria-hidden="true">🎟</span> عندك كود؟</button>
+          <label class="field hidden" id="refRow"><span class="tiny muted">كود فريق أو صديق (اختياري)</span><input class="input en" id="refcode" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABC" value="${esc(refCode())}"></label></div>` : ''}
       </div>
       <p class="legal-links"><a href="/legal.html?s=terms">الشروط والأحكام</a>·<a href="/legal.html?s=privacy">الخصوصية</a>·<a href="/legal.html?s=refund">الاسترجاع</a>·<a href="/legal.html?s=pricing">الأسعار</a>·<a href="/legal.html?s=contact">تواصل معنا</a></p>
     </div>`;
     const $ = (s) => view.querySelector(s);
     ($('#user') || $('#email')).focus();
+    $('#refToggle')?.addEventListener('click', (e) => {
+      const row = $('#refRow'); row.classList.toggle('hidden');
+      e.currentTarget.setAttribute('aria-expanded', String(!row.classList.contains('hidden')));
+      if (!row.classList.contains('hidden')) $('#refcode').focus();
+    });
     $('#pwEye')?.addEventListener('click', () => { const p = $('#pass'); p.type = p.type === 'password' ? 'text' : 'password'; });
     view.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
       mode = b.dataset.mode;

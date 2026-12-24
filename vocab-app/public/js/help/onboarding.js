@@ -26,7 +26,7 @@ const PRACTICE = [10, 20, 30, 50];
 
 /** Call when the home page opens: true when the new-account guide took over. */
 export function maybeOnboard() {
-  if (isDone()) return false;
+  if (isDone() || state.user?.guest) return false; // a guest lands on the normal home page (not sent to «أضف»)
   if ((state.stats?.total || 0) > 0 || get()) { if ((state.stats?.total || 0) > 0) finishOnboarding(); return false; }
   goalScreen();
   return true;

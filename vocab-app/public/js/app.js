@@ -198,7 +198,6 @@ async function route() {
       return;
     }
     if (typeof out === 'function') cleanup = out;
-    guestReminder(base);
     guestBanner();
     if (!params.t && !params.line) window.scrollTo({ top: 0 });
   } catch (err) {
@@ -267,13 +266,17 @@ function askToRegister(text) {
   return box;
 }
 
-/** A gentle reminder for guests, at most once per visit, after they have used the site a bit. */
 /** 🔔 a guest's words live on this device only: a clear banner on every page until the learner signs in */
 function guestBanner() {
   const on = Boolean(state.user?.guest && state.config?.auth?.required);
   let bar = document.getElementById('guestBar');
   if (!on) { bar?.remove(); return; }
   if (bar) return;
+  // the guest explores the normal site in peace: the sign-in reminder comes only after 2 minutes of the visit
+  let t0 = Date.now();
+  try { t0 = Number(sessionStorage.getItem('guest.t0')) || t0; sessionStorage.setItem('guest.t0', String(t0)); } catch { /* storage off */ }
+  const left = 120000 - (Date.now() - t0);
+  if (left > 0) { if (!guestBanner.timer) guestBanner.timer = setTimeout(() => { guestBanner.timer = 0; guestBanner(); }, left + 50); return; }
   bar = document.createElement('div');
   bar.id = 'guestBar';
   bar.className = 'guest-bar';
@@ -282,22 +285,6 @@ function guestBanner() {
   document.body.prepend(bar);
 }
 
-function guestReminder(base) {
-  if (!state.user?.guest || !['/words', '/practice', '/source'].includes(base)) return;
-  try {
-    if (sessionStorage.getItem('guest.reminded')) return;
-    sessionStorage.setItem('guest.reminded', '1');
-  } catch { return; }
-  setTimeout(() => {
-    if (!state.user?.guest || document.querySelector('.modal')) return;
-    const n = document.createElement('div');
-    n.className = 'guest-toast';
-    n.innerHTML = '<span>💾 كلماتك محفوظة على هالجهاز بس. <a href="/register">سجّل حسابك المجاني</a> عشان تنحفظ في حسابك.</span><button type="button" aria-label="إغلاق">✕</button>';
-    document.body.appendChild(n);
-    n.querySelector('button').addEventListener('click', () => n.remove());
-    setTimeout(() => n.remove(), 12000);
-  }, 20000);
-}
 
 /** Login / registration, shown instead of the app when needed (also at /login and /register). */
 async function showAuth(status) {

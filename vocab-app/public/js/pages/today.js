@@ -309,6 +309,9 @@ function mountActivity(box) {
     ? `<div class="gl-in"><input class="input en-inline" data-gn="${k}" type="number" inputmode="numeric" min="1" value="${goalFor(k)}"><span>كل يوم</span></div><button type="button" class="gl-link" data-gm="${k}:total">أو عدد إجمالي</button>`
     : `<div class="gl-in"><input class="input en-inline" data-gtot="${k}" type="number" inputmode="numeric" min="1" value="${tot.n}"><select class="input" data-gper="${k}"><option value="7" ${tot.per * tot.u === 7 ? 'selected' : ''}>في أسبوع</option><option value="30" ${tot.per * tot.u === 30 ? 'selected' : ''}>في شهر</option><option value="90" ${tot.per * tot.u === 90 ? 'selected' : ''}>في ٣ شهور</option></select></div><span class="gl-eq">= <b class="en-inline">${goalFor(k)}</b> كل يوم</span><button type="button" class="gl-link" data-gm="${k}:day">يومي</button>`}
       </div>`; }).join('')}
+      ${(() => { const on = activeG().includes('watch'); return `<div class="gl-row gl-time${on ? '' : ' off'}" data-gt="watch"><label class="gl-t gl-sw"><input type="checkbox" class="check" id="goalWatchOn" ${on ? 'checked' : ''}><span>⏱ إجمالي وقتي في الموقع</span></label>
+        ${on ? `<div class="gl-in"><input class="input en-inline" data-gn="watch" type="number" inputmode="numeric" min="1" value="${goalFor('watch')}"><span>دقيقة كل يوم</span></div>` : '<small class="muted gl-hint">مطفّى. فعّله وحدد مدتك، ويحسب كل وقتك: مقاطع وألعاب وتدريب.</small>'}
+      </div>`; })()}
       <label class="gl-alert"><input type="checkbox" class="check" id="goalAlert" ${off ? '' : 'checked'}><span>نبّهني لما أوصل هدفي</span></label>
       <div class="btn-row" style="justify-content:center"><button class="btn primary" data-donegoals>تم</button></div></div>`;
   };
@@ -343,6 +346,12 @@ function mountActivity(box) {
   box.addEventListener('change', (e) => {
     if (!editing) return;
     if (e.target.id === 'goalAlert') { lsSet('goal.off', e.target.checked ? '0' : '1'); return; }
+    if (e.target.id === 'goalWatchOn') { // the time goal is off by default: switched on here, with its own target
+      const rest = goalTypes().filter((t) => t !== 'watch');
+      setGoalTypes(e.target.checked ? [...rest, 'watch'] : rest);
+      drawGoals();
+      return;
+    }
     const n = e.target.closest('[data-gn]');
     if (n) setGoalN(n.dataset.gn, Number(n.value));
     const row = e.target.closest('[data-gt]');

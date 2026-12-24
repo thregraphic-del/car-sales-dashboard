@@ -1546,10 +1546,6 @@ body:not(.reader-focus) .rs-ic small { font-size: 11.5px; }
 .guest-card p { margin: 0; color: var(--ink-2); }
 .guest-ic { font-size: 36px; }
 .guest-list { list-style: none; padding: 0; margin: 0 auto; display: grid; gap: 4px; text-align: start; font-size: 14px; color: var(--ink-2); }
-.guest-toast { position: fixed; z-index: 160; inset-inline: 12px; bottom: calc(var(--tabbar-h, 64px) + 14px); margin: auto; max-width: 520px; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 19px; background: var(--navy); color: #fff; font-size: 13.5px; box-shadow: 0 12px 30px rgba(0,0,0,.3); }
-.guest-toast a { color: var(--gold); font-weight: 800; }
-.guest-toast button { border: 0; background: none; color: #fff; font-size: 14px; cursor: pointer; margin-inline-start: auto; }
-@media (min-width: 900px) { .guest-toast { bottom: 20px; } }
 
 /* ---- polish batch: readability, touch, keyboard ---- */
 :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
@@ -3796,3 +3792,10 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .legal-acc[open] > summary { color: var(--ink); font-weight: 600; }
 .legal-acc[open] > summary::after { content: '▴'; }
 .legal-acc > .legal-text { padding: 0 4px 12px; }
+
+/* sign-up: the friend/team code hides behind a small «عندك كود؟» at the bottom */
+.refbox { display: grid; gap: 8px; margin-top: 4px; }
+.ref-toggle { justify-self: start; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.gl-sw { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.gl-time.off { border-color: var(--line); background: var(--surface); }
+.gl-time .gl-hint { flex-basis: 100%; font-size: 12.5px; }
