@@ -432,7 +432,11 @@ export function dictionaryDetails(term) {
 const TRANSLATE_SCHEMA = obj({ lines: { type: 'array', items: obj({ i: { type: 'integer' }, ar: str }) } });
 const TranslateZ = z.object({ lines: z.array(z.object({ i: z.number().int(), ar: z.string() })) });
 
-const TRANSLATE_RULES = 'Translate English video subtitles into accurate, natural Modern Standard Arabic for a learner reading along, line by line. Method: first understand the WHOLE sentence across the neighbouring lines and its real meaning in context (idioms, phrasal verbs, tone), then give each line the exact Arabic part that corresponds to its own words, so that read together the Arabic lines form one correct, fluent sentence. Prefer the meaning a native speaker intends over word-for-word; keep names, numbers and brands as they are. IMPORTANT: each numbered line is a FRAGMENT of speech, often cut in the middle of a sentence. Translate ONLY the words of that line, in the same order, even when the fragment is incomplete (e.g. "It makes them" → "إنه يجعلهم"). Never move words to or from the neighbouring lines, never merge, split, summarise or skip lines, never leave English words untranslated (names may stay). Return exactly one item per input line, with its number. Use the surrounding lines only to choose the right meaning.';
+const TRANSLATE_RULES = 'Translate English video subtitles into accurate, natural Modern Standard Arabic for a learner reading along, line by line. Method: first understand the WHOLE sentence across the neighbouring lines and its real meaning in context (idioms, phrasal verbs, tone), then give each line the exact Arabic part that corresponds to its own words, so that read together the Arabic lines form one correct, fluent sentence. Prefer the meaning a native speaker intends over word-for-word; keep names, numbers and brands as they are. IMPORTANT: each numbered line is a FRAGMENT of speech, often cut in the middle of a sentence. Translate ONLY the words of that line, in the same order, even when the fragment is incomplete (e.g. "It makes them" → "إنه يجعلهم"). Never move words to or from the neighbouring lines, never merge, split, summarise or skip lines, never leave English words untranslated (names may stay). Return exactly one item per input line, with its number. Use the surrounding lines only to choose the right meaning. NEVER write an English word in Arabic letters (transliteration) when Arabic has its own word for it: "radical" → جذري (not راديكالي), "positive" → إيجابي, "energy" → طاقة, "habit" → عادة, "system" → نظام. Keep a borrowed spelling only for names, brands and terms Arabic speakers really use as they are (إنترنت، فيديو، تويتر). Every Arabic word must be a real, correctly spelled word, with no stray letters stuck to it.';
+
+// English words the model sometimes writes in Arabic letters («راديكالي») although Arabic has its own word («جذري»): such a line is asked again
+const SPELLED_ENGLISH = [['radical', /راديكال/], ['positive', /بوزيتيف|بوزتيف/], ['negative', /نيجاتيف|نيغاتيف/], ['energy', /[إا]نرجي|إينرجي/], ['system', /سيستم/], ['habit', /هابيت/], ['consciousness', /كونشس/]];
+const spelledEnglish = (en, ar) => SPELLED_ENGLISH.some(([w, re]) => new RegExp(`\\b${w}`, 'i').test(en) && re.test(ar));
 
 /**
  * Lines whose Arabic does not belong to them: missing, English left in, or far too long/short
@@ -446,6 +450,7 @@ export function suspiciousTranslations(lines, ar) {
     const n = a.split(/\s+/).filter(Boolean).length;
     if (!a) { bad.add(l.idx); continue; }
     if (/\b[a-z]{4,}\b/.test(a)) bad.add(l.idx); // an English word left in the Arabic
+    if (spelledEnglish(String(l.text || ''), a)) bad.add(l.idx); // an English word written in Arabic letters
     if (en >= 2 && (n > en * 2 + 3 || (en >= 6 && n < en * 0.3))) bad.add(l.idx);
   }
   return bad;

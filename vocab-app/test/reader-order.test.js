@@ -33,3 +33,13 @@ test('reader: a translation step where «the AI did not answer» is asked again,
   // it also starts again whenever the learner reaches lines that are still missing, so it never stays stuck
   assert.match(src, /resumeTranslationNear\(lineId\)/, 'resumes near the playhead');
 });
+
+test('reader on a tablet: whole lines (English opposite its own Arabic line, no phrase rows) and a steady glide, one eased movement per line', async () => {
+  const src = await readFile(new URL('../public/js/pages/reader.js', import.meta.url), 'utf8');
+  assert.match(src, /const WHOLE_LINES = \(\) => .*pointer: coarse/);
+  assert.match(src, /const rows = WHOLE_LINES\(\) \? null/, 'no phrase rows on a tablet');
+  assert.match(src, /WHOLE_LINES\(\)\) return; \/\/ \(tablets show whole lines/, 'no phrase alignment is prepared there');
+  assert.match(src, /const glideLine = /);
+  assert.match(src, /if \(scroll && WHOLE_LINES\(\)\) glideLine\(el, force\)/, 'every line change glides');
+  assert.match(src, /style\.scrollBehavior = 'auto'/, 'the box\'s own smooth scrolling does not fight the steps');
+});

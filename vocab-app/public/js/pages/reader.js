@@ -217,6 +217,9 @@ function autoRows(text, ar) {
   });
 }
 
+/** iPad / tablet (a touch screen wider than a phone): each English line sits opposite its own Arabic line — no phrase rows, so nothing of a line drops under another. */
+const WHOLE_LINES = () => typeof matchMedia === 'function' && matchMedia('(min-width: 641px) and (pointer: coarse)').matches;
+
 function lineHtml(line, marks) {
   const wmap = wordIndexByChar(line.text); // word i ↔ timing i (real or estimated)
   const own = marks.filter((m) => m.line_id === line.id).sort((a, b) => a.start - b.start || b.end - a.end);
@@ -267,7 +270,7 @@ function lineHtml(line, marks) {
   };
   // Phrase by phrase: each English phrase with its Arabic on the same row.
   // Until it is split into phrases, a line is one row: English beside its Arabic.
-  const rows = line.align?.length ? line.align : (seekable ? autoRows(line.text, line.text_ar || '') : null);
+  const rows = WHOLE_LINES() ? null : line.align?.length ? line.align : (seekable ? autoRows(line.text, line.text_ar || '') : null);
   const body = rows
     ? `<div class="line-body chunked">${rows.map(([from, to, ar], k) => {
       const [w0, w1] = wordsIn(from, to);
@@ -1629,7 +1632,7 @@ export async function render(view, { segments, params }) {
     }
   };
   async function ensureAlignment() {
-    if (!showAr || aligning || !hasTimes || !state.config.ai.available) return;
+    if (!showAr || aligning || !hasTimes || !state.config.ai.available || WHOLE_LINES()) return; // (tablets show whole lines: no phrase split to prepare)
     aligning = true;
     let complete = false;
     // ONE batch at a time (five at once filled the browser's connections, so every other tap — sounds, word cards, pages — waited
@@ -1959,6 +1962,31 @@ export async function render(view, { segments, params }) {
   // The spoken block stays near the top and still while the yellow phrase moves down
   // through it; only when the block ends does the text glide up one step. The block
   // just finished stays above it, faded, then scrolls away.
+  // 🧈 tablets: the line being said stays at the same height (about a third from the top) and the text glides up under it, a little with every
+  // line — one eased movement (no jump, no half line dropping), stopped at once when the learner touches the text.
+  let glideRaf = 0;
+  const stopGlide = () => { if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; } };
+  ['touchstart', 'wheel', 'pointerdown'].forEach((ev) => linesEl.addEventListener(ev, stopGlide, { passive: true }));
+  const glideLine = (el, force = false) => {
+    if (!el || isPanelOpen() || (!force && Date.now() < userScrollUntil)) return;
+    const box = linesEl.getBoundingClientRect();
+    const h = linesEl.clientHeight;
+    const delta = (el.getBoundingClientRect().top - box.top) - h * 0.3;
+    if (Math.abs(delta) < 6) return;
+    const from = linesEl.scrollTop;
+    const to = Math.max(0, Math.min(from + delta, linesEl.scrollHeight - h));
+    stopGlide();
+    linesEl.style.scrollBehavior = 'auto'; // the box's own «smooth» would fight these steps
+    if (force || Math.abs(to - from) < 1) { linesEl.scrollTop = to; return; }
+    const dur = Math.min(900, 380 + Math.abs(to - from) * 0.6);
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      linesEl.scrollTop = from + (to - from) * (k < 0.5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2); // ease in-out
+      glideRaf = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    glideRaf = requestAnimationFrame(step);
+  };
   const bringIntoView = (el, force = false) => {
     if (!el || isPanelOpen() || (!force && Date.now() < userScrollUntil)) return;
     // Position inside the transcript box, measured on screen (independent of offsetParent).
@@ -1991,8 +2019,9 @@ export async function render(view, { segments, params }) {
       const jump = currentPara == null || Math.abs(Number(el.dataset.para) - Number(currentPara)) !== 1;
       currentPara = el.dataset.para;
       const first = showPara(currentPara, !jump);
-      if (scroll) bringIntoView(first || el, force);
+      if (scroll && !WHOLE_LINES()) bringIntoView(first || el, force);
     }
+    if (scroll && WHOLE_LINES()) glideLine(el, force);
   };
   const setWord = (wi) => {
     if (wi === currentWord) return;

@@ -64,3 +64,11 @@ test('translateSource: a busy AI (rate limit) is a passing problem — it says h
     delete process.env.OPENROUTER_API_KEY;
   }
 });
+
+test('suspiciousTranslations: an English word spelled in Arabic letters («راديكالي» for radical) is asked again', async () => {
+  const { suspiciousTranslations } = await import('../server/services/extractor.js');
+  const lines = [{ idx: 0, text: 'might sound radical, but' }, { idx: 1, text: 'might sound radical, but' }];
+  const bad = suspiciousTranslations(lines, new Map([[0, 'قد يبدو راديكاليًا'], [1, 'قد يبدو جذريًا']]));
+  assert.ok(bad.has(0), 'the transliterated line is flagged');
+  assert.ok(!bad.has(1), 'the proper Arabic word is fine');
+});
