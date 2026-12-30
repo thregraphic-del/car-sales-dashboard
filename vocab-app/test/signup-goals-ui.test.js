@@ -42,3 +42,13 @@ test('add page: a title + YouTube link (what the share/copy button gives) opens 
   assert.match(jobs, /setTimeout\(\(\) => job\.done\(\), 4 \* 60 \* 1000\)/);
   assert.match(jobs, /clearTimeout\(guard\)/);
 });
+
+test('«كلماتي ← تدرّب»: the games get the real word ids (a comment once swallowed the .map(...).join(",") and the link carried «[object Object]»)', async () => {
+  const w = await read('public/js/pages/words.js');
+  assert.match(w, /const ids = \(usingDefault\(\) \? defaultSet\(\)\.list : practiceSet\(\)\)\.map\(\(w\) => w\.uv_id\)\.slice\(0, mode === 'story' \? 30 : 1000\)\.join\(','\);/);
+  // no line of the app code ends a call chain inside a // comment
+  for (const f of ['public/js/pages/words.js', 'public/js/pages/practice.js', 'public/js/pages/today.js', 'public/js/pages/add.js']) {
+    const src = await read(f);
+    assert.ok(!/\)\s\/\/ [^\n]*\)\.(map|join|slice|filter)\(/.test(src), `${f}: a call chain continues inside a comment`);
+  }
+});

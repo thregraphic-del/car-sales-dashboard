@@ -519,7 +519,8 @@ export async function render(view, { params }) {
     if (pg) {
       const [mode, type] = pg.dataset.pg.split(':');
       if (mode === 'twins') { location.hash = '#/practice?mode=twins'; return undefined; }
-      const ids = (usingDefault() ? defaultSet().list : practiceSet()) // EVERY game plays the set the card shows (the ten of today, or what the filters give).map((w) => w.uv_id).slice(0, mode === 'story' ? 30 : 1000).join(',');
+      // EVERY game plays the set the card shows (the ten of today, or what the filters give)
+      const ids = (usingDefault() ? defaultSet().list : practiceSet()).map((w) => w.uv_id).slice(0, mode === 'story' ? 30 : 1000).join(',');
       if (!ids) return undefined;
       const q = new URLSearchParams({ mode, ...(type ? { type } : {}), ids, exact: 1, n: Date.now() });
       location.hash = `#/practice?${q}`;
