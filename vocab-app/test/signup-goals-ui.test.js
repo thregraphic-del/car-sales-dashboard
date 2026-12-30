@@ -32,3 +32,13 @@ test('goals: the time-on-site goal is off until switched on in «أهدافك»,
   assert.match(g, /\['pass', 'practice', \.\.\.ORDER\.filter\(\(t\) => ADVANCED_GOALS\.includes\(t\) && adv\.includes\(t\)\)\]/);
   assert.match(g, /get\('goal\.adv', 'null'\)/);
 });
+
+test('add page: a title + YouTube link (what the share/copy button gives) opens the video; a stuck background job never stays on screen', async () => {
+  const add = await read('public/js/pages/add.js');
+  assert.match(add, /const linkInside = /);
+  assert.match(add, /input\.addEventListener\('paste', \(\) => setTimeout\(tidyPasted, 0\)\)/);
+  assert.match(add, /go\.addEventListener\('click', \(\) => \{ tidyPasted\(\);/);
+  const jobs = await read('public/js/core/bg-jobs.js');
+  assert.match(jobs, /setTimeout\(\(\) => job\.done\(\), 4 \* 60 \* 1000\)/);
+  assert.match(jobs, /clearTimeout\(guard\)/);
+});

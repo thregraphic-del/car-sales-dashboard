@@ -176,6 +176,15 @@ export async function render(view, { params }) {
     $('#addPh', view)?.classList.toggle('hidden', !!v);
     if (!isYoutube(v)) manual.classList.add('hidden');
   };
+  // 📋 YouTube's «copy / share» often gives the title AND the link. A short text around ONE YouTube link is that link — it opens the video
+  // (before, it was taken for a pasted text: «استخرج», saved under «نصوص», and the learner ended up on another page).
+  const linkInside = (v) => {
+    if (isYoutube(v)) return '';
+    const link = youtubeUrlIn(v);
+    return link && v.replace(link, '').replace(/\s+/g, ' ').trim().length <= 160 ? link : '';
+  };
+  const tidyPasted = () => { const link = linkInside(input.value); if (link) { input.value = link; update(); } };
+  input.addEventListener('paste', () => setTimeout(tidyPasted, 0));
   input.addEventListener('input', update);
   view.querySelectorAll('.sample img').forEach((im) => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }));
   view.querySelector('#sampleSec').addEventListener('click', (e) => {
@@ -344,7 +353,7 @@ export async function render(view, { params }) {
       status.innerHTML = `<div class="alert" style="margin-top:14px" role="alert"><b>${esc(err.message)}</b></div>`;
     }
   }
-  go.addEventListener('click', () => { const v = input.value.trim(); if (socialOf(v)) return toast(`روابط ${socialOf(v)} ما نقدر نقرأ نصها. انسخ النص أو الوصف والصقه بدل الرابط.`); return isYoutube(v) ? openVideo() : isArticle(v) ? openArticle() : analyzeInput(); });
+  go.addEventListener('click', () => { tidyPasted(); const v = input.value.trim(); if (socialOf(v)) return toast(`روابط ${socialOf(v)} ما نقدر نقرأ نصها. انسخ النص أو الوصف والصقه بدل الرابط.`); return isYoutube(v) ? openVideo() : isArticle(v) ? openArticle() : analyzeInput(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !go.disabled) go.click();
   });

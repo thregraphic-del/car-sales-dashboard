@@ -26,7 +26,9 @@ export function startJob(label) {
   text = label;
   paint();
   let closed = false;
-  return {
+  // a job that never ends must not leave the bar (and its «go to practice» tap) on screen for ever
+  const guard = setTimeout(() => job.done(), 4 * 60 * 1000);
+  const job = {
     set(msg) {
       if (closed) return;
       text = `${label} · ${msg}`;
@@ -35,9 +37,11 @@ export function startJob(label) {
     done() {
       if (closed) return;
       closed = true;
+      clearTimeout(guard);
       running -= 1;
       text = '';
       paint();
     },
   };
+  return job;
 }
