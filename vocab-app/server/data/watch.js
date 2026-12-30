@@ -47,9 +47,11 @@ export async function canOpenClip(uid) {
   return s.remaining_sec > 0;
 }
 
-export async function startSubscription(uid, { trial = false, days = 30 } = {}) {
-  const until = new Date(Date.now() + days * 86400000).toISOString();
-  await writeJson(subKey(uid), { until, trial });
+/** Switch the subscription on for `days`. With extend, a learner who still has days left (and pays again) gets the new days added after them. */
+export async function startSubscription(uid, { trial = false, days = 30, extend = false } = {}) {
+  const now = await subscriptionOf(uid);
+  const from = extend && now.active ? new Date(now.until).getTime() : Date.now();
+  await writeJson(subKey(uid), { until: new Date(from + days * 86400000).toISOString(), trial });
   return subscriptionOf(uid);
 }
 

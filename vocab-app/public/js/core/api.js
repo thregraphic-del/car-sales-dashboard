@@ -139,7 +139,7 @@ export const api = {
   watchStatus: () => request('GET', '/api/watch'),
   watchReport: (seconds, keepalive = false) => fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }), keepalive }).catch(() => {}),
   subscription: () => request('GET', '/api/subscription'),
-  subscribeTrial: () => request('POST', '/api/subscription/trial'),
+  checkout: (plan, phone) => request('POST', '/api/subscription/checkout', { plan, phone }),
   cancelSubscription: () => request('POST', '/api/subscription/cancel'),
   redeemCode: (code) => request('POST', '/api/subscription/code', { code }),
   saveProgress: (id, seconds, keepalive = false) => fetch(`/api/sources/${id}/progress`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }), keepalive }).catch(() => {}),

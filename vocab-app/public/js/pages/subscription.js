@@ -1,4 +1,5 @@
-// ⭐ «اشتراكي»: the plan, today's minutes, the 5-day trial and cancelling. The payment is not connected yet, so the trial button says so.
+// ⭐ «اشتراكي»: today's minutes, the two plans (monthly / yearly) paid through TuwaiqPay, a discount code, and cancelling.
+// Paying opens TuwaiqPay's page; coming back, the page waits for the payment notice (the server's proof) and then shows the new state.
 import { api } from '../core/api.js';
 import { esc, icon, toast } from '../core/ui.js';
 
@@ -9,8 +10,19 @@ export async function render(view) {
   view.innerHTML = `<div class="page-head compact"><div><h1>اشتراكي</h1></div><a class="btn sm ghost" href="#/settings">${icon.prev} رجوع</a></div>
     <div class="stack" id="subBox"><p class="muted small">جاري التحميل…</p></div>`;
   const box = view.querySelector('#subBox');
+  let pollUntil = null;
   const draw = async () => {
     const d = await api.subscription();
+    // coming back from the payment page: the subscription is switched on by TuwaiqPay's notice, which can take a few seconds
+    const mark = (() => { try { return JSON.parse(localStorage.getItem('pay.pending') || 'null'); } catch { return null; } })();
+    if (mark && (Date.now() - mark.t > 30 * 60000 || (d.status.until || null) !== (mark.until || null))) {
+      localStorage.removeItem('pay.pending');
+      if ((d.status.until || null) !== (mark.until || null) && Date.now() - mark.t <= 30 * 60000) toast('تم الدفع وتفعيل اشتراكك ✓');
+    } else if (mark) {
+      d.pending = true;
+      pollUntil ??= Date.now() + 2 * 60000;
+      if (Date.now() < pollUntil) setTimeout(() => { if (box.isConnected) draw().catch(() => {}); }, 4000);
+    }
     const w = d.watch; const pct = Math.min(100, Math.round((100 * (w.used_sec || 0)) / (w.limit_sec || 1)));
     const status = d.status.active
       ? `<span class="chip">${d.status.trial ? 'تجربة مجانية' : 'مشترك'}</span> ${d.status.until ? `<div class="tiny muted">يتجدد أو ينتهي: ${esc(dateTxt(d.status.until))}</div>` : ''}`
@@ -24,15 +36,16 @@ export async function render(view) {
           <p class="tiny muted" style="margin:0">${w.subscribed ? 'حد المشتركين ٢٠٠ دقيقة باليوم.' : 'الحساب المجاني ١٠ دقايق باليوم. الاشتراك يرفعها إلى ٢٠٠ دقيقة.'} ${d.status.active ? '' : 'والمقطع اللي فتحتيه قبل ما يخلص الحد يكمل.'}</p>
         </div>
       </div>
-      ${d.status.active ? '' : `<div class="card stack">
-        <b>${esc(d.plan.name)}</b>
-        <div><b class="en-inline" style="font-size:26px">${esc(d.plan.price)}</b> <span>ريال / ${esc(d.plan.period)}</span></div>
-        <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تجديد تلقائي، وتقدر تلغي في أي وقت</li><li>تجربة مجانية ${d.plan.trial_days} أيام قبل أول دفعة</li></ul>
-        <button class="btn primary" id="trialBtn">ابدأ التجربة المجانية (${d.plan.trial_days} أيام)</button>
+      <div class="card stack" id="planCard">
+        <b>${d.status.active ? 'تمديد الاشتراك' : 'اشترك'}</b>
+        ${d.pending ? '<p class="small" style="margin:0">⏳ نتأكد من دفعتك… لحظات.</p>' : ''}
+        <div class="stack" style="gap:8px">${d.plans.map((p, i) => `<label class="card row between" style="padding:10px 12px;cursor:pointer;gap:10px"><span class="row" style="gap:8px"><input type="radio" name="plan" value="${esc(p.id)}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b></span><span><b class="en-inline" style="font-size:20px">${esc(p.price)}</b> <span class="small">ريال / ${esc(p.period)}</span></span></label>`).join('')}</div>
+        <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تدفع مرة لكل فترة، وما ينسحب منك شي تلقائي</li><li>الدفع بمدى أو فيزا أو ماستر أو أمريكان إكسبرس، والتفعيل فوري بعد الدفع</li></ul>
+        ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا (من الإعدادات) ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>
+        <button class="btn primary" id="payBtn">${d.status.active ? 'مدّد الاشتراك' : 'اشترك الحين'}</button>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
         <button type="button" class="link-btn tiny" id="promoToggle" style="justify-self:start">عندك كود خصم؟</button>
         <div class="row hidden" id="promoRow" style="gap:8px;flex-wrap:wrap"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:120px"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
-        ${d.payments_ready ? '' : '<p class="tiny muted" style="margin:0">الدفع ما انربط بعد، وبيتفعّل قريباً.</p>'}
-      </div>`}
+      </div>
       ${d.status.active ? '<div class="card stack"><b>الإلغاء</b><p class="tiny muted" style="margin:0">إذا ألغيتي، يبقى الاشتراك لين تنتهي الفترة المدفوعة ثم يرجع الحساب مجاني.</p><button class="btn bad" id="cancelBtn" style="justify-self:start">إلغاء الاشتراك</button></div>' : ''}`;
     // the code box stays hidden behind a small «عندك كود خصم؟» until it is needed
     box.querySelector('#promoToggle')?.addEventListener('click', (e) => {
@@ -44,8 +57,14 @@ export async function render(view) {
     box.querySelector('#promoBtn')?.addEventListener('click', async () => {
       try { await api.redeemCode(box.querySelector('#promoIn').value.trim()); toast('تم تفعيل شهر مجاني ✓'); draw(); } catch (err) { toast(err.message); }
     });
-    box.querySelector('#trialBtn')?.addEventListener('click', async () => {
-      try { await api.subscribeTrial(); toast('تم تفعيل التجربة ✓'); draw(); } catch (err) { toast(err.message); }
+    box.querySelector('#payBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const r = await api.checkout(box.querySelector('input[name="plan"]:checked')?.value, box.querySelector('#payPhone')?.value || '');
+        localStorage.setItem('pay.pending', JSON.stringify({ t: Date.now(), until: d.status.until || null })); // on coming back, wait for the payment notice
+        location.href = r.link;
+      } catch (err) { toast(err.message); btn.disabled = false; }
     });
     box.querySelector('#cancelBtn')?.addEventListener('click', async () => {
       if (!confirm('تبي تلغي الاشتراك؟')) return;

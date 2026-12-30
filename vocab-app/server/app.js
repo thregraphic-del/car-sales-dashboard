@@ -30,6 +30,7 @@ import feedbackRoutes from './routes/feedback.js';
 import channelRoutes from './routes/channels.js';
 import legalRoutes from './routes/legal.js';
 import watchRoutes, { subRouter } from './routes/watch.js';
+import paymentRoutes from './routes/payments.js';
 import curatedRoutes from './routes/curated.js';
 import noteRoutes from './routes/notes.js';
 import aiRoutes from './routes/ai.js';
@@ -38,7 +39,7 @@ import teamRoutes from './routes/team.js';
 import twinsRoutes from './routes/twins.js';
 import adminRoutes from './routes/admin.js';
 
-const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/boot', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/verify', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest']);
+const PUBLIC_PATHS = new Set(['/api/version', '/api/legal', '/api/legal/info', '/api/auth/status', '/api/boot', '/api/auth/login', '/api/auth/setup', '/api/auth/register', '/api/auth/verify', '/api/auth/logout', '/api/auth/forgot', '/api/auth/reset', '/api/auth/guest', '/api/webhooks/tuwaiqpay']);
 
 function readCookie(req, name) {
   const header = req.headers.cookie || '';
@@ -66,7 +67,7 @@ function sameOrigin(req, res, next) {
 let localUserReady = null;
 
 // Maintenance mode (owner's switch): everybody but the owner gets the message; signing in and the boot still answer, so the owner can enter.
-const MAINTENANCE_OPEN = /^\/api\/(auth\/|boot|version)/;
+const MAINTENANCE_OPEN = /^\/api\/(auth\/|boot|version|webhooks\/)/; // the payment notice must always get through
 const maintenanceBlocks = (req) => config.auth.required && ov('site.maintenance', false) === true && req.user?.role !== 'admin' && !MAINTENANCE_OPEN.test(req.originalUrl);
 
 async function authenticate(req, res, next) {
@@ -198,6 +199,7 @@ app.use(compression({ threshold: 1024 })); // gzip the big JSON (the word list) 
   app.use('/api/watch', watchRoutes);
   app.use('/api/curated', curatedRoutes);
   app.use('/api/subscription', subRouter);
+  app.use('/api/webhooks', paymentRoutes);
   app.use('/api/notes', noteRoutes);
   app.use('/api/grammar', grammarRoutes);
   app.use('/api/social', socialRoutes);

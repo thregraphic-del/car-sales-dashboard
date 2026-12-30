@@ -1,0 +1,112 @@
+// 💳 TuwaiqPay: sign in → open a bill → the payment notice (webhook) switches the plan on. TuwaiqPay itself is faked here (no network).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDatabase, startApp } from './helpers.js';
+
+const db = freshDatabase();
+delete process.env.OPENROUTER_API_KEY;
+Object.assign(process.env, { TUWAIQPAY_USERNAME: '+966500000000', TUWAIQPAY_PASSWORD: 'secret-pass', TUWAIQPAY_WEBHOOK_SECRET: 'hook-secret', SITE_URL: 'https://example.test' });
+delete process.env.SESSION_SECRET;
+delete process.env.SETUP_CODE;
+process.env.NETLIFY = 'true'; // accounts are required, like the real site
+
+let app; let cookie = '';
+const realFetch = globalThis.fetch;
+const sent = []; // what the site sent to TuwaiqPay
+let n = 0;
+const fake = async (url, opts) => {
+  if (!String(url).includes('tuwaiqpay.com.sa')) return realFetch(url, opts);
+  const body = JSON.parse(opts.body);
+  sent.push({ url: String(url), body, auth: opts.headers.Authorization });
+  const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+  if (String(url).endsWith('/auth/authenticate')) return json(200, { data: { access_token: 'TOKEN', userStatus: 'ACTIVE' }, message: 'SUCCESS' });
+  n += 1;
+  return json(200, { data: { link: `https://pay.test/${n}`, transactionId: `tx${n}`, merchantTransactionId: `m${n}`, billId: 100 + n, expireDate: new Date(Date.now() + 3600e3).toISOString(), amount: body.amount } });
+};
+const call = async (method, url, body, extra = {}) => {
+  const res = await realFetch(app.base + url, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined });
+  const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+const notice = (n2, over = {}) => ({ transactionDetails: { transactionId: `tx${n2}`, merchantTransactionId: `m${n2}`, transactionStatus: 'PENDING_SETTLEMENT', paymentDate: '2026-12-30T10:00:00', paymentMethod: { code: 'MADA' }, bill: { id: 100 + n2, status: 'PAID', amount: 6, ...over } } });
+const hook = (body, secret = 'hook-secret') => call('POST', '/api/webhooks/tuwaiqpay', body, secret === null ? {} : { 'x-signature': secret });
+
+before(async () => {
+  globalThis.fetch = fake;
+  app = await startApp({ seed: false });
+  const r = await call('POST', '/api/auth/register', { username: 'owner@example.com', password: 'pw1234', name: 'المالك' });
+  assert.ok(r.status < 300, JSON.stringify(r.body));
+});
+after(async () => { delete process.env.NETLIFY; globalThis.fetch = realFetch; await app?.close(); db.cleanup(); });
+
+test('the page lists the two plans and says payment is ready', async () => {
+  const r = await call('GET', '/api/subscription');
+  assert.deepEqual(r.body.plans.map((p) => [p.id, p.price]), [['monthly', 6], ['yearly', 28]]);
+  assert.equal(r.body.payments_ready, true);
+  assert.equal(r.body.status.active, false);
+});
+
+test('checkout: the amount comes from the server, the phone is normalised, a link comes back', async () => {
+  assert.equal((await call('POST', '/api/subscription/checkout', { plan: 'monthly' })).status, 400); // no phone
+  assert.equal((await call('POST', '/api/subscription/checkout', { plan: 'gold', phone: '0501234567' })).status, 400);
+  const r = await call('POST', '/api/subscription/checkout', { plan: 'monthly', phone: '٠٥٠١٢٣٤٥٦٧', amount: 0.01 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.link, 'https://pay.test/1');
+  const bill = sent.find((x) => x.url.endsWith('/integration/bills'));
+  assert.equal(bill.body.amount, 6); // not the 0.01 the browser tried
+  assert.equal(bill.body.customerMobilePhone, '+966501234567');
+  assert.equal(bill.body.redirectUrl, 'https://example.test/#/subscription');
+  assert.equal(bill.auth, 'Bearer TOKEN');
+  assert.equal(sent[0].body.userNameType, 'MOBILE');
+});
+
+test('tapping pay again reuses the open bill (no pile of bills)', async () => {
+  const r = await call('POST', '/api/subscription/checkout', { plan: 'monthly', phone: '0501234567' });
+  assert.equal(r.body.link, 'https://pay.test/1');
+  assert.equal(n, 1);
+});
+
+test('the notice is refused without the right secret, and a redirect alone never pays', async () => {
+  assert.equal((await hook(notice(1), null)).status, 401);
+  assert.equal((await hook(notice(1), 'wrong')).status, 401);
+  assert.equal((await call('GET', '/api/subscription')).body.status.active, false);
+});
+
+test('a notice for a different amount or bill, or a failed state, changes nothing', async () => {
+  assert.equal((await hook(notice(1, { amount: 1 }))).body.ok, false);
+  assert.equal((await hook(notice(1, { id: 999 }))).body.ok, false);
+  const bad = notice(1); bad.transactionDetails.transactionStatus = 'FAILED';
+  assert.equal((await hook(bad)).body.ok, false);
+  assert.equal((await hook({ transactionDetails: { transactionId: 'nope', transactionStatus: 'SETTLED', bill: { id: 1, amount: 6 } } })).body.ok, false);
+  assert.equal((await call('GET', '/api/subscription')).body.status.active, false);
+});
+
+test('a real notice switches the plan on for 30 days; the same notice again adds nothing', async () => {
+  const r = await hook(notice(1));
+  assert.deepEqual([r.status, r.body.ok], [200, true]);
+  const s1 = (await call('GET', '/api/subscription')).body.status;
+  assert.equal(s1.active, true);
+  const days = Math.round((new Date(s1.until) - Date.now()) / 86400000);
+  assert.ok(days >= 29 && days <= 30, `days ${days}`);
+  await hook(notice(1)); await hook(notice(1));
+  assert.equal((await call('GET', '/api/subscription')).body.status.until, s1.until);
+});
+
+test('paying again while subscribed adds the days after the current end', async () => {
+  const before = (await call('GET', '/api/subscription')).body.status.until;
+  const r = await call('POST', '/api/subscription/checkout', { plan: 'yearly' });
+  assert.equal(r.status, 200);
+  assert.equal(sent.filter((x) => x.url.endsWith('/integration/bills')).at(-1).body.amount, 28);
+  await hook(notice(2, { amount: 28 }));
+  const after2 = (await call('GET', '/api/subscription')).body.status.until;
+  const added = Math.round((new Date(after2) - new Date(before)) / 86400000);
+  assert.equal(added, 365);
+});
+
+test('someone not signed in cannot pay; the notice endpoint answers 503 when no secret is set', async () => {
+  const saved = process.env.TUWAIQPAY_WEBHOOK_SECRET; delete process.env.TUWAIQPAY_WEBHOOK_SECRET;
+  assert.equal((await hook(notice(1))).status, 503);
+  process.env.TUWAIQPAY_WEBHOOK_SECRET = saved;
+  cookie = '';
+  assert.equal((await call('POST', '/api/subscription/checkout', { plan: 'monthly', phone: '0501234567' })).status, 401);
+});
