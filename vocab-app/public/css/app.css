@@ -3804,3 +3804,16 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .brand-name[data-pro="1"]::after { content: "PRO"; margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: linear-gradient(135deg,#0B7F7B,#0ABAB5); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; vertical-align: 2px; }
 .sub-hero { text-align: center; background: linear-gradient(135deg,#DFF5F4,#FFEBD9); border-color: #7FDCD7; }
 .sub-hero .big { font-size: 44px; line-height: 1.1; }
+
+/* 💬 «أفكار» filters and the wisdom list */
+.nt-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.nt-filters button { border: 1px solid var(--line, #e4e1da); background: var(--surface); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink-2); }
+.nt-filters button.active { background: var(--teal, #0b7f7b); border-color: var(--teal, #0b7f7b); color: #fff; font-weight: 600; }
+.nt-filters.sub button { padding: 5px 12px; font-size: 13px; }
+.nt-wis { display: grid; gap: 0; padding: 6px 14px; margin-bottom: 12px; }
+.nt-wis-h { display: block; padding: 10px 0 6px; text-decoration: none; color: var(--ink); border-bottom: 1px solid var(--line, #e4e1da); }
+.nt-q { padding: 12px 0; border-bottom: 1px solid var(--line, #e4e1da); cursor: pointer; }
+.nt-q:last-child { border-bottom: 0; }
+.nt-q-ar { margin: 0; font-size: 16px; line-height: 1.7; color: var(--ink); }
+.nt-q-en { margin: 8px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); background: var(--surface-2); border-radius: 12px; font-size: 14px; line-height: 1.6; color: var(--ink-2); text-align: left; }
+.nt-q-src { display: inline-block; margin-top: 6px; text-decoration: none; }

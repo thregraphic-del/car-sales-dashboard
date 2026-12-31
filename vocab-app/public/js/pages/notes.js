@@ -48,20 +48,49 @@ const cardHtml = (n) => `
       ${gptHtml(n)}${noteHtml(n)}${clipsHtml(n)}${n.summary ? summaryHtml(n.summary) : ''}</div>
   </article>`;
 
+// 💬 the wisdom and quotes of all the videos in one place: the Arabic line, tap it to open the English under it.
+// «الأحدث» = one list, newest video first; «حسب المقطع» = grouped under each video.
+const quotesOf = (notes) => notes.flatMap((n) => (n.summary?.quotes || []).filter((q) => q.en || q.ar).map((q) => ({ q, n })));
+const quoteHtml = ({ q, n }, withSource) => `<div class="nt-q" role="button" tabindex="0" aria-expanded="false" data-q>
+  <p class="nt-q-ar">${esc(q.ar || q.en)}</p>
+  ${q.ar && q.en ? `<p class="nt-q-en en" dir="ltr" hidden>“${esc(q.en)}”</p>` : ''}
+  ${withSource ? `<a class="tiny muted nt-q-src" href="#/source/${n.source_id}">🎬 ${esc(n.title || '')}</a>` : ''}</div>`;
+function wisdomHtml(notes, mode) {
+  const all = quotesOf(notes);
+  if (!all.length) return emptyState?.('💬', 'ما فيه حِكم بعد', 'لما تحفظ ملخص مقطع فيه أقوال وحِكم بتظهر هنا كلها في مكان واحد.') || '';
+  if (mode === 'latest') return `<div class="card nt-wis">${all.map((x) => quoteHtml(x, true)).join('')}</div>`;
+  return notes.filter((n) => n.summary?.quotes?.length).map((n) => `<div class="card nt-wis"><a class="nt-wis-h" href="#/source/${n.source_id}"><b class="en clamp2">${esc(n.title || '')}</b></a>${quotesOf([n]).map((x) => quoteHtml(x, false)).join('')}</div>`).join('');
+}
+
 export async function render(view, { params } = {}) {
   const only = Number(params?.source) || 0;
   if (only) return renderOne(view, only);
   view.innerHTML = `<div class="page-head"><div><div class="eyebrow">Insights</div><h1>أفكار</h1><p class="muted small">ملخصات المقاطع والمقاطع اللي ظلّلتها، مع ملاحظاتك عليها.</p></div>
       <button type="button" class="btn sm" id="ntAddGpt"><span class="gpt-mark" aria-hidden="true"></span> أضف ملخص ChatGPT</button></div>
+    <div class="nt-filters" id="ntFilters" role="tablist"><button type="button" class="active" data-view="videos" role="tab">📚 المقاطع</button><button type="button" data-view="wisdom" role="tab">💬 الحِكم والمقولات</button></div>
+    <div class="nt-filters sub" id="ntSub" hidden><button type="button" class="active" data-mode="latest">🕒 الأحدث</button><button type="button" data-mode="clip">🎬 حسب المقطع</button></div>
     <div class="stack" id="ntList"><p class="tiny muted"><span class="spinner"></span></p></div>`;
   const listEl = view.querySelector('#ntList');
   let notes = [];
+  let shown = 'videos'; let wMode = 'latest';
   const draw = () => {
+    if (shown === 'wisdom') { listEl.innerHTML = wisdomHtml(notes, wMode); return; }
     listEl.innerHTML = notes.length ? notes.map(cardHtml).join('')
       : emptyState?.('📒', 'ما حفظت خلاصات للحين', 'افتح «📝 ملخص المقطع» في أي فيديو واضغط «احفظ في «أفكار»»، أو اضغط «أضف ملخص ChatGPT» فوق والصق ملخصك.') || '<div class="card empty"><h3>ما حفظت خلاصات للحين</h3><p>افتح «📝 ملخص المقطع» في أي فيديو واضغط «احفظ في «أفكار»».</p></div>';
   };
   try { notes = (await api.notes()).notes; } catch (err) { listEl.innerHTML = `<div class="alert">${esc(err.message)}</div>`; return; }
   draw();
+  // the filters: videos (as before) or all the wisdom; and, for wisdom, newest first or grouped by video
+  const setFilters = () => {
+    view.querySelectorAll('#ntFilters [data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === shown));
+    view.querySelectorAll('#ntSub [data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === wMode));
+    view.querySelector('#ntSub').hidden = shown !== 'wisdom';
+  };
+  view.querySelector('#ntFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; shown = b.dataset.view; setFilters(); draw(); });
+  view.querySelector('#ntSub').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; wMode = b.dataset.mode; setFilters(); draw(); });
+  const flip = (el) => { const en = el.querySelector('.nt-q-en'); if (!en) return; en.hidden = !en.hidden; el.setAttribute('aria-expanded', String(!en.hidden)); };
+  listEl.addEventListener('click', (e) => { const q = e.target.closest('[data-q]'); if (q && !e.target.closest('a')) flip(q); });
+  listEl.addEventListener('keydown', (e) => { const q = e.target.closest('[data-q]'); if (q && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(q); } });
 
   const linesOf = new Map(); // source → its transcript lines (loaded when a note is edited)
   const getLines = async (id) => {
