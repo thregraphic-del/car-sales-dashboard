@@ -557,6 +557,7 @@ after a word's meaning closes, a clear «خدمة النصوص وصلت حدها
 | 311 | 💳 الدفع عبر طويق باي: زر «اشترك الحين» في «اشتراكي» (شهري ٦ / سنوي ٢٨)، يفتح صفحة الدفع، والتفعيل يصير فقط من إشعار الويب هوك (مو من الرجوع للموقع)، التمديد يضيف بعد الأيام الباقية، والإشعار المكرر ما يضيف شي. وأخفيت زر «التجربة المجانية» لأن الفواتير مرة وحدة بدون تجديد تلقائي. يحتاج متغيرات البيئة (راجعي .env.example) ورابط الويب هوك عند طويق باي | live | in the batch | 0 |
 | 312 | Payment fix: the real TuwaiqPay notice says bill APPROVED (not PAID) so the first live payment was ignored; now both count. «مشترك من … إلى …», 🎉 card after paying, PRO chip beside the logo, a message when the notice is late | live |
 | 313 | Discount codes with two kinds (owner's panel): 🎁 free days, or 🏷️ a % price cut applied to the next payment (server decides the amount; the code counts as used only after the payment went through) | live |
-| 314 | Policies follow the prices: {monthly_price} / {yearly_price} in any policy text are filled with the owner's current prices when the page is shown (defaults use them; hint in the admin editor) | on preview |
-| 315 | Price-cut codes never push a bill below TuwaiqPay's 5-riyal minimum (it refused 2.4 and 1.2); the waiting hint counts its 2 minutes once; admin note about the minimum | on preview |
+| 314 | Policies follow the prices: {monthly_price} / {yearly_price} in any policy text are filled with the owner's current prices when the page is shown (defaults use them; hint in the admin editor) | live |
+| 315 | Price-cut codes never push a bill below TuwaiqPay's 5-riyal minimum (it refused 2.4 and 1.2); the waiting hint counts its 2 minutes once; admin note about the minimum | live |
+| 316 | Owner panel warns (live under the row and when saving) if a price-cut code takes a plan under the 5-riyal minimum | live |
 

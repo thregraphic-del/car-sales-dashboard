@@ -280,7 +280,10 @@ async function curated() {
 
 // 🎟️ discount codes: two kinds — free days, or a price cut (%) — with a use limit, on/off, and how many times each was used
 async function promos() {
-  const { codes } = await api('GET', '/api/admin/promos');
+  const { codes, plans = [], min_bill: minBill = 5 } = await api('GET', '/api/admin/promos');
+  // a price cut that would take a plan under the gateway's minimum bill: that plan stays at the minimum
+  const under = (pc) => plans.filter((p) => p.price * (100 - pc) / 100 < minBill && p.price > minBill).map((p) => `${p.name}: ${p.price} ← ${minBill}`);
+  const warnText = (kind, pc) => (kind === 'percent' && pc >= 1 && under(pc).length ? `⚠️ هذا الخصم ينزل تحت الحد الأدنى للدفع (${minBill} ريال)، فيوقف عند ${minBill}: ${under(pc).join(' · ')}` : '');
   const row = (c = {}) => {
     const kind = c.kind === 'percent' ? 'percent' : 'days';
     return `<div class="row wrap" data-pr style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
@@ -292,7 +295,8 @@ async function promos() {
     <input class="input" data-f="limit" type="number" min="0" value="${esc(c.limit ?? 0)}" style="max-width:110px"><span class="tiny muted">حد (٠ = بدون حد)</span>
     <label class="tiny"><input type="checkbox" data-f="active" ${c.active === false ? '' : 'checked'}> مفعّل</label>
     <span class="chip">استُخدم ${c.used ?? 0}${c.limit ? ` من ${c.limit}` : ''}</span>
-    <button class="btn bad sm" data-pr-del type="button">حذف</button></div>`;
+    <button class="btn bad sm" data-pr-del type="button">حذف</button>
+    <p class="tiny" data-warn style="flex-basis:100%;margin:0;color:#b45309">${esc(warnText(kind, Number(c.percent) || 0))}</p></div>`;
   };
   shell(`<h1>أكواد الخصم</h1>
     <section class="card"><p class="muted small">اختاري نوع كل كود: <b>🎁 أيام مجانية</b> (يبدأ الاشتراك مباشرة بعدد الأيام) أو <b>🏷️ خصم على السعر</b> (نسبة تنقص من سعر الاشتراك عند الدفع، ويُحسب الكود مستخدم بعد نجاح الدفع فقط). <b>تنبيه:</b> أقل مبلغ تقبله بوابة الدفع ٥ ريال، فالخصم على الشهري (٦ ريال) ما ينزل عن ٥. للخصم الكبير استخدمي الأيام المجانية.</p>
@@ -302,12 +306,17 @@ async function promos() {
   const list = app.querySelector('#prList');
   app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ kind: 'days', days: 30, limit: 0, per_account: 1, active: true })));
   list.addEventListener('click', (e) => { if (e.target.matches('[data-pr-del]')) e.target.closest('[data-pr]').remove(); });
+  const refreshWarn = (r) => { r.querySelector('[data-warn]').textContent = warnText(r.querySelector('[data-f=kind]').value, Number(r.querySelector('[data-f=percent]').value)); };
   list.addEventListener('change', (e) => { // the kind picks which box shows: days or percent
-    if (!e.target.matches('[data-f=kind]')) return;
     const r = e.target.closest('[data-pr]');
-    r.querySelector('[data-kind=days]').hidden = e.target.value !== 'days';
-    r.querySelector('[data-kind=percent]').hidden = e.target.value !== 'percent';
+    if (!r) return;
+    if (e.target.matches('[data-f=kind]')) {
+      r.querySelector('[data-kind=days]').hidden = e.target.value !== 'days';
+      r.querySelector('[data-kind=percent]').hidden = e.target.value !== 'percent';
+    }
+    refreshWarn(r);
   });
+  list.addEventListener('input', (e) => { if (e.target.matches('[data-f=percent]')) refreshWarn(e.target.closest('[data-pr]')); });
   app.querySelector('#prSave').addEventListener('click', async () => {
     const rows = [...list.querySelectorAll('[data-pr]')].map((r) => ({
       code: r.querySelector('[data-f=code]').value.trim(),
@@ -318,7 +327,12 @@ async function promos() {
       limit: Number(r.querySelector('[data-f=limit]').value) || 0,
       active: r.querySelector('[data-f=active]').checked,
     }));
-    try { await api('PUT', '/api/admin/promos', { codes: rows }); toast('انحفظت الأكواد ✓'); promos(); } catch (err) { toast(err.message); }
+    try {
+      await api('PUT', '/api/admin/promos', { codes: rows });
+      const w = rows.filter((r) => r.kind === 'percent' && warnText('percent', r.percent)).map((r) => r.code);
+      toast(w.length ? `انحفظت ✓ — تنبيه: ${w.join('، ')} ينزل تحت ${minBill} ريال، فيوقف عند ${minBill}` : 'انحفظت الأكواد ✓');
+      promos();
+    } catch (err) { toast(err.message); }
   });
 }
 

@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { wrap, idParam } from '../http.js';
 import { httpError } from '../lib/errors.js';
+import { plans, MIN_BILL } from '../data/payments.js';
 import * as promo from '../data/promo.js';
 import { isOwner } from '../lib/paid.js';
 import { creditStatus } from '../data/credits.js';
@@ -26,7 +27,7 @@ router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCr
 router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
 // 🎬 shared videos: the queue waits here; publish with a category, reject, or take a published one down
 router.get('/curated', wrap(async () => ({ ...(await curated.adminView()), categories: curated.CATEGORIES })));
-router.get('/promos', wrap(async () => ({ codes: await promo.listCodes() })));
+router.get('/promos', wrap(async () => ({ codes: await promo.listCodes(), plans: (await plans()).map((p) => ({ id: p.id, name: p.name, price: p.price })), min_bill: MIN_BILL }))); // the plans + the payment gateway's minimum let the panel warn about a cut that goes under it
 router.put('/promos', wrap(async (req) => ({ codes: await promo.saveCodes(req.body?.codes) })));
 router.get('/curated/all', wrap(async () => ({ clips: await curated.allClips(), categories: curated.CATEGORIES })));
 router.post('/curated/add', wrap(async (req) => { const r = await curated.addDirect(req.body?.url, req.body?.category); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, 'أضاف مقطعًا للمقاطع المقترحة', { url: String(req.body?.url || '').slice(0, 80) }); return r; }));
