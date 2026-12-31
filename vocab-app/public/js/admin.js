@@ -477,22 +477,28 @@ async function feedback() {
   try { localStorage.setItem('ad.fbSeen', String(top)); } catch { /* no storage */ }
 }
 
-// 💵 sales and profit — from the ledger the owner keeps here (the site has no payment gateway yet)
+// 💵 sales and profit — filled by itself from the payments (TuwaiqPay); a sale paid in cash can still be added by hand below
+let finRange = 'month';
 async function finance() {
-  const { sales, finance: f } = await api('GET', '/api/admin/finance');
+  const { sales, period: p } = await api('GET', `/api/admin/finance?range=${finRange}`);
+  const plans = Object.entries(p.by_plan).map(([n, v]) => `${esc(n)}: ${v.n} (${v.sum.toFixed(2)})`).join(' · ') || '—';
   shell(`<h1>المبيعات والأرباح</h1>
+    <div class="row wrap" style="gap:8px">${p.ranges.map(([id, label]) => `<button type="button" class="btn sm ${id === p.range ? 'primary' : ''}" data-range="${id}">${esc(label)}</button>`).join('')}</div>
     <div class="kpis">
-      <div class="kpi"><b class="num">${f.sales.toFixed(2)}</b><span>إجمالي المبيعات (ريال)<small>${f.count} عملية مسجّلة</small></span></div>
-      <div class="kpi"><b class="num">${f.sales_month.toFixed(2)}</b><span>مبيعات هذا الشهر</span></div>
-      <div class="kpi"><b class="num">${f.payouts.toFixed(2)}</b><span>عمولات فريق محوّلة</span></div>
-      <div class="kpi"><b class="num">${f.ai_sar.toFixed(2)}</b><span>تكلفة الذكاء الاصطناعي (ريال)<small>$${f.ai_usd.toFixed(2)} × ${f.rate}</small></span></div>
-      <a class="kpi lk big net" href="#m/subscribers"><b class="num">${f.net.toFixed(2)}</b><span>الصافي التقريبي (ريال)<small>مبيعات − عمولات − ذكاء</small></span><i aria-hidden="true">‹</i></a></div>
-    <p class="muted tiny" style="margin:0">الموقع ما فيه بوابة دفع بعد، فالمبيعات تُسجَّل هنا يدويًا (لما يدفع أحد). كل الأرقام حقيقية من اللي تسجلينه ومن الفريق وتكلفة الذكاء. سعر الدولار يتغيّر من «التحكم».</p>
+      <div class="kpi"><b class="num">${p.revenue.toFixed(2)}</b><span>إجمالي المبيعات (ريال)<small>${p.payments} دفعة · ${plans}</small></span></div>
+      <div class="kpi"><b class="num">${p.payers}</b><span>مشتركون دفعوا<small>منهم ${p.new_payers} جدد (أول دفعة)</small></span></div>
+      <div class="kpi"><b class="num">${p.new_accounts}</b><span>حسابات جديدة مسجّلة</span></div>
+      <div class="kpi"><b class="num">${p.subscribers_now}</b><span>المشتركون الآن<small>${p.trials_now} تجريبي</small></span></div>
+      <div class="kpi"><b class="num">${p.commission.toFixed(2)}</b><span>عمولات الفريق (مستحقة)<small>محوّل منها ${p.paid_out.toFixed(2)}</small></span></div>
+      <div class="kpi"><b class="num">${p.ai_sar.toFixed(2)}</b><span>تكلفة الذكاء الاصطناعي (ريال)<small>$${p.ai_usd.toFixed(2)} × ${p.rate}</small></span></div>
+      <a class="kpi lk big net" href="#m/subscribers"><b class="num">${p.net.toFixed(2)}</b><span>الصافي التقريبي (ريال)<small>مبيعات − عمولات − ذكاء (قبل رسوم بوابة الدفع)</small></span><i aria-hidden="true">‹</i></a></div>
+    <p class="muted tiny" style="margin:0">المبيعات تُسجَّل تلقائيًا لما تصل دفعة من طويق باي، وكل الأرقام حقيقية. لو استلمتِ مبلغًا بطريقة ثانية (تحويل أو كاش) سجّليه من الأسفل.</p>
     <section class="card" style="display:grid;gap:10px"><h2 style="margin:0">تسجيل بيعة</h2>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input num" id="sAmt" type="number" min="1" step="0.01" placeholder="المبلغ بالريال" style="max-width:150px"><input class="input" id="sWho" placeholder="العميل" style="flex:1;min-width:120px"><input class="input" id="sPlan" placeholder="الخطة (شهري…)" style="max-width:150px"><input class="input num" id="sDate" type="date" value="${new Date().toISOString().slice(0, 10)}" style="max-width:160px"></div>
       <div class="row" style="gap:8px"><input class="input" id="sNote" placeholder="ملاحظة (اختياري)" style="flex:1"><button class="btn good" id="sAdd" type="button">تسجيل</button></div></section>
     <section class="card scroll"><h2>السجل</h2>${sales.length ? `<table><tr><th>التاريخ</th><th>العميل</th><th>الخطة</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr>
-      ${sales.map((x) => `<tr data-s="${x.id}"><td class="num">${esc(x.date)}</td><td>${esc(x.who)}</td><td>${esc(x.plan)}</td><td class="num">${x.amount.toFixed(2)}</td><td class="tiny">${esc(x.note)}</td><td><button class="btn sm bad" data-sd type="button">حذف</button></td></tr>`).join('')}</table>` : '<p class="muted">ما سجلتي مبيعات بعد.</p>'}</section>`);
+      ${sales.map((x) => `<tr data-s="${x.id}"><td class="num">${esc(x.date)}</td><td>${esc(x.who)}${x.auto ? ' <span class="chip good">تلقائي</span>' : ''}</td><td>${esc(x.plan)}</td><td class="num">${x.amount.toFixed(2)}</td><td class="tiny">${esc(x.note)}</td><td><button class="btn sm bad" data-sd type="button">حذف</button></td></tr>`).join('')}</table>` : '<p class="muted">ما سجلتي مبيعات بعد.</p>'}</section>`);
+  app.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { finRange = b.dataset.range; finance(); }));
   $('#sAdd').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try { await api('POST', '/api/admin/finance/sales', { amount: Number($('#sAmt').value), who: $('#sWho').value, plan: $('#sPlan').value, date: $('#sDate').value, note: $('#sNote').value }); toast('تم التسجيل ✓'); finance(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }

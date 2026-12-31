@@ -5,12 +5,13 @@
 //   pay:mtx:<merchantTx>     → the transactionId (the notice carries both)
 //   pay:done:<transactionId> written once when the payment was applied (a plain INSERT: the second notice for the same payment is refused by the key)
 //   pay:phone:<userId>       the mobile number the customer gave (so the next payment does not ask again)
-import { get, run } from '../db/index.js';
+import { all, get, run } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { getSettings } from './team.js';
 import { startSubscription } from './watch.js';
 import * as promo from './promo.js';
 import * as referral from './referral.js';
+import { addSale } from './finance.js';
 import { createBill, normalizePhone, siteUrl } from '../services/tuwaiqpay.js';
 
 const PLAN_DEFAULTS = { monthly: { name: 'الاشتراك الشهري', price: 6, period: 'شهري', days: 30 }, yearly: { name: 'الاشتراك السنوي', price: 28, period: 'سنوي', days: 365 } };
@@ -21,6 +22,22 @@ export const MIN_BILL = 5; // TuwaiqPay refuses a bill below 5 riyals (or above 
 
 const readJson = async (key, fallback = null) => { try { return JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', key))?.value || 'null') ?? fallback; } catch { return fallback; } };
 const writeJson = (key, value) => run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
+
+/** A paid bill goes into the sales ledger (once: the transaction id is the key). `tx` is the stored bill row. */
+async function recordSale(key, tx, paidAt, method) {
+  const u = await get('SELECT name, username FROM users WHERE id = ?', tx.uid);
+  const email = (await get('SELECT value FROM app_settings WHERE key = ?', `email:${tx.uid}`))?.value || (String(u?.username || '').includes('@') ? u.username : '');
+  await addSale({ amount: tx.amount, plan: tx.plan === 'yearly' ? 'سنوي' : 'شهري', who: email || u?.name || `#${tx.uid}`, date: String(paidAt || '').slice(0, 10), note: tx.promo ? `كود ${tx.promo}` : tx.ref ? `رابط مسوّق ${tx.ref}` : '', tx: key, uid: tx.uid, method, auto: true });
+}
+
+/** Every bill that was paid but is not in the ledger yet goes in (a safety net: the notice does this by itself when it arrives). */
+export async function syncPaidSales() {
+  const rows = await all("SELECT key, value FROM app_settings WHERE key LIKE 'pay:tx:%'");
+  for (const r of rows) {
+    let tx; try { tx = JSON.parse(r.value); } catch { continue; }
+    if (tx?.status === 'paid') await recordSale(r.key.slice(7), tx, tx.paid_at, tx.method).catch((e) => console.error('sale sync failed:', e.message));
+  }
+}
 
 /** The two plans; the owner's prices (settings → pricing, matched by «شهري» / «سنوي») win over the defaults. */
 export async function plans() {
@@ -106,6 +123,8 @@ export async function applyNotice(body) {
   }
   if (tx.promo) await promo.useCut(tx.uid, tx.promo); // the code counts as used only when the payment went through
   await referral.onPaid(tx.uid, key, tx.plan, t?.bill?.amount ?? tx.amount).catch((e) => console.error('referral commission failed:', e.message)); // the member who brought this learner earns their commission
-  await writeJson(`pay:tx:${key}`, { ...tx, status: 'paid', paid_at: t?.paymentDate || new Date().toISOString(), method: t?.paymentMethod?.code || '' });
+  const paidAt = t?.paymentDate || new Date().toISOString();
+  await writeJson(`pay:tx:${key}`, { ...tx, status: 'paid', paid_at: paidAt, method: t?.paymentMethod?.code || '' });
+  await recordSale(key, tx, paidAt, t?.paymentMethod?.code || '').catch((e) => console.error('sale record failed:', e.message)); // the owner's «المبيعات» page fills itself
   return { ok: true, reason: 'applied' };
 }

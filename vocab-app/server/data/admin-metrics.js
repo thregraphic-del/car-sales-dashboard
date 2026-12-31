@@ -4,7 +4,7 @@
 import { all, get } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { listPayouts } from './team.js';
-import { ledgerSummary } from './finance.js';
+import { ledgerSummary, listSales } from './finance.js';
 import { emailMap, emailFor } from './admin-tools.js';
 
 /** How a customer is shown in the panel's lists: the email first (it is the sign-in name), else the name, else the username. */
@@ -86,6 +86,39 @@ export async function finance() {
   const rate = led.rate;
   const aiSar = Number(ai.c) * rate;
   return { sales: led.total, sales_month: led.month, count: led.count, payouts, ai_usd: Number(ai.c), ai_usd_month: Number(aiMonth.c), ai_sar: aiSar, rate, net: led.total - payouts - aiSar };
+}
+
+/** The money page for a period: today / the last 7 days / the last 30 days / this month / everything. All from real records. */
+const RANGE_LIST = [['today', 'اليوم'], ['7', 'آخر ٧ أيام'], ['30', 'آخر ٣٠ يوم'], ['month', 'هذا الشهر'], ['all', 'الكل']]; // an array on purpose: a JS object would put «7» and «30» first
+export const RANGES = Object.fromEntries(RANGE_LIST);
+export async function financeRange(range = 'month') {
+  const r = Object.hasOwn(RANGES, range) ? range : 'month';
+  const from = r === 'today' ? daysBack(0) : r === '7' ? daysBack(6) : r === '30' ? daysBack(29) : r === 'month' ? `${daysBack(0).slice(0, 7)}-01` : '';
+  const inRange = (d) => !from || String(d || '').slice(0, 10) >= from;
+  const sales = await listSales();
+  const mine = sales.filter((s) => inRange(s.date));
+  const revenue = mine.reduce((n, s) => n + s.amount, 0);
+  const who = (s) => (s.uid ? `u${s.uid}` : `w${s.who}`);
+  const firstDay = new Map(); // the day each payer first paid, ever
+  for (const s of sales) { const k = who(s); if (!firstDay.has(k) || s.date < firstDay.get(k)) firstDay.set(k, s.date); }
+  const payers = new Set(mine.map(who));
+  const newPayers = [...payers].filter((k) => inRange(firstDay.get(k)));
+  const byPlan = {};
+  for (const s of mine) { const p = s.plan || '—'; byPlan[p] = byPlan[p] || { n: 0, sum: 0 }; byPlan[p].n += 1; byPlan[p].sum += s.amount; }
+  let commission = 0;
+  for (const row of await all("SELECT value FROM app_settings WHERE key LIKE 'ref:pay:%'")) { try { const v = JSON.parse(row.value); if (inRange(v.at)) commission += v.cents / 100; } catch { /* skip */ } }
+  const paidOut = (await listPayouts()).filter((p) => p.status === 'paid' && inRange(p.decided_at)).reduce((n, p) => n + p.amount_cents, 0) / 100;
+  const ai = Number((await get(`SELECT COALESCE(SUM(cost), 0) AS c FROM ai_cost_items ${from ? 'WHERE day >= ?' : ''}`, ...(from ? [from] : []))).c);
+  const rate = (await ledgerSummary()).rate;
+  const subs = (await subscriptions()).filter((s) => s.active);
+  const regs = toInt((await get(`SELECT COUNT(*) AS c FROM users WHERE role <> 'guest' ${from ? 'AND substr(created_at, 1, 10) >= ?' : ''}`, ...(from ? [from] : []))).c);
+  return {
+    range: r, from, ranges: RANGE_LIST,
+    revenue, payments: mine.length, payers: payers.size, new_payers: newPayers.length,
+    new_accounts: regs, subscribers_now: subs.length, trials_now: subs.filter((s) => s.trial).length,
+    by_plan: byPlan, commission, paid_out: paidOut, ai_usd: ai, ai_sar: ai * rate, rate,
+    net: revenue - commission - ai * rate,
+  };
 }
 
 /* ------------------------------------------------------------------ the home screen */

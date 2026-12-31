@@ -15,6 +15,7 @@ import { listSettings, saveSetting, resetSetting, auditLog } from '../data/setti
 import { usersWithStatus, userAction, searchWords, editWord, systemStatus } from '../data/admin-tools.js';
 import * as metrics from '../data/admin-metrics.js';
 import { listSales, addSale, deleteSale } from '../data/finance.js';
+import { syncPaidSales } from '../data/payments.js';
 import { listFeedback } from '../data/feedback.js';
 import { createNotice, deleteNotice, listNotices, AUDIENCES } from '../data/notifications.js';
 
@@ -51,7 +52,12 @@ router.put('/settings', wrap(async (req) => ({ ok: true, settings: await saveSet
 router.get('/dashboard', wrap(async () => ({ ...(await metrics.overview()), finance: await metrics.finance() })));
 router.get('/metric/:name', wrap(async (req) => metrics.metric(String(req.params.name))));
 router.get('/users/:id/detail', wrap(async (req) => metrics.userDetail(idParam(req))));
-router.get('/finance', wrap(async () => ({ sales: await listSales(), finance: await metrics.finance() })));
+router.get('/finance', wrap(async (req) => {
+  await syncPaidSales(); // a paid bill that is not in the ledger yet goes in first
+  const all = await listSales();
+  const period = await metrics.financeRange(String(req.query.range || 'month'));
+  return { sales: all.filter((s) => !period.from || String(s.date).slice(0, 10) >= period.from), finance: await metrics.finance(), period };
+}));
 router.post('/finance/sales', wrap(async (req) => { await addSale(req.body || {}); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, `سجّل بيعة ${Number(req.body?.amount) || 0} ريال`); return { sales: await listSales(), finance: await metrics.finance() }; }));
 router.delete('/finance/sales/:id', wrap(async (req) => { await deleteSale(idParam(req)); return { sales: await listSales(), finance: await metrics.finance() }; }));
 router.get('/feedback', wrap(async (req) => ({ items: await listFeedback(req.userId, { admin: true }) })));

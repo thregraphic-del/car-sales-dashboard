@@ -219,3 +219,23 @@ test('marketing: a member\'s link counts visits, sign-ups and payers; the learne
   assert.deepEqual([set.discount, set.commission.value], [25, 3]);
   await assert.rejects(() => referral.setRates(memberId, { discount: 95 }));
 });
+
+test('the owner\'s sales page fills itself from payments: every paid bill is in the ledger once; periods count payers, new payers and the money', async () => {
+  assert.ok((await call('POST', '/api/auth/login', { username: 'owner@example.com', password: 'pw1234' })).status < 300);
+  const r = await call('GET', '/api/admin/finance?range=all');
+  assert.equal(r.status, 200);
+  const paid = r.body.sales.filter((s) => s.auto);
+  assert.ok(paid.length >= 2, 'the payments of the tests before are in the ledger');
+  assert.equal(new Set(paid.map((s) => s.tx)).size, paid.length); // never twice
+  assert.equal(r.body.period.payments, r.body.sales.length);
+  assert.ok(r.body.period.payers >= 2 && r.body.period.new_payers === r.body.period.payers);
+  assert.ok(Math.abs(r.body.period.revenue - r.body.sales.reduce((n, s) => n + s.amount, 0)) < 0.001);
+  assert.ok(r.body.period.commission > 0); // the marketing payment above earned its member a commission
+  const today = await call('GET', '/api/admin/finance?range=today');
+  assert.equal(today.body.period.range, 'today');
+  assert.equal(today.body.period.payments, r.body.sales.filter((s) => s.date === new Date().toISOString().slice(0, 10)).length); // only the ones dated today (the fixture notices carry yesterday's date)
+  const week = await call('GET', '/api/admin/finance?range=7');
+  assert.equal(week.body.period.payments, r.body.sales.length); // all within the last 7 days
+  assert.equal((await call('GET', '/api/admin/finance?range=bogus')).body.period.range, 'month'); // an unknown filter falls back
+  assert.equal((await call('GET', '/api/admin/finance?range=all')).body.sales.length, r.body.sales.length); // opening the page twice adds nothing
+});
