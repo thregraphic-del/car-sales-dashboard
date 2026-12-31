@@ -278,29 +278,42 @@ async function curated() {
   draw();
 }
 
-// 🎟️ discount codes: how many days each gives, a use limit, on/off, and how many times each was used
+// 🎟️ discount codes: two kinds — free days, or a price cut (%) — with a use limit, on/off, and how many times each was used
 async function promos() {
   const { codes } = await api('GET', '/api/admin/promos');
-  const row = (c = {}) => `<div class="row wrap" data-pr style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
+  const row = (c = {}) => {
+    const kind = c.kind === 'percent' ? 'percent' : 'days';
+    return `<div class="row wrap" data-pr style="gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">
     <input class="input en" data-f="code" value="${esc(c.code || '')}" placeholder="الكود" style="max-width:130px">
-    <input class="input" data-f="days" type="number" min="0" max="365" value="${esc(c.days ?? 30)}" style="max-width:90px"><span class="tiny muted">يوم (٠ = غير منتهي)</span>
+    <select class="input" data-f="kind" style="max-width:200px;min-width:170px"><option value="days" ${kind === 'days' ? 'selected' : ''}>🎁 أيام مجانية</option><option value="percent" ${kind === 'percent' ? 'selected' : ''}>🏷️ خصم على السعر</option></select>
+    <span data-kind="days" ${kind === 'days' ? '' : 'hidden'}><input class="input" data-f="days" type="number" min="0" max="365" value="${esc(c.days ?? 30)}" style="max-width:90px"> <span class="tiny muted">يوم (٠ = غير منتهي)</span></span>
+    <span data-kind="percent" ${kind === 'percent' ? '' : 'hidden'}><input class="input" data-f="percent" type="number" min="1" max="99" value="${esc(c.percent || 20)}" style="max-width:90px"> <span class="tiny muted">٪ خصم</span></span>
     <input class="input" data-f="per_account" type="number" min="0" value="${esc(c.per_account ?? 1)}" style="max-width:90px"><span class="tiny muted">مرات لكل حساب (٠ = بلا حد)</span>
     <input class="input" data-f="limit" type="number" min="0" value="${esc(c.limit ?? 0)}" style="max-width:110px"><span class="tiny muted">حد (٠ = بدون حد)</span>
     <label class="tiny"><input type="checkbox" data-f="active" ${c.active === false ? '' : 'checked'}> مفعّل</label>
     <span class="chip">استُخدم ${c.used ?? 0}${c.limit ? ` من ${c.limit}` : ''}</span>
     <button class="btn bad sm" data-pr-del type="button">حذف</button></div>`;
+  };
   shell(`<h1>أكواد الخصم</h1>
-    <section class="card"><p class="muted small">كل كود يعطي عدد أيام اشتراك مجانية. كل حساب يستخدم الكود مرة وحدة.</p>
+    <section class="card"><p class="muted small">اختاري نوع كل كود: <b>🎁 أيام مجانية</b> (يبدأ الاشتراك مباشرة بعدد الأيام) أو <b>🏷️ خصم على السعر</b> (نسبة تنقص من سعر الاشتراك عند الدفع، ويُحسب الكود مستخدم بعد نجاح الدفع فقط).</p>
       <div id="prList">${codes.map((c) => row(c)).join('')}</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="prAdd" type="button">＋ كود جديد</button><button class="btn good" id="prSave" type="button">حفظ الأكواد</button></div>
     </section>`);
   const list = app.querySelector('#prList');
-  app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ days: 30, limit: 0, per_account: 1, active: true })));
+  app.querySelector('#prAdd').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row({ kind: 'days', days: 30, limit: 0, per_account: 1, active: true })));
   list.addEventListener('click', (e) => { if (e.target.matches('[data-pr-del]')) e.target.closest('[data-pr]').remove(); });
+  list.addEventListener('change', (e) => { // the kind picks which box shows: days or percent
+    if (!e.target.matches('[data-f=kind]')) return;
+    const r = e.target.closest('[data-pr]');
+    r.querySelector('[data-kind=days]').hidden = e.target.value !== 'days';
+    r.querySelector('[data-kind=percent]').hidden = e.target.value !== 'percent';
+  });
   app.querySelector('#prSave').addEventListener('click', async () => {
     const rows = [...list.querySelectorAll('[data-pr]')].map((r) => ({
       code: r.querySelector('[data-f=code]').value.trim(),
+      kind: r.querySelector('[data-f=kind]').value,
       days: Number(r.querySelector('[data-f=days]').value),
+      percent: Number(r.querySelector('[data-f=percent]').value),
       per_account: Number(r.querySelector('[data-f=per_account]').value) || 0,
       limit: Number(r.querySelector('[data-f=limit]').value) || 0,
       active: r.querySelector('[data-f=active]').checked,

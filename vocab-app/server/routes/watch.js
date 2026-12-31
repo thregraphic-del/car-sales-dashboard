@@ -15,10 +15,11 @@ router.post('/', wrap(async (req) => watch.addWatch(req.userId, req.body?.second
 
 export const subRouter = Router();
 subRouter.get('/', wrap(async (req) => {
-  const plans = await pay.plans();
+  const { plans, promo: cut } = await pay.plansFor(req.userId);
   return {
     plan: { ...plans[0], trial_days: 5 }, // kept for older screens
     plans,
+    promo: cut, // a price-cut code waiting for the next payment ({ code, percent }) or null
     status: await watch.subscriptionOf(req.userId),
     watch: await watch.watchStatus(req.userId),
     payments_ready: payConfigured(),
@@ -30,6 +31,7 @@ subRouter.get('/', wrap(async (req) => {
 subRouter.post('/checkout', wrap(async (req) => pay.startCheckout(req.user, { plan: String(req.body?.plan || ''), phone: req.body?.phone })));
 subRouter.post('/trial', wrap(async () => { throw httpError(503, 'التجربة المجانية مو متاحة الحين.'); }));
 // a discount code (the owner's list in the admin panel)
-subRouter.post('/code', wrap(async (req) => ({ status: await promo.redeem(req.userId, req.body?.code) })));
+subRouter.post('/code', wrap(async (req) => promo.redeem(req.userId, req.body?.code))); // days code → { kind:'days', status }, percent code → { kind:'percent', promo }
+subRouter.delete('/code', wrap(async (req) => { await promo.dropCut(req.userId); return { ok: true }; }));
 subRouter.post('/cancel', wrap(async (req) => ({ status: await watch.cancelSubscription(req.userId) })));
 export default router;

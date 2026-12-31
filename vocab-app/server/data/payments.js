@@ -9,6 +9,7 @@ import { get, run } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { getSettings } from './team.js';
 import { startSubscription } from './watch.js';
+import * as promo from './promo.js';
 import { createBill, normalizePhone, siteUrl } from '../services/tuwaiqpay.js';
 
 const PLAN_DEFAULTS = { monthly: { name: 'الاشتراك الشهري', price: 6, period: 'شهري', days: 30 }, yearly: { name: 'الاشتراك السنوي', price: 28, period: 'سنوي', days: 365 } };
@@ -32,32 +33,41 @@ export async function plans() {
 
 export const savedPhone = async (uid) => (await readJson(`pay:phone:${uid}`, '')) || '';
 
+/** The plans with this learner's price: a waiting percent code lowers it (never below 1 riyal). */
+export async function plansFor(uid) {
+  const cut = await promo.priceCut(uid);
+  const list = (await plans()).map((p) => ({ ...p, pay_price: cut ? Math.max(1, money(p.price * (100 - cut.percent) / 100)) : p.price }));
+  return { plans: list, promo: cut };
+}
+
 /** Open a bill for this learner and plan; returns the payment link. A bill opened a moment ago for the same plan is reused (no pile of bills from repeated taps). */
 export async function startCheckout(user, { plan, phone }) {
   if (!user || user.role === 'guest') throw httpError(403, 'سجّل حساب أولًا ثم اشترك.');
-  const p = (await plans()).find((x) => x.id === plan);
+  const all = await plansFor(user.id);
+  const p = all.plans.find((x) => x.id === plan);
   if (!p) throw httpError(400, 'اختر الاشتراك الشهري أو السنوي.');
+  const price = p.pay_price; // the server's price, with the learner's code if any
   const mobile = normalizePhone(phone) || (await savedPhone(user.id));
   if (!mobile) throw httpError(400, 'اكتب رقم جوالك (مثل 0501234567) عشان نفتح لك صفحة الدفع.');
 
   const last = await readJson(`pay:last:${user.id}`);
-  if (last && last.plan === p.id && last.amount === p.price && last.mobile === mobile && last.expire && new Date(last.expire).getTime() > Date.now() + 60000 && Date.now() - last.at < 10 * 60000) {
+  if (last && last.plan === p.id && last.amount === price && last.mobile === mobile && last.expire && new Date(last.expire).getTime() > Date.now() + 60000 && Date.now() - last.at < 10 * 60000) {
     const tx = await readJson(`pay:tx:${last.transactionId}`);
     if (tx?.status === 'pending') return { link: tx.link, reused: true };
   }
 
   const bill = await createBill({
-    amount: p.price,
+    amount: price,
     description: `3Goal — ${p.name}`,
     customerName: user.name || user.username || 'Customer',
     customerMobilePhone: mobile,
     redirectUrl: `${siteUrl()}/#/subscription`,
   });
-  const row = { uid: user.id, plan: p.id, days: p.days, amount: p.price, billId: bill.billId, merchantTransactionId: bill.merchantTransactionId, link: bill.link, expire: bill.expireDate, status: 'pending', created: new Date().toISOString() };
+  const row = { uid: user.id, plan: p.id, days: p.days, amount: price, promo: all.promo?.code || '', billId: bill.billId, merchantTransactionId: bill.merchantTransactionId, link: bill.link, expire: bill.expireDate, status: 'pending', created: new Date().toISOString() };
   await writeJson(`pay:tx:${bill.transactionId}`, row);
   if (bill.merchantTransactionId) await writeJson(`pay:mtx:${bill.merchantTransactionId}`, bill.transactionId);
   await writeJson(`pay:phone:${user.id}`, mobile);
-  await writeJson(`pay:last:${user.id}`, { plan: p.id, amount: p.price, mobile, transactionId: bill.transactionId, expire: bill.expireDate, at: Date.now() });
+  await writeJson(`pay:last:${user.id}`, { plan: p.id, amount: price, mobile, transactionId: bill.transactionId, expire: bill.expireDate, at: Date.now() });
   return { link: bill.link };
 }
 
@@ -92,6 +102,7 @@ export async function applyNotice(body) {
     await run('DELETE FROM app_settings WHERE key = ?', `pay:done:${key}`).catch(() => {});
     throw err;
   }
+  if (tx.promo) await promo.useCut(tx.uid, tx.promo); // the code counts as used only when the payment went through
   await writeJson(`pay:tx:${key}`, { ...tx, status: 'paid', paid_at: t?.paymentDate || new Date().toISOString(), method: t?.paymentMethod?.code || '' });
   return { ok: true, reason: 'applied' };
 }

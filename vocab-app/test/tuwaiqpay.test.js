@@ -110,3 +110,41 @@ test('someone not signed in cannot pay; the notice endpoint answers 503 when no 
   cookie = '';
   assert.equal((await call('POST', '/api/subscription/checkout', { plan: 'monthly', phone: '0501234567' })).status, 401);
 });
+
+test('discount codes: a percent code cuts the price (server side) and counts only once the payment went through; a days code gives free days', async () => {
+  const promo = await import('../server/data/promo.js');
+  assert.ok((await call('POST', '/api/auth/login', { username: 'owner@example.com', password: 'pw1234' })).status < 300); // the test before this one left the browser signed out
+  await promo.saveCodes([
+    { code: 'OFF50', kind: 'percent', percent: 50, per_account: 1, limit: 0, active: true },
+    { code: 'FREE7', kind: 'days', days: 7, per_account: 1, limit: 0, active: true },
+  ]);
+  assert.equal((await promo.listCodes()).find((c) => c.code === 'OFF50').percent, 50);
+  await assert.rejects(() => promo.saveCodes([{ code: 'BAD', kind: 'percent', percent: 100 }])); // 100% is not a cut
+
+  const red = await call('POST', '/api/subscription/code', { code: 'OFF50' });
+  assert.equal(red.status, 200);
+  assert.deepEqual(red.body, { kind: 'percent', promo: { code: 'OFF50', percent: 50 } });
+  const page = await call('GET', '/api/subscription');
+  assert.equal(page.body.promo.percent, 50);
+  assert.deepEqual(page.body.plans.map((p) => [p.price, p.pay_price]), [[6, 3], [28, 14]]);
+
+  const before = sent.filter((x) => x.url.endsWith('/integration/bills')).length;
+  const co = await call('POST', '/api/subscription/checkout', { plan: 'yearly', phone: '0501234567' });
+  assert.equal(co.status, 200);
+  const bill = sent.filter((x) => x.url.endsWith('/integration/bills'))[before];
+  assert.equal(bill.body.amount, 14); // half of 28, decided by the server
+  const id = Number(co.body.link.split('/').pop());
+  // not used yet: the payment has not happened
+  assert.equal((await promo.listCodes()).find((c) => c.code === 'OFF50').used, 0);
+  // the notice for the discounted amount is accepted (and a full-price one is not)
+  assert.equal((await hook(notice(id, { amount: 28 }))).body.ok, false);
+  assert.equal((await hook(notice(id, { amount: 14 }))).body.ok, true);
+  assert.equal((await promo.listCodes()).find((c) => c.code === 'OFF50').used, 1);
+  assert.equal((await call('GET', '/api/subscription')).body.promo, null); // the waiting cut is cleared
+  // once per account: it cannot be kept again
+  assert.equal((await call('POST', '/api/subscription/code', { code: 'OFF50' })).status, 409);
+
+  const free = await call('POST', '/api/subscription/code', { code: 'FREE7' });
+  assert.equal(free.body.kind, 'days');
+  assert.equal(free.body.status.active, true);
+});

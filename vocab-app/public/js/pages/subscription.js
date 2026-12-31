@@ -43,10 +43,11 @@ export async function render(view) {
         <b>${d.status.active ? 'تمديد الاشتراك' : 'اشترك'}</b>
         ${d.pending && !d.late ? '<p class="small" style="margin:0">⏳ نتأكد من دفعتك… لحظات.</p>' : ''}
         ${d.late ? '<p class="small" style="margin:0">ما وصلنا تأكيد الدفع بعد. جرّب <a href="#/subscription" onclick="location.reload();return false">تحديث الصفحة</a>، وإذا انسحب المبلغ ولم يتفعّل اشتراكك راسلنا واتساب 0537248302 وبنفعّله لك فورًا.</p>' : ''}
-        <div class="stack" style="gap:8px">${d.plans.map((p, i) => `<label class="card row between" style="padding:10px 12px;cursor:pointer;gap:10px"><span class="row" style="gap:8px"><input type="radio" name="plan" value="${esc(p.id)}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b></span><span><b class="en-inline" style="font-size:20px">${esc(p.price)}</b> <span class="small">ريال / ${esc(p.period)}</span></span></label>`).join('')}</div>
+        <div class="stack" style="gap:8px">${d.plans.map((p, i) => `<label class="card row between" style="padding:10px 12px;cursor:pointer;gap:10px"><span class="row" style="gap:8px"><input type="radio" name="plan" value="${esc(p.id)}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b></span><span>${d.promo ? `<s class="small muted en-inline">${esc(p.price)}</s> ` : ''}<b class="en-inline" style="font-size:20px">${esc(p.pay_price ?? p.price)}</b> <span class="small">ريال / ${esc(p.period)}</span></span></label>`).join('')}</div>
         <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تدفع مرة لكل فترة، وما ينسحب منك شي تلقائي</li><li>الدفع بمدى أو فيزا أو ماستر أو أمريكان إكسبرس، والتفعيل فوري بعد الدفع</li></ul>
         ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا (من الإعدادات) ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>
         <button class="btn primary" id="payBtn">${d.status.active ? 'مدّد الاشتراك' : 'اشترك الحين'}</button>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
+        ${d.promo ? `<p class="small" style="margin:0">🏷️ تم تطبيق كود <b class="en-inline">${esc(d.promo.code)}</b>: خصم <b>${esc(d.promo.percent)}٪</b> على دفعتك القادمة. <button type="button" class="link-btn tiny" id="promoDrop">إلغاء الكود</button></p>` : ''}
         <button type="button" class="link-btn tiny" id="promoToggle" style="justify-self:start">عندك كود خصم؟</button>
         <div class="row hidden" id="promoRow" style="gap:8px;flex-wrap:wrap"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:120px"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
       </div>
@@ -59,8 +60,13 @@ export async function render(view) {
       if (!row.classList.contains('hidden')) box.querySelector('#promoIn').focus();
     });
     box.querySelector('#promoBtn')?.addEventListener('click', async () => {
-      try { await api.redeemCode(box.querySelector('#promoIn').value.trim()); toast('تم تفعيل شهر مجاني ✓'); draw(); } catch (err) { toast(err.message); }
+      try {
+        const r = await api.redeemCode(box.querySelector('#promoIn').value.trim());
+        toast(r.kind === 'percent' ? `تم تطبيق خصم ${r.promo.percent}٪ على دفعتك 🏷️` : 'تم تفعيل الأيام المجانية ✓');
+        draw();
+      } catch (err) { toast(err.message); }
     });
+    box.querySelector('#promoDrop')?.addEventListener('click', async () => { try { await api.dropCode(); draw(); } catch (err) { toast(err.message); } });
     box.querySelector('#payBtn')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
