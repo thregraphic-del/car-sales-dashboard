@@ -6,6 +6,7 @@ import { wrap, idParam } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import { plans, MIN_BILL } from '../data/payments.js';
 import * as promo from '../data/promo.js';
+import * as referral from '../data/referral.js';
 import { isOwner } from '../lib/paid.js';
 import { creditStatus } from '../data/credits.js';
 import { getSettings, saveSettings, overview, listUsers, listTeam, addCredit, listPayouts, decidePayout } from '../data/team.js';
@@ -27,8 +28,11 @@ router.get('/users', wrap(async (req) => {
   return { users: await usersWithStatus(await listUsers(guests ? 200 : 500, { guests })), guests, guest_count: Number(guest_count) };
 }));
 router.post('/users/:id', wrap(async (req) => userAction(idParam(req), req.body?.action, req.body || {}, req.user)));
-router.get('/team', wrap(async () => ({ members: await listTeam() })));
-router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await listTeam() })));
+// each member with their link stats (opened / signed up / paid / money / commission) and their rates (default or their own)
+const teamWithStats = async () => Promise.all((await listTeam()).map(async (m) => ({ ...m, stats: await referral.statsFor(m.id), rates: await referral.ratesOf(m.id) })));
+router.get('/team', wrap(async () => ({ members: await teamWithStats() })));
+router.put('/team/:id/rates', wrap(async (req) => { await referral.setRates(idParam(req), req.body || {}); return { members: await teamWithStats() }; }));
+router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await teamWithStats() })));
 router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
 // 🎬 shared videos: the queue waits here; publish with a category, reject, or take a published one down
 router.get('/curated', wrap(async () => ({ ...(await curated.adminView()), categories: curated.CATEGORIES })));

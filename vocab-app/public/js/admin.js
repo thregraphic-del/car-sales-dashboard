@@ -156,11 +156,17 @@ async function team() {
   const [{ members }, { settings }] = await Promise.all([api('GET', '/api/admin/team'), api('GET', '/api/admin/settings')]);
   const rule = settings.commission.value ? (settings.commission.mode === 'percent' ? `${settings.commission.value}٪ من اشتراك كل مشترك` : `${settings.commission.value} ريال عن كل مشترك`) : 'لم تُحدَّد العمولة بعد (من «الإعدادات»)';
   shell(`<h1>الفريق <span class="muted tiny">(${members.length})</span></h1>
-    <p class="muted tiny" style="margin:0">قاعدة العمولة الحالية: <b>${esc(rule)}</b>. العمولة تُضاف يدويًا هنا لما يشترك أحد بكود العضو (الموقع الحين ما فيه دفع تلقائي). الحد الأدنى للتحويل ${settings.min_payout} ريال.</p>
+    <p class="muted tiny" style="margin:0">قاعدة العمولة الحالية: <b>${esc(rule)}</b>. العمولة تنحسب تلقائيًا لكل دفعة ينفّذها أحد دخل برابط العضو أو كوده، وخصم الترحيب ${settings.ref_discount}٪ على أول دفعة له (تغيّرينه من «الإعدادات» أو لكل عضو من بطاقته). الحد الأدنى للتحويل ${settings.min_payout} ريال.</p>
     ${members.length ? members.map((m) => `<section class="card" data-m="${m.id}">
       <div class="row" style="justify-content:space-between"><div><b>${esc(m.name)}</b> <span class="chip num">${esc(m.code)}</span><div class="tiny muted"><span class="num">${esc(m.email)}</span> · <span class="num">+${esc(m.phone)}</span> · انضم ${date(m.joined)}</div></div>
-        <div class="row"><span class="chip">سجّلوا: <b class="num">${m.referrals}</b></span><span class="chip good">إجمالي: ${riyal(m.earned)}</span><span class="chip">محوّل: ${riyal(m.paid)}</span><span class="chip warn">متاح: ${riyal(m.available)}</span>${m.pending ? `<span class="chip bad">معلّق: ${riyal(m.pending)}</span>` : ''}</div></div>
+        <div class="row"><span class="chip">دخلوا الرابط: <b class="num">${m.stats.visits}</b></span><span class="chip">سجّلوا: <b class="num">${m.stats.signups}</b></span><span class="chip good">دفعوا: <b class="num">${m.stats.payers}</b></span><span class="chip">مبيعات: ${riyal(m.stats.revenue_cents)}</span><span class="chip good">عمولته من المبيعات: ${riyal(m.stats.commission_cents)}</span><span class="chip good">إجمالي: ${riyal(m.earned)}</span><span class="chip">محوّل: ${riyal(m.paid)}</span><span class="chip warn">متاح: ${riyal(m.available)}</span>${m.pending ? `<span class="chip bad">معلّق: ${riyal(m.pending)}</span>` : ''}</div></div>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:end"><label class="f tiny">خصم الترحيب ٪ ${m.rates.custom_discount ? '(خاص)' : '(الافتراضي)'}<input class="input num" style="max-width:90px" type="number" min="0" max="90" data-rdisc value="${m.rates.discount}"></label><label class="f tiny">العمولة ${m.rates.custom_commission ? '(خاصة)' : '(الافتراضية)'}<span class="row" style="gap:6px"><select class="input" data-rmode><option value="percent" ${m.rates.commission.mode === 'percent' ? 'selected' : ''}>٪ من الدفعة</option><option value="fixed" ${m.rates.commission.mode === 'fixed' ? 'selected' : ''}>ريال ثابت</option></select><input class="input num" style="max-width:90px" type="number" min="0" step="0.5" data-rval value="${m.rates.commission.value}"></span></label><button class="btn sm" data-rates="${m.id}">حفظ النسب</button><span class="tiny muted">رابطه: <span class="en-inline">${esc(location.origin)}/register?ref=${esc(m.code)}</span></span></div>
       <div class="row" style="margin-top:12px"><input class="input num" style="max-width:130px" type="number" step="0.01" placeholder="المبلغ بالريال" data-amt><input class="input" style="flex:1;min-width:160px" placeholder="ملاحظة (مثلًا: اشترك فلان)" data-note><button class="btn primary sm" data-credit="${m.id}">إضافة رصيد</button></div></section>`).join('') : '<section class="card muted">ما انضم أحد للفريق بعد. الرابط في الموقع: الإعدادات ← انضم لفريقنا.</section>'}`);
+  app.querySelectorAll('[data-rates]').forEach((b) => b.addEventListener('click', async () => {
+    const card = b.closest('[data-m]');
+    b.disabled = true;
+    try { await api('PUT', `/api/admin/team/${b.dataset.rates}/rates`, { discount: $('[data-rdisc]', card).value, commission: { mode: $('[data-rmode]', card).value, value: $('[data-rval]', card).value } }); toast('تم حفظ نسب العضو ✓'); team(); } catch (err) { toast(err.message); b.disabled = false; }
+  }));
   app.querySelectorAll('[data-credit]').forEach((b) => b.addEventListener('click', async () => {
     const card = b.closest('[data-m]');
     const amount = Number($('[data-amt]', card).value);
@@ -197,9 +203,10 @@ async function settings() {
   const rows = [...s.pricing, { name: '', price: '', period: '', note: '' }];
   shell(`<h1>الإعدادات والأسعار</h1>
     <div class="cols">
-      <section class="card" style="display:grid;gap:12px"><h2>عمولة الفريق</h2>
-        <label class="f">طريقة الحساب<select class="input" id="cMode"><option value="fixed" ${s.commission.mode === 'fixed' ? 'selected' : ''}>مبلغ ثابت لكل مشترك (ريال)</option><option value="percent" ${s.commission.mode === 'percent' ? 'selected' : ''}>نسبة من الاشتراك (٪)</option></select></label>
-        <label class="f">القيمة<input class="input num" id="cVal" type="number" min="0" step="0.5" value="${s.commission.value}"></label>
+      <section class="card" style="display:grid;gap:12px"><h2>التسويق بالعمولة</h2>
+        <label class="f">خصم الترحيب (٪) لكل من يدخل برابط أو كود مسوّق، على أول دفعة فقط<input class="input num" id="cDisc" type="number" min="0" max="90" step="1" value="${s.ref_discount}"></label>
+        <label class="f">طريقة الحساب<select class="input" id="cMode"><option value="percent" ${s.commission.mode === 'percent' ? 'selected' : ''}>نسبة من كل دفعة (٪)</option><option value="fixed" ${s.commission.mode === 'fixed' ? 'selected' : ''}>مبلغ ثابت عن كل دفعة (ريال)</option></select></label>
+        <label class="f">عمولة المسوّق (القيمة)<input class="input num" id="cVal" type="number" min="0" step="0.5" value="${s.commission.value}"></label>
         <label class="f">الحد الأدنى لطلب التحويل (ريال)<input class="input num" id="cMin" type="number" min="1" value="${s.min_payout}"></label></section>
       <section class="card" style="display:grid;gap:12px"><h2>بيانات التواصل (تظهر لكل المستخدمين)</h2>
         <label class="f">الإيميل<input class="input num" id="ctMail" type="email" value="${esc(s.contact.email)}" placeholder="name@example.com"></label>
@@ -226,7 +233,7 @@ async function settings() {
     const pricing = [...app.querySelectorAll('.pr-row')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value]))).filter((p) => p.name.trim());
     e.currentTarget.disabled = true;
     try {
-      await api('PUT', '/api/admin/settings', { help_video: $('#hvUrl').value, legal: Object.fromEntries([...app.querySelectorAll('[data-legal]')].map((t) => [t.dataset.legal, t.value])), commission: { mode: $('#cMode').value, value: Number($('#cVal').value) }, min_payout: Number($('#cMin').value), contact: { email: $('#ctMail').value, whatsapp: $('#ctWa').value, phone: $('#ctPh').value, instagram: $('#ctIg').value, tiktok: $('#ctTk').value, youtube: $('#ctYt').value, x: $('#ctX').value, snapchat: $('#ctSn').value, telegram: $('#ctTg').value, facebook: $('#ctFb').value }, pricing });
+      await api('PUT', '/api/admin/settings', { help_video: $('#hvUrl').value, legal: Object.fromEntries([...app.querySelectorAll('[data-legal]')].map((t) => [t.dataset.legal, t.value])), commission: { mode: $('#cMode').value, value: Number($('#cVal').value) }, ref_discount: Number($('#cDisc').value), min_payout: Number($('#cMin').value), contact: { email: $('#ctMail').value, whatsapp: $('#ctWa').value, phone: $('#ctPh').value, instagram: $('#ctIg').value, tiktok: $('#ctTk').value, youtube: $('#ctYt').value, x: $('#ctX').value, snapchat: $('#ctSn').value, telegram: $('#ctTg').value, facebook: $('#ctFb').value }, pricing });
       toast('تم الحفظ ✓');
     } catch (err) { toast(err.message); }
     e.currentTarget.disabled = false;

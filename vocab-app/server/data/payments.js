@@ -10,6 +10,7 @@ import { httpError } from '../lib/errors.js';
 import { getSettings } from './team.js';
 import { startSubscription } from './watch.js';
 import * as promo from './promo.js';
+import * as referral from './referral.js';
 import { createBill, normalizePhone, siteUrl } from '../services/tuwaiqpay.js';
 
 const PLAN_DEFAULTS = { monthly: { name: 'الاشتراك الشهري', price: 6, period: 'شهري', days: 30 }, yearly: { name: 'الاشتراك السنوي', price: 28, period: 'سنوي', days: 365 } };
@@ -36,7 +37,7 @@ export const savedPhone = async (uid) => (await readJson(`pay:phone:${uid}`, '')
 
 /** The plans with this learner's price: a waiting percent code lowers it, but never below TuwaiqPay's 5-riyal minimum bill. */
 export async function plansFor(uid) {
-  const cut = await promo.priceCut(uid);
+  const cut = (await promo.priceCut(uid)) || (await referral.discountFor(uid)); // the learner's own discount code first, else the first-payment cut of a member's link
   const list = (await plans()).map((p) => ({ ...p, pay_price: cut ? Math.min(p.price, Math.max(MIN_BILL, money(p.price * (100 - cut.percent) / 100))) : p.price }));
   return { plans: list, promo: cut };
 }
@@ -64,7 +65,7 @@ export async function startCheckout(user, { plan, phone }) {
     customerMobilePhone: mobile,
     redirectUrl: `${siteUrl()}/#/subscription`,
   });
-  const row = { uid: user.id, plan: p.id, days: p.days, amount: price, promo: all.promo?.code || '', billId: bill.billId, merchantTransactionId: bill.merchantTransactionId, link: bill.link, expire: bill.expireDate, status: 'pending', created: new Date().toISOString() };
+  const row = { uid: user.id, plan: p.id, days: p.days, amount: price, promo: all.promo && all.promo.via !== 'ref' ? all.promo.code : '', ref: all.promo?.via === 'ref' ? all.promo.code : '', billId: bill.billId, merchantTransactionId: bill.merchantTransactionId, link: bill.link, expire: bill.expireDate, status: 'pending', created: new Date().toISOString() };
   await writeJson(`pay:tx:${bill.transactionId}`, row);
   if (bill.merchantTransactionId) await writeJson(`pay:mtx:${bill.merchantTransactionId}`, bill.transactionId);
   await writeJson(`pay:phone:${user.id}`, mobile);
@@ -104,6 +105,7 @@ export async function applyNotice(body) {
     throw err;
   }
   if (tx.promo) await promo.useCut(tx.uid, tx.promo); // the code counts as used only when the payment went through
+  await referral.onPaid(tx.uid, key, tx.plan, t?.bill?.amount ?? tx.amount).catch((e) => console.error('referral commission failed:', e.message)); // the member who brought this learner earns their commission
   await writeJson(`pay:tx:${key}`, { ...tx, status: 'paid', paid_at: t?.paymentDate || new Date().toISOString(), method: t?.paymentMethod?.code || '' });
   return { ok: true, reason: 'applied' };
 }

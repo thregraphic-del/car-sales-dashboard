@@ -48,7 +48,7 @@ export async function render(view) {
         <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تدفع مرة لكل فترة، وما ينسحب منك شي تلقائي</li><li>الدفع بمدى أو فيزا أو ماستر أو أمريكان إكسبرس، والتفعيل فوري بعد الدفع</li></ul>
         ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا (من الإعدادات) ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>
         <button class="btn primary" id="payBtn">${d.status.active ? 'مدّد الاشتراك' : 'اشترك الحين'}</button>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
-        ${d.promo ? `<p class="small" style="margin:0">🏷️ تم تطبيق كود <b class="en-inline">${esc(d.promo.code)}</b>: خصم <b>${esc(d.promo.percent)}٪</b> على دفعتك القادمة. <button type="button" class="link-btn tiny" id="promoDrop">إلغاء الكود</button></p>` : ''}
+        ${d.promo ? `<p class="small" style="margin:0">🏷️ ${d.promo.via === 'ref' ? 'خصم الترحيب' : `تم تطبيق كود <b class="en-inline">${esc(d.promo.code)}</b>:`} <b>${esc(d.promo.percent)}٪</b> على دفعتك${d.promo.via === 'ref' ? ' الأولى' : ' القادمة'}. ${d.promo.via === 'ref' ? '' : '<button type="button" class="link-btn tiny" id="promoDrop">إلغاء الكود</button>'}</p>` : ''}
         <button type="button" class="link-btn tiny" id="promoToggle" style="justify-self:start">عندك كود خصم؟</button>
         <div class="row hidden" id="promoRow" style="gap:8px;flex-wrap:wrap"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:120px"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
       </div>
@@ -63,7 +63,7 @@ export async function render(view) {
     box.querySelector('#promoBtn')?.addEventListener('click', async () => {
       try {
         const r = await api.redeemCode(box.querySelector('#promoIn').value.trim());
-        toast(r.kind === 'percent' ? `تم تطبيق خصم ${r.promo.percent}٪ على دفعتك 🏷️` : 'تم تفعيل الأيام المجانية ✓');
+        toast(r.kind === 'percent' ? (r.promo.percent ? `تم تطبيق خصم ${r.promo.percent}٪ على دفعتك 🏷️` : 'تم تسجيل الكود ✓') : 'تم تفعيل الأيام المجانية ✓');
         draw();
       } catch (err) { toast(err.message); }
     });

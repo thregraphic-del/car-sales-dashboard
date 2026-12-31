@@ -6,6 +6,7 @@ import { httpError } from '../lib/errors.js';
 import { getSettings } from '../data/team.js';
 import * as watch from '../data/watch.js';
 import * as promo from '../data/promo.js';
+import * as referral from '../data/referral.js';
 import * as pay from '../data/payments.js';
 import { configured as payConfigured } from '../services/tuwaiqpay.js';
 
@@ -31,7 +32,15 @@ subRouter.get('/', wrap(async (req) => {
 subRouter.post('/checkout', wrap(async (req) => pay.startCheckout(req.user, { plan: String(req.body?.plan || ''), phone: req.body?.phone })));
 subRouter.post('/trial', wrap(async () => { throw httpError(503, 'التجربة المجانية مو متاحة الحين.'); }));
 // a discount code (the owner's list in the admin panel)
-subRouter.post('/code', wrap(async (req) => promo.redeem(req.userId, req.body?.code))); // days code → { kind:'days', status }, percent code → { kind:'percent', promo }
+// the owner's codes first; a team member's code (marketing) works here too: it counts for that member and cuts the first payment
+subRouter.post('/code', wrap(async (req) => {
+  try { return await promo.redeem(req.userId, req.body?.code); } catch (err) {
+    if (err.status !== 400) throw err; // «الكود غير صحيح» → maybe a member's code
+    const m = await referral.useMemberCode(req.userId, req.body?.code);
+    if (!m) throw err;
+    return m;
+  }
+})); // days code → { kind:'days', status }, percent code → { kind:'percent', promo }
 subRouter.delete('/code', wrap(async (req) => { await promo.dropCut(req.userId); return { ok: true }; }));
 subRouter.post('/cancel', wrap(async (req) => ({ status: await watch.cancelSubscription(req.userId) })));
 export default router;

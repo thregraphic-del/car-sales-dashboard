@@ -69,7 +69,10 @@ export async function render(view, { onDone, mode: initial, status: given }) {
       $('#err').classList.add('hidden');
       try {
         const sent = reg ? await api.register({ password: $('#pass').value, code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined }) : await api.login($('#user').value.trim(), $('#pass').value);
-        if (sent?.verify) { verifyScreen(view, sent.email, onDone); return; } // the code is in the email: confirm first
+        if (sent?.verify) { // the code is in the email: confirm first (a team code typed here is kept, and counted for its owner once the account is in)
+          try { const rc = $('#refcode')?.value.trim(); if (rc) localStorage.setItem('lt.ref', rc.toUpperCase().slice(0, 20)); } catch { /* ignore */ }
+          verifyScreen(view, sent.email, onDone); return;
+        }
         if (/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);
         if (reg) { try { localStorage.removeItem('lt.ref'); } catch { /* ignore */ } }
         view.innerHTML = '';

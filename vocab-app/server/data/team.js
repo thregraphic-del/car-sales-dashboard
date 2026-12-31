@@ -12,7 +12,8 @@ const nowIso = () => new Date().toISOString();
 const toInt = (v) => Math.max(0, Math.round(Number(v) || 0));
 
 export const DEFAULTS = {
-  commission: { mode: 'fixed', value: 0 }, // 'fixed' riyals per subscriber, or 'percent' of the subscription price
+  commission: { mode: 'percent', value: 20 }, // what a member earns per payment of someone they brought: 'percent' of the paid amount, or 'fixed' riyals (the owner changes it; per member too)
+  ref_discount: 15, // % off the FIRST payment of anyone who came through a member's link or code (the owner changes it; per member too)
   min_payout: 100, // riyals
   contact: { email: '', phone: '', whatsapp: '', instagram: '', tiktok: '', youtube: '', x: '', snapchat: '', telegram: '', facebook: '' },
   pricing: [], // [{ name, price, period, note }] — edited by the owner
@@ -23,6 +24,7 @@ export async function getSettings() {
   try { v = JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', SETTINGS_KEY))?.value || '{}'); } catch { /* defaults */ }
   return {
     commission: { ...DEFAULTS.commission, ...(v.commission || {}) },
+    ref_discount: Number.isFinite(v.ref_discount) ? v.ref_discount : DEFAULTS.ref_discount,
     min_payout: Number.isFinite(v.min_payout) ? v.min_payout : DEFAULTS.min_payout,
     contact: { ...DEFAULTS.contact, ...(v.contact || {}) },
     pricing: Array.isArray(v.pricing) ? v.pricing : [],
@@ -47,6 +49,7 @@ export async function saveSettings(patch = {}) {
     const value = Math.max(0, Math.min(mode === 'percent' ? 100 : 100000, Number(patch.commission.value) || 0));
     cur.commission = { mode, value };
   }
+  if (patch.ref_discount !== undefined) cur.ref_discount = Math.max(0, Math.min(90, Math.round(Number(patch.ref_discount) || 0)));
   if (patch.help_video !== undefined) {
     // only a Google Drive link (https://drive.google.com/…), otherwise nothing
     const u = String(patch.help_video || '').trim();

@@ -5,12 +5,13 @@ import { httpError } from '../lib/errors.js';
 import { isGuest } from '../lib/guest.js';
 import { emailOf, phoneOf } from '../services/recovery.js';
 import { memberOfUser, join, summary, requestPayout, ackPayouts } from '../data/team.js';
+import * as referral from '../data/referral.js';
 
 const router = Router();
 
 router.get('/me', wrap(async (req) => {
   const m = await memberOfUser(req.userId);
-  return { member: m ? await summary(m) : null };
+  return { member: m ? { ...(await summary(m)), stats: await referral.statsFor(m.id), rates: await referral.ratesOf(m.id) } : null };
 }));
 
 router.post('/join', wrap(async (req) => {

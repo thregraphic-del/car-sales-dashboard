@@ -171,3 +171,51 @@ test('owner panel: the customers list shows real accounts with their email, even
   const g = await call('GET', '/api/admin/users?guests=1');
   assert.ok(g.body.users.length > 0 && g.body.users.every((u) => u.role === 'guest'));
 });
+
+test('marketing: a member\'s link counts visits, sign-ups and payers; the learner gets 15% off the first payment; the member earns the commission, once', async () => {
+  const referral = await import('../server/data/referral.js');
+  const team = await import('../server/data/team.js');
+  // the owner's panel sets the default rates: 15% off, 20% commission
+  assert.ok((await call('POST', '/api/auth/login', { username: 'owner@example.com', password: 'pw1234' })).status < 300);
+  const me = await call('POST', '/api/team/join', {});
+  assert.equal(me.status, 200, JSON.stringify(me.body));
+  const code = me.body.member.code;
+  const memberId = (await team.listTeam()).find((m) => m.code === code).id;
+  assert.equal((await team.getSettings()).ref_discount, 15);
+
+  // a visitor opens the link (public, no sign-in needed) — counted once per call here, once per browser on the client
+  cookie = '';
+  assert.equal((await call('POST', '/api/ref/visit', { code })).status, 200);
+  assert.equal((await call('POST', '/api/ref/visit', { code: 'NOPE' })).body.ok, false);
+
+  // she signs up (the link's code travels with the registration), then pays
+  const reg = await call('POST', '/api/auth/register', { username: 'buyer@example.com', password: 'pw1234', name: 'مشترية', ref: code });
+  assert.ok(reg.status < 300, JSON.stringify(reg.body));
+  assert.equal((await call('POST', '/api/ref/claim', { code })).body.ok, true); // the page does this right after sign-in (the code is kept in the browser)
+  const sub = await call('GET', '/api/subscription');
+  assert.equal(sub.body.promo?.percent, 15);
+  assert.equal(sub.body.promo?.via, 'ref');
+  const cut15 = (price) => Math.max(5, Math.round(price * 85) / 100); // 15% off, never under the 5 riyal minimum of the gateway
+  assert.ok(sub.body.plans.every((p) => p.pay_price === cut15(p.price)), JSON.stringify(sub.body.plans));
+  const yearly = sub.body.plans.find((p) => p.id === 'yearly').pay_price;
+
+  const co = await call('POST', '/api/subscription/checkout', { plan: 'yearly', phone: '0501234567' });
+  assert.equal(co.status, 200, JSON.stringify(co.body));
+  const bill = sent.filter((x) => x.url.endsWith('/integration/bills')).at(-1);
+  assert.equal(bill.body.amount, yearly);
+  const k = n; // the bill number the fake just handed out
+  assert.equal((await hook(notice(k, { amount: yearly }))).status, 200);
+  assert.equal((await call('GET', '/api/subscription')).body.status.active, true);
+  await hook(notice(k, { amount: yearly })); // the same notice again: nothing more
+
+  const stats = await referral.statsFor(memberId);
+  assert.deepEqual([stats.visits, stats.signups, stats.payers, stats.payments], [1, 1, 1, 1]);
+  assert.equal(stats.revenue_cents, Math.round(yearly * 100));
+  assert.equal(stats.commission_cents, Math.round(yearly * 0.2 * 100)); // 20% of what was paid
+  assert.equal((await call('GET', '/api/subscription')).body.promo, null); // the welcome cut was for the first payment only
+
+  // per-member rates: the owner changes this member's cut and discount
+  const set = await referral.setRates(memberId, { discount: 25, commission: { mode: 'fixed', value: 3 } });
+  assert.deepEqual([set.discount, set.commission.value], [25, 3]);
+  await assert.rejects(() => referral.setRates(memberId, { discount: 95 }));
+});

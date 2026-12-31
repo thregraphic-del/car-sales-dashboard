@@ -57,10 +57,12 @@ export async function openTeam() {
         </div>
       <div class="tm-opt"><div class="tm-link"><div class="row" style="gap:8px"><input class="input en" id="tmLink" readonly value="${esc(link)}" aria-label="رابطك الخاص"><button type="button" class="btn sm" id="tmCopyLink">نسخ الرابط</button></div></div>
         </div>
-      <p class="tm-note" style="text-align:center;margin:10px 0"><b>شاركه وبيرجع لك نقاط 🎯</b></p>
+      <p class="tm-note" style="text-align:center;margin:10px 0"><b>شاركه وبيرجع لك نقاط 🎯</b>${me.rates ? `<span class="tiny muted" style="display:block">كل من يدخل برابطك أو كودك ياخذ خصم ${me.rates.discount}٪ على أول دفعة، وأنت تكسب ${me.rates.commission.mode === 'percent' ? `${me.rates.commission.value}٪` : riyal(me.rates.commission.value * 100)} من كل دفعة يدفعها</span>` : ''}</p>
       <button type="button" class="btn lg tm-share" id="tmShare">شارك رابطك وكودك</button>
       <div class="tm-stats">
+        <div><b>${me.stats?.visits ?? 0}</b><span class="tiny muted">دخلوا رابطك</span></div>
         <div><b>${me.referrals}</b><span class="tiny muted">سجّلوا بكودك</span></div>
+        <div><b>${me.stats?.payers ?? 0}</b><span class="tiny muted">دفعوا واشتركوا</span></div>
         <div><b>${riyal(me.available)}</b><span class="tiny muted">رصيدك المتاح</span></div>
         <div><b>${riyal(me.paid)}</b><span class="tiny muted">تم تحويله لك</span></div>
       </div>

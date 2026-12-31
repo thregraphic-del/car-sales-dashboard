@@ -240,7 +240,15 @@ document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse')
 // the pages' code (small static files) is fetched quietly a few seconds after the first page: the first tap on any tab has nothing to download
 setTimeout(() => { ['words', 'practice', 'add', 'settings'].forEach((k) => pages[k]().catch(() => {})); }, 3000);
 // a link with ?ref=CODE (from a team member) is remembered until the visitor registers
-try { const r = new URLSearchParams(location.search).get('ref'); if (r) localStorage.setItem('lt.ref', r.trim().toUpperCase().slice(0, 20)); } catch { /* ignore */ }
+try {
+  const r = new URLSearchParams(location.search).get('ref');
+  if (r) {
+    const code = r.trim().toUpperCase().slice(0, 20);
+    localStorage.setItem('lt.ref', code);
+    // one visit per browser per code, counted for the member whose link this is
+    if (localStorage.getItem('lt.ref.seen') !== code) { localStorage.setItem('lt.ref.seen', code); fetch('/api/ref/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => {}); }
+  }
+} catch { /* ignore */ }
 startReminder();
 startTooltips();
 startInfo();
@@ -396,6 +404,8 @@ async function start(boot = null) {
     try { localStorage.setItem('lt.seen', '1'); } catch { /* ignore */ }
     state.config = config;
     state.user = state.config.user;
+    // came through a member's link/code and is signed in now (signed up or logged in): count them for that member, once
+    try { const ref = localStorage.getItem('lt.ref'); if (ref && state.user && !state.user.guest) api.refClaim(ref).catch(() => {}).finally(() => { try { localStorage.removeItem('lt.ref'); } catch { /* ignore */ } }); } catch { /* ignore */ }
     import('./help/tour.js').then((m) => m.syncTours(state.config.tours || [])).catch(() => {});
   } catch (err) {
     if (err.status === 401) return showAuth();
