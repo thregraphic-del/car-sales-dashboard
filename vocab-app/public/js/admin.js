@@ -295,7 +295,7 @@ async function promos() {
     <button class="btn bad sm" data-pr-del type="button">حذف</button></div>`;
   };
   shell(`<h1>أكواد الخصم</h1>
-    <section class="card"><p class="muted small">اختاري نوع كل كود: <b>🎁 أيام مجانية</b> (يبدأ الاشتراك مباشرة بعدد الأيام) أو <b>🏷️ خصم على السعر</b> (نسبة تنقص من سعر الاشتراك عند الدفع، ويُحسب الكود مستخدم بعد نجاح الدفع فقط).</p>
+    <section class="card"><p class="muted small">اختاري نوع كل كود: <b>🎁 أيام مجانية</b> (يبدأ الاشتراك مباشرة بعدد الأيام) أو <b>🏷️ خصم على السعر</b> (نسبة تنقص من سعر الاشتراك عند الدفع، ويُحسب الكود مستخدم بعد نجاح الدفع فقط). <b>تنبيه:</b> أقل مبلغ تقبله بوابة الدفع ٥ ريال، فالخصم على الشهري (٦ ريال) ما ينزل عن ٥. للخصم الكبير استخدمي الأيام المجانية.</p>
       <div id="prList">${codes.map((c) => row(c)).join('')}</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="prAdd" type="button">＋ كود جديد</button><button class="btn good" id="prSave" type="button">حفظ الأكواد</button></div>
     </section>`);

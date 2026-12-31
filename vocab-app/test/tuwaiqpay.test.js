@@ -126,7 +126,7 @@ test('discount codes: a percent code cuts the price (server side) and counts onl
   assert.deepEqual(red.body, { kind: 'percent', promo: { code: 'OFF50', percent: 50 } });
   const page = await call('GET', '/api/subscription');
   assert.equal(page.body.promo.percent, 50);
-  assert.deepEqual(page.body.plans.map((p) => [p.price, p.pay_price]), [[6, 3], [28, 14]]);
+  assert.deepEqual(page.body.plans.map((p) => [p.price, p.pay_price]), [[6, 5], [28, 14]]); // the monthly cut stops at TuwaiqPay's 5-riyal minimum bill
 
   const before = sent.filter((x) => x.url.endsWith('/integration/bills')).length;
   const co = await call('POST', '/api/subscription/checkout', { plan: 'yearly', phone: '0501234567' });

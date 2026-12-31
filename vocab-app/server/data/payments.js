@@ -16,6 +16,7 @@ const PLAN_DEFAULTS = { monthly: { name: 'الاشتراك الشهري', price:
 const PAID_STATES = new Set(['PENDING_SETTLEMENT', 'SETTLED']); // TuwaiqPay: a successful payment is PENDING_SETTLEMENT and later SETTLED
 const PAID_BILL = new Set(['PAID', 'APPROVED']); // the document says PAID, the real notice says APPROVED (seen on the first live payment)
 const money = (n) => Math.round(Number(n) * 100) / 100;
+export const MIN_BILL = 5; // TuwaiqPay refuses a bill below 5 riyals (or above 20,000): «يجب أن يكون مبلغ الفاتورة بين 5 و20,000»
 
 const readJson = async (key, fallback = null) => { try { return JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', key))?.value || 'null') ?? fallback; } catch { return fallback; } };
 const writeJson = (key, value) => run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
@@ -33,10 +34,10 @@ export async function plans() {
 
 export const savedPhone = async (uid) => (await readJson(`pay:phone:${uid}`, '')) || '';
 
-/** The plans with this learner's price: a waiting percent code lowers it (never below 1 riyal). */
+/** The plans with this learner's price: a waiting percent code lowers it, but never below TuwaiqPay's 5-riyal minimum bill. */
 export async function plansFor(uid) {
   const cut = await promo.priceCut(uid);
-  const list = (await plans()).map((p) => ({ ...p, pay_price: cut ? Math.max(1, money(p.price * (100 - cut.percent) / 100)) : p.price }));
+  const list = (await plans()).map((p) => ({ ...p, pay_price: cut ? Math.min(p.price, Math.max(MIN_BILL, money(p.price * (100 - cut.percent) / 100))) : p.price }));
   return { plans: list, promo: cut };
 }
 

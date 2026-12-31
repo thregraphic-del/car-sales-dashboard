@@ -21,7 +21,8 @@ export async function render(view) {
       if ((d.status.until || null) !== (mark.until || null) && Date.now() - mark.t <= 30 * 60000) celebrate = true;
     } else if (mark) {
       d.pending = true;
-      pollUntil ??= Date.now() + 2 * 60000;
+      if (!mark.until_t) { mark.until_t = Date.now() + 2 * 60000; localStorage.setItem('pay.pending', JSON.stringify(mark)); } // the 2 minutes of waiting count from the first time back here, not from every reload
+      pollUntil ??= mark.until_t;
       if (Date.now() < pollUntil) setTimeout(() => { if (box.isConnected) draw().catch(() => {}); }, 4000);
       else d.late = true; // two minutes and no notice yet: say so instead of waiting forever
     }
