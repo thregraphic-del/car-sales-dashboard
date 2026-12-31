@@ -205,12 +205,14 @@ export async function overview() {
   return { users, content, ai, team };
 }
 
-export async function listUsers(limit = 200) {
+/** The accounts, newest first. Visitors (guests) are left out unless asked for: they are many and would push the real accounts out of the list. */
+export async function listUsers(limit = 500, { guests = false } = {}) {
   const rows = await all(`SELECT u.id, u.name, u.username, u.role, u.created_at,
       (SELECT COUNT(*) FROM user_vocabulary v WHERE v.user_id = u.id) AS words,
       (SELECT COUNT(*) FROM sources s WHERE s.user_id = u.id) AS sources,
       (SELECT COALESCE(SUM(c.cost),0) FROM ai_cost_items c WHERE c.user_id = u.id AND c.day LIKE ?) AS ai_month
-    FROM users u ORDER BY u.id DESC LIMIT ?`, `${day().slice(0, 7)}%`, Math.min(500, limit));
+    FROM users u ${guests ? "WHERE u.role = 'guest'" : "WHERE u.role <> 'guest'"} ORDER BY u.id DESC LIMIT ?`, `${day().slice(0, 7)}%`, Math.min(500, limit));
+  // (the SQL above counts per user; the guests list is shown only when the owner opens «الزوار»)
   return rows.map((r) => ({ id: r.id, name: r.name, username: r.username, role: r.role, created_at: r.created_at, words: toInt(r.words), sources: toInt(r.sources), ai_month: Number(r.ai_month) }));
 }
 

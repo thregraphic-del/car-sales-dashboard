@@ -158,3 +158,16 @@ test('policies: {monthly_price} / {yearly_price} follow the owner\'s prices', as
   t = await sec();
   assert.match(t, /٩ ريال سعودي شهريًا/); assert.match(t, /٤٩٫٥ ريال سعودي سنويًا/);
 });
+
+test('owner panel: the customers list shows real accounts with their email, even when hundreds of visitors came after them; visitors are opened separately', async () => {
+  const { run } = await import('../server/db/index.js');
+  for (let i = 0; i < 260; i += 1) await run("INSERT INTO users (name, username, role, password_hash) VALUES (?, ?, 'guest', '')", 'ضيف', `guest${i}x`);
+  assert.ok((await call('POST', '/api/auth/login', { username: 'owner@example.com', password: 'pw1234' })).status < 300);
+  const r = await call('GET', '/api/admin/users');
+  assert.equal(r.status, 200);
+  assert.ok(r.body.users.length >= 1 && r.body.users.every((u) => u.role !== 'guest'));
+  assert.ok(r.body.users.some((u) => u.email === 'owner@example.com'));
+  assert.ok(r.body.guest_count >= 260);
+  const g = await call('GET', '/api/admin/users?guests=1');
+  assert.ok(g.body.users.length > 0 && g.body.users.every((u) => u.role === 'guest'));
+});

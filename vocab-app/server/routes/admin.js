@@ -1,6 +1,7 @@
 // /api/admin — the owner's panel: numbers, customers, the team and payouts, prices and contact details.
 // Only the administrator account (or the single local learner) can use it.
 import { Router } from 'express';
+import { get } from '../db/index.js';
 import { wrap, idParam } from '../http.js';
 import { httpError } from '../lib/errors.js';
 import { plans, MIN_BILL } from '../data/payments.js';
@@ -20,7 +21,11 @@ const router = Router();
 router.use((req, _res, next) => (isOwner(req) ? next() : next(httpError(403, 'هذه اللوحة لصاحب الموقع فقط.'))));
 
 router.get('/overview', wrap(async () => ({ ...(await overview()), credits: await creditStatus().catch(() => null) })));
-router.get('/users', wrap(async () => ({ users: await usersWithStatus(await listUsers()) })));
+router.get('/users', wrap(async (req) => {
+  const guests = req.query.guests === '1';
+  const guest_count = (await get("SELECT COUNT(*) AS n FROM users WHERE role = 'guest'"))?.n || 0;
+  return { users: await usersWithStatus(await listUsers(guests ? 200 : 500, { guests })), guests, guest_count: Number(guest_count) };
+}));
 router.post('/users/:id', wrap(async (req) => userAction(idParam(req), req.body?.action, req.body || {}, req.user)));
 router.get('/team', wrap(async () => ({ members: await listTeam() })));
 router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await listTeam() })));
