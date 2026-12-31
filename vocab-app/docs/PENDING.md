@@ -560,6 +560,6 @@ after a word's meaning closes, a clear «خدمة النصوص وصلت حدها
 | 314 | Policies follow the prices: {monthly_price} / {yearly_price} in any policy text are filled with the owner's current prices when the page is shown (defaults use them; hint in the admin editor) | live |
 | 315 | Price-cut codes never push a bill below TuwaiqPay's 5-riyal minimum (it refused 2.4 and 1.2); the waiting hint counts its 2 minutes once; admin note about the minimum | live |
 | 316 | Owner panel warns (live under the row and when saving) if a price-cut code takes a plan under the 5-riyal minimum | live |
-| 317 | Owner «العملاء»: real accounts with their email first (visitors no longer push them out of the 200 newest); «👤 الزوار» button opens the visitors list | on preview |
-| 318 | Marketing by link/code: counts visits / sign-ups / payers per member; 15% off the first payment for anyone who came through a link or code (owner edits default + per member); commission (default 20% of each payment) credited automatically on payment; owner panel «الفريق» shows the numbers + per-member rates | on preview |
+| 317 | Owner «العملاء»: real accounts with their email first (visitors no longer push them out of the 200 newest); «👤 الزوار» button opens the visitors list | live |
+| 318 | Marketing by link/code: counts visits / sign-ups / payers per member; 15% off the first payment for anyone who came through a link or code (owner edits default + per member); commission (default 20% of each payment) credited automatically on payment; owner panel «الفريق» shows the numbers + per-member rates | live |
 
