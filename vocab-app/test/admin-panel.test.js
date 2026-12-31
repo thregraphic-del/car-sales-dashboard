@@ -105,7 +105,7 @@ test('policies: five pages with the default text for everyone; the owner edits o
   let sec = (await call('GET', '/api/legal')).body.sections;
   assert.deepEqual(sec.map((x) => x.key), keys);
   assert.ok(sec.every((x) => x.title && x.text.length > 50), 'each page has a title and the default text');
-  assert.match(sec.find((x) => x.key === 'pricing').text, /٢٨ ريالًا/);
+  assert.match(sec.find((x) => x.key === 'pricing').text, /٢٨ ريال سعودي سنويًا/);
   assert.match(sec.find((x) => x.key === 'contact').text, /thregoal1@gmail\.com/);
   const refundDefault = sec.find((x) => x.key === 'refund').text;
   // saving something else (e.g. the help video) must not freeze the defaults into the database

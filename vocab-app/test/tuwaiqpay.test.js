@@ -148,3 +148,13 @@ test('discount codes: a percent code cuts the price (server side) and counts onl
   assert.equal(free.body.kind, 'days');
   assert.equal(free.body.status.active, true);
 });
+
+test('policies: {monthly_price} / {yearly_price} follow the owner\'s prices', async () => {
+  const sec = async () => (await realFetch(app.base + '/api/legal').then((r) => r.json())).sections.find((x) => x.key === 'pricing').text;
+  let t = await sec();
+  assert.match(t, /٦ ريال سعودي شهريًا/); assert.match(t, /٢٨ ريال سعودي سنويًا/); assert.ok(!t.includes('{monthly_price}'));
+  const put = await call('PUT', '/api/admin/settings', { pricing: [{ name: 'الاشتراك الشهري', period: 'شهري', price: 9 }, { name: 'الاشتراك السنوي', period: 'سنوي', price: 49.5 }] });
+  assert.ok(put.status < 300, JSON.stringify(put.body));
+  t = await sec();
+  assert.match(t, /٩ ريال سعودي شهريًا/); assert.match(t, /٤٩٫٥ ريال سعودي سنويًا/);
+});
