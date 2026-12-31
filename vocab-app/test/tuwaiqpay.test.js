@@ -28,7 +28,7 @@ const call = async (method, url, body, extra = {}) => {
   const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
   return { status: res.status, body: await res.json().catch(() => null) };
 };
-const notice = (n2, over = {}) => ({ transactionDetails: { transactionId: `tx${n2}`, merchantTransactionId: `m${n2}`, transactionStatus: 'PENDING_SETTLEMENT', paymentDate: '2026-12-30T10:00:00', paymentMethod: { code: 'MADA' }, bill: { id: 100 + n2, status: 'PAID', amount: 6, ...over } } });
+const notice = (n2, over = {}) => ({ transactionDetails: { transactionId: `tx${n2}`, merchantTransactionId: `m${n2}`, transactionStatus: 'PENDING_SETTLEMENT', paymentDate: '2026-12-30T10:00:00', paymentMethod: { code: 'MADA' }, bill: { id: 100 + n2, status: 'APPROVED', amount: 6, ...over } } }); // the real notice says APPROVED (the document says PAID: both count)
 const hook = (body, secret = 'hook-secret') => call('POST', '/api/webhooks/tuwaiqpay', body, secret === null ? {} : { 'x-signature': secret });
 
 before(async () => {

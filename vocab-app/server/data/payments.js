@@ -13,6 +13,7 @@ import { createBill, normalizePhone, siteUrl } from '../services/tuwaiqpay.js';
 
 const PLAN_DEFAULTS = { monthly: { name: 'الاشتراك الشهري', price: 6, period: 'شهري', days: 30 }, yearly: { name: 'الاشتراك السنوي', price: 28, period: 'سنوي', days: 365 } };
 const PAID_STATES = new Set(['PENDING_SETTLEMENT', 'SETTLED']); // TuwaiqPay: a successful payment is PENDING_SETTLEMENT and later SETTLED
+const PAID_BILL = new Set(['PAID', 'APPROVED']); // the document says PAID, the real notice says APPROVED (seen on the first live payment)
 const money = (n) => Math.round(Number(n) * 100) / 100;
 
 const readJson = async (key, fallback = null) => { try { return JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', key))?.value || 'null') ?? fallback; } catch { return fallback; } };
@@ -70,7 +71,7 @@ export async function applyNotice(body) {
   if (!txId) return { ok: false, reason: 'no transactionId' };
   const status = String(t?.transactionStatus || '').toUpperCase();
   if (!PAID_STATES.has(status)) return { ok: false, reason: `status ${status || '?'}` };
-  if (t?.bill?.status && String(t.bill.status).toUpperCase() !== 'PAID') return { ok: false, reason: `bill ${t.bill.status}` };
+  if (t?.bill?.status && !PAID_BILL.has(String(t.bill.status).toUpperCase())) return { ok: false, reason: `bill ${t.bill.status}` };
 
   let key = txId;
   let tx = await readJson(`pay:tx:${key}`);

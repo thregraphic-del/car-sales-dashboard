@@ -22,7 +22,7 @@ async function writeJson(key, value) {
 export async function subscriptionOf(uid) {
   const s = await readJson(subKey(uid), null);
   const active = Boolean(s?.until && new Date(s.until).getTime() > Date.now());
-  return { active, until: active ? s.until : null, trial: Boolean(s?.trial) };
+  return { active, until: active ? s.until : null, since: active ? (s.since || null) : null, trial: Boolean(s?.trial) };
 }
 
 export async function watchStatus(uid, now = new Date()) {
@@ -51,7 +51,8 @@ export async function canOpenClip(uid) {
 export async function startSubscription(uid, { trial = false, days = 30, extend = false } = {}) {
   const now = await subscriptionOf(uid);
   const from = extend && now.active ? new Date(now.until).getTime() : Date.now();
-  await writeJson(subKey(uid), { until: new Date(from + days * 86400000).toISOString(), trial });
+  const since = extend && now.active && now.since ? now.since : new Date().toISOString(); // «مشترك من»: kept when extending
+  await writeJson(subKey(uid), { until: new Date(from + days * 86400000).toISOString(), since, trial });
   return subscriptionOf(uid);
 }
 

@@ -75,6 +75,7 @@ function renderNav(active) {
   const tabs = ['/words', '/add'].map((pa) => NAV.find((n) => n.path === pa)); // «تدرّب» lives inside «كلماتي» now
   const tabActive = active === '/practice' ? '/words' : active;
   $('#tabbar').innerHTML = tabs.map((n) => `<a class="${n.path === tabActive ? 'active' : ''}" href="#${n.path}" ${n.path === tabActive ? 'aria-current="page"' : ''}>${icon[n.icon]}<span>${n.label}</span></a>`).join('');
+  document.querySelectorAll('.brand-home .brand-name').forEach((el) => { el.dataset.pro = s?.pro ? '1' : ''; }); // «PRO» chip next to 3Goal for subscribers (css)
   const top = $('#topStreak');
   if (top && s) top.innerHTML = `${flameFull()} <b class="en-inline">${s.streak.current}</b>${s.streak.rescue ? SAD_BADGE : ''}`;
   const guestChip = state.user?.guest ? '<div class="guest-chip">👤 أنت ضيف — <a href="/register"><b>سجّل حسابك المجاني</b></a> وتنحفظ كلماتك. عندك حساب؟ <a href="/login"><b>ادخل</b></a></div>' : '';

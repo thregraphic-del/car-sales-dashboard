@@ -3799,3 +3799,8 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .gl-sw { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .gl-time.off { border-color: var(--line); background: var(--surface); }
 .gl-time .gl-hint { flex-basis: 100%; font-size: 12.5px; }
+
+/* ⭐ subscribers: a small «PRO» chip beside the 3Goal name */
+.brand-name[data-pro="1"]::after { content: "PRO"; margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: linear-gradient(135deg,#0B7F7B,#0ABAB5); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; vertical-align: 2px; }
+.sub-hero { text-align: center; background: linear-gradient(135deg,#DFF5F4,#FFEBD9); border-color: #7FDCD7; }
+.sub-hero .big { font-size: 44px; line-height: 1.1; }

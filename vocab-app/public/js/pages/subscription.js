@@ -11,23 +11,26 @@ export async function render(view) {
     <div class="stack" id="subBox"><p class="muted small">جاري التحميل…</p></div>`;
   const box = view.querySelector('#subBox');
   let pollUntil = null;
+  let celebrate = false; // set when coming back from a payment that has just been switched on: a happy card instead of a small toast
   const draw = async () => {
     const d = await api.subscription();
     // coming back from the payment page: the subscription is switched on by TuwaiqPay's notice, which can take a few seconds
     const mark = (() => { try { return JSON.parse(localStorage.getItem('pay.pending') || 'null'); } catch { return null; } })();
     if (mark && (Date.now() - mark.t > 30 * 60000 || (d.status.until || null) !== (mark.until || null))) {
       localStorage.removeItem('pay.pending');
-      if ((d.status.until || null) !== (mark.until || null) && Date.now() - mark.t <= 30 * 60000) toast('تم الدفع وتفعيل اشتراكك ✓');
+      if ((d.status.until || null) !== (mark.until || null) && Date.now() - mark.t <= 30 * 60000) celebrate = true;
     } else if (mark) {
       d.pending = true;
       pollUntil ??= Date.now() + 2 * 60000;
       if (Date.now() < pollUntil) setTimeout(() => { if (box.isConnected) draw().catch(() => {}); }, 4000);
+      else d.late = true; // two minutes and no notice yet: say so instead of waiting forever
     }
     const w = d.watch; const pct = Math.min(100, Math.round((100 * (w.used_sec || 0)) / (w.limit_sec || 1)));
     const status = d.status.active
-      ? `<span class="chip">${d.status.trial ? 'تجربة مجانية' : 'مشترك'}</span> ${d.status.until ? `<div class="tiny muted">يتجدد أو ينتهي: ${esc(dateTxt(d.status.until))}</div>` : ''}`
+      ? `<span class="chip">${d.status.trial ? 'تجربة مجانية' : '⭐ مشترك'}</span> ${d.status.until ? `<div class="small" style="margin-top:4px">${d.status.since ? `مشترك من <b>${esc(dateTxt(d.status.since))}</b> إلى ` : 'ينتهي اشتراكك في '}<b>${esc(dateTxt(d.status.until))}</b></div>` : ''}`
       : '<span class="chip">حساب مجاني</span>';
-    box.innerHTML = `
+    const hero = celebrate && d.status.active ? `<div class="card stack sub-hero"><div class="big">🎉🥳🎊</div><b style="font-size:20px">تم الاشتراك بنجاح، مبروك!</b><p class="small" style="margin:0">${d.status.since ? `اشتراكك من <b>${esc(dateTxt(d.status.since))}</b> إلى ` : 'اشتراكك ينتهي في '}<b>${esc(dateTxt(d.status.until))}</b>. صار عندك ٢٠٠ دقيقة باليوم 🚀</p></div>` : '';
+    box.innerHTML = `${hero}
       <div class="card stack">
         <b>حالتك</b>${status}
         <div class="stack" style="gap:4px">
@@ -38,7 +41,8 @@ export async function render(view) {
       </div>
       <div class="card stack" id="planCard">
         <b>${d.status.active ? 'تمديد الاشتراك' : 'اشترك'}</b>
-        ${d.pending ? '<p class="small" style="margin:0">⏳ نتأكد من دفعتك… لحظات.</p>' : ''}
+        ${d.pending && !d.late ? '<p class="small" style="margin:0">⏳ نتأكد من دفعتك… لحظات.</p>' : ''}
+        ${d.late ? '<p class="small" style="margin:0">ما وصلنا تأكيد الدفع بعد. جرّب <a href="#/subscription" onclick="location.reload();return false">تحديث الصفحة</a>، وإذا انسحب المبلغ ولم يتفعّل اشتراكك راسلنا واتساب 0537248302 وبنفعّله لك فورًا.</p>' : ''}
         <div class="stack" style="gap:8px">${d.plans.map((p, i) => `<label class="card row between" style="padding:10px 12px;cursor:pointer;gap:10px"><span class="row" style="gap:8px"><input type="radio" name="plan" value="${esc(p.id)}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b></span><span><b class="en-inline" style="font-size:20px">${esc(p.price)}</b> <span class="small">ريال / ${esc(p.period)}</span></span></label>`).join('')}</div>
         <ul class="tiny muted" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>٢٠٠ دقيقة مشاهدة باليوم</li><li>تدفع مرة لكل فترة، وما ينسحب منك شي تلقائي</li><li>الدفع بمدى أو فيزا أو ماستر أو أمريكان إكسبرس، والتفعيل فوري بعد الدفع</li></ul>
         ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا (من الإعدادات) ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>

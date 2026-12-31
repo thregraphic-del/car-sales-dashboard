@@ -1,4 +1,5 @@
 // /api/today, /api/stats, /api/practice, /api/review — the daily learning loop.
+import { subscriptionOf } from '../data/watch.js';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { wrap, num, idList, oneOf } from '../http.js';
@@ -22,7 +23,7 @@ export async function buildToday(userId) {
 router.get('/today', wrap((req) => buildToday(req.userId)));
 router.post('/streak/rescue', wrap(async (req) => learning.rescueStreak(req.userId, { doubled: req.body?.doubled === true })));
 router.post('/today/extend', wrap(async (req) => learning.extendTodayPlan(req.userId, Math.max(1, Math.min(20, num(req.body?.count) || 5)))));
-router.get('/stats', wrap(async (req) => learning.stats(req.userId)));
+router.get('/stats', wrap(async (req) => ({ ...(await learning.stats(req.userId)), pro: (await subscriptionOf(req.userId)).active })));
 
 // 📅 Every day since the start: answers (right/wrong), words saved, words seen — from the saved logs.
 router.get('/calendar', wrap(async (req) => {
