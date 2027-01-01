@@ -24,3 +24,8 @@ test('the index page preloads only files that exist', () => {
   const missing = [...html.matchAll(/(?:href|src)="\/js\/([^"?]+)/g)].map((m) => m[1]).filter((p) => !fs.existsSync(path.join(ROOT, p)));
   assert.deepEqual(missing, []);
 });
+
+test('a file that uses BUILD_ID imports it (a missing import only breaks that page, in the browser)', () => {
+  const bad = files.filter((f) => { const s = fs.readFileSync(f, 'utf8'); return /\$\{BUILD_ID\}|\bBUILD_ID\b/.test(s) && !/import\s*\{[^}]*\bBUILD_ID\b[^}]*\}|export const BUILD_ID/.test(s); }).map((f) => path.relative(ROOT, f));
+  assert.deepEqual(bad, []);
+});

@@ -26,6 +26,7 @@ import { readerShell } from '../reader/reader-shell.js';
 import { APP_CONFIG } from '../core/config.js';
 import { speak, stop as stopSpeech } from '../core/audio.js';
 import { attachGrammar } from '../grammar/grammar-mode.js';
+import { BUILD_ID } from '../build-id.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
