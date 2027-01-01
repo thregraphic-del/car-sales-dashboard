@@ -3817,3 +3817,9 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .nt-q-ar { margin: 0; font-size: 16px; line-height: 1.7; color: var(--ink); }
 .nt-q-en { margin: 8px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); background: var(--surface-2); border-radius: 12px; font-size: 14px; line-height: 1.6; color: var(--ink-2); text-align: left; }
 .nt-q-src { display: inline-block; margin-top: 6px; text-decoration: none; }
+
+.nt-fwrap { position: relative; margin-inline-start: auto; }
+.nt-ficon { display: inline-flex; gap: 6px; align-items: center; }
+.nt-fmenu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 4px; min-width: 230px; padding: 8px; background: var(--surface); border: 1px solid var(--line, #e4e1da); border-radius: 16px; box-shadow: 0 8px 24px -8px rgba(20, 22, 26, .18); }
+.nt-fmenu[hidden] { display: none; }
+.nt-fmenu button { text-align: start; border-radius: 12px; padding: 10px 12px; }
