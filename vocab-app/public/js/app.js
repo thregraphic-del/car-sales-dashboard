@@ -448,6 +448,8 @@ async function start(boot = null) {
       api.words().catch(() => {}); api.groups().catch(() => {});
     };
     (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(warmPages, { timeout: 4000 });
+    // 💳 coming back from the payment page: check the payment for real before anything else (never let the learner in on a guess)
+    if (localStorage.getItem('pay.pending')) import(`./pages/subscription.js?v=${BUILD_ID}`).then((m) => m.checkReturn()).catch(() => {});
     setTimeout(loadCredits, 4000); // once per visit (owner only), after the page is up
     if (state.config?.ai?.configured) import('./reader/say-ar.js').then((m) => m.watchSayAr()).catch(() => {});
   }

@@ -3878,3 +3878,8 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .lim-pl.best { border-color: #0ABAB5; background: #DFF5F4; }
 .lim-pl .sub-ribbon { position: absolute; top: -9px; inset-inline-end: 8px; }
 .lim-pl .sub-ribbon { border-radius: 999px; }
+
+.pay-check { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(245, 243, 239, .94); backdrop-filter: blur(6px); }
+.pay-check .pc-card { display: grid; gap: 12px; justify-items: center; text-align: center; width: min(420px, 100%); padding: 24px 18px; background: #fff; border-radius: 22px; box-shadow: 0 8px 24px -8px rgba(20, 22, 26, .18); }
+.pay-check .pc-card .big { font-size: 40px; line-height: 1; }
+.pay-check .lim-btns { width: 100%; }

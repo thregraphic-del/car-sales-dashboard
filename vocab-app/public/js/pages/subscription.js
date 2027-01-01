@@ -48,36 +48,81 @@ export async function render(view) {
   return mount(view.querySelector('#subBox'));
 }
 
+/** The floating window «اختر باقتك»: the two plans side by side + what they give; a plan leads to the mobile number + code, then payment. `back` = where to go after paying. */
+function plansWindow(d, back) {
+  const monthly = d?.plans?.find((x) => x.id === 'monthly');
+  const yearly = d?.plans?.find((x) => x.id === 'yearly');
+  if (d?.guest) { toast('سجّل حساب مجاني أولًا'); location.href = '/register'; return; }
+  const save = monthly && yearly && monthly.price > 0 ? Math.round(100 * (1 - yearly.price / (12 * monthly.price))) : 0;
+  const box = (p) => `<button type="button" class="lim-pl${p.id === 'yearly' ? ' best' : ''}" data-plan="${esc(p.id)}">${p.id === 'yearly' && save > 0 ? `<span class="sub-ribbon">خصم ${save}٪</span>` : ''}
+    <span class="sub-plan-name">${esc(p.period || p.name)}</span><span class="sub-plan-price"><b class="num">${esc(p.pay_price ?? p.price)}</b> <small>ريال</small></span></button>`;
+  const m = openModal(`<div class="stack" style="gap:12px"><h3 style="margin:0;text-align:center">اختر باقتك</h3>
+    <div class="lim-pls">${(d?.plans || []).map(box).join('')}</div>
+    <details class="sub-feat"><summary>وش بتستفيد؟</summary>${featuresList()}</details></div>`);
+  m.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => {
+    closeModal();
+    const after = () => api.subscription().then((n) => party(n.status, back)).catch(() => { if (back) location.hash = back; });
+    payWindow(d, b.dataset.plan, { next: back, onFree: after });
+  }));
+}
+
+const continueTxt = (d) => { const m = d?.plans?.find((x) => x.id === 'monthly'); return `كمّل الحين بـ${esc(m?.pay_price ?? m?.price ?? 6)} ريال للشهر`; };
+
 /**
- * 🚧 The day's minutes are over. Simple: «خلصت ١٠ دقايق» and two buttons — «كمّل بكرة» (white) and «كمّل بـ٦ ريال للشهر» (tiffany).
- * The tiffany one opens a floating window with the two plans side by side and what they give; a plan leads to the mobile number + code, then payment,
- * and after paying the congratulation card opens the clip again.
+ * 🚧 The day's minutes are over. Simple: «خلصت ١٠ دقايق» and two buttons — «كمّل بكرة» (white) and «كمّل الحين بـ٦ ريال للشهر» (tiffany).
+ * The tiffany one opens the plans window; after paying, the congratulation card opens the clip again.
  */
 export async function limitScreen(view) {
   const back = location.hash; // the clip she was opening
   let d = null; try { d = await api.subscription(); } catch { /* generic texts below */ }
   const sub = d?.status?.active;
-  const monthly = d?.plans?.find((x) => x.id === 'monthly');
-  const yearly = d?.plans?.find((x) => x.id === 'yearly');
-  const left = mins(d?.watch?.limit_sec ?? 600);
   view.innerHTML = `<div class="card stack lim-card"><div class="big" aria-hidden="true">⏱</div>
-    <b class="lim-t">${sub ? 'خلصت دقائق اليوم' : `خلصت ${left} دقايق`}</b>
+    <b class="lim-t">${sub ? 'خلصت دقائق اليوم' : `خلصت ${mins(d?.watch?.limit_sec ?? 600)} دقايق`}</b>
     <div class="lim-btns"><a class="btn lim-white" href="#/add">كمّل بكرة</a>
-      ${sub ? '' : `<button class="btn lim-tiff" id="limGo" type="button">كمّل بـ${esc(monthly?.pay_price ?? monthly?.price ?? 6)} ريال للشهر</button>`}</div></div>`;
-  view.querySelector('#limGo')?.addEventListener('click', () => {
-    if (d?.guest) { toast('سجّل حساب مجاني أولًا'); location.href = '/register'; return; }
-    const save = monthly && yearly && monthly.price > 0 ? Math.round(100 * (1 - yearly.price / (12 * monthly.price))) : 0;
-    const box = (p) => `<button type="button" class="lim-pl${p.id === 'yearly' ? ' best' : ''}" data-plan="${esc(p.id)}">${p.id === 'yearly' && save > 0 ? `<span class="sub-ribbon">خصم ${save}٪</span>` : ''}
-      <span class="sub-plan-name">${esc(p.period || p.name)}</span><span class="sub-plan-price"><b class="num">${esc(p.pay_price ?? p.price)}</b> <small>ريال</small></span></button>`;
-    const m = openModal(`<div class="stack" style="gap:12px"><h3 style="margin:0;text-align:center">اختر باقتك</h3>
-      <div class="lim-pls">${(d?.plans || []).map(box).join('')}</div>
-      <details class="sub-feat"><summary>وش بتستفيد؟</summary>${featuresList()}</details></div>`);
-    m.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => {
-      closeModal();
-      const after = () => api.subscription().then((n) => party(n.status, back)).catch(() => { location.hash = back; });
-      payWindow(d, b.dataset.plan, { next: back, onFree: after });
-    }));
-  });
+      ${sub ? '' : `<button class="btn lim-tiff" id="limGo" type="button">${continueTxt(d)}</button>`}</div></div>`;
+  view.querySelector('#limGo')?.addEventListener('click', () => plansWindow(d, back));
+}
+
+/**
+ * 💳 Back from the payment page (on any page of the site): never let the learner in on a guess. A full card says «نتأكد من دفعتك…» and asks the server
+ * (the payment notice is the only proof) every 2 seconds. Paid → the congratulation card, then the clip. Not paid after a short wait (closed or cancelled the
+ * payment) → the same two choices as the day's-limit screen, and a «دفعت؟ تحقق مرة ثانية» link in case the notice is only late.
+ */
+export async function checkReturn() {
+  let mark = null; try { mark = JSON.parse(localStorage.getItem('pay.pending') || 'null'); } catch { /* none */ }
+  if (!mark || (mark.checking && Date.now() - mark.checking < 60000)) return; // another check is running (a stale one, from a closed tab, is taken over)
+  if (Date.now() - mark.t > 30 * 60000) { localStorage.removeItem('pay.pending'); return; }
+  mark.checking = Date.now(); localStorage.setItem('pay.pending', JSON.stringify(mark)); // the «اشتراكي» page leaves a mark that is being checked here alone
+  document.querySelector('.pay-check')?.remove();
+  const el = document.createElement('div');
+  el.className = 'pay-check';
+  el.setAttribute('role', 'status');
+  document.body.appendChild(el);
+  const paidNow = (d) => d.status.active && (d.status.until || null) !== (mark.until || null);
+  const done = () => { localStorage.removeItem('pay.pending'); el.remove(); };
+  const waiting = () => { el.innerHTML = '<div class="pc-card"><span class="spinner"></span><b>نتأكد من دفعتك…</b><span class="tiny muted">لحظات</span></div>'; };
+  const notPaid = (d) => {
+    localStorage.removeItem('pay.pending');
+    el.innerHTML = `<div class="pc-card"><div class="big" aria-hidden="true">⏳</div><b class="lim-t">ما وصلنا تأكيد دفعتك</b>
+      <div class="lim-btns"><button class="btn lim-white" id="pcLater" type="button">كمّل بكرة</button><button class="btn lim-tiff" id="pcNow" type="button">${continueTxt(d)}</button></div>
+      <button class="link-btn tiny" id="pcAgain" type="button">دفعت؟ تحقق مرة ثانية</button></div>`;
+    el.querySelector('#pcLater').addEventListener('click', () => { el.remove(); location.hash = '#/add'; });
+    el.querySelector('#pcNow').addEventListener('click', () => { el.remove(); plansWindow(d, mark.next || ''); });
+    el.querySelector('#pcAgain').addEventListener('click', () => { localStorage.setItem('pay.pending', JSON.stringify({ ...mark, checking: Date.now() })); run(12000); });
+  };
+  const run = async (ms) => {
+    waiting();
+    const until = Date.now() + ms;
+    let d = null;
+    for (;;) {
+      try { d = await api.subscription(); } catch { /* try again */ }
+      if (d && paidNow(d)) { done(); party(d.status, mark.next || ''); return; }
+      if (Date.now() >= until) break;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    notPaid(d);
+  };
+  await run(12000);
 }
 
 /** The whole subscription block, drawn into `box` (the «اشتراكي» section of the settings page opens it in place; the page above uses it too). */
@@ -89,7 +134,7 @@ export async function mount(box) {
     const d = await api.subscription();
     // coming back from the payment page: the subscription is switched on by TuwaiqPay's notice, which can take a few seconds
     const mark = (() => { try { return JSON.parse(localStorage.getItem('pay.pending') || 'null'); } catch { return null; } })();
-    if (mark && (Date.now() - mark.t > 30 * 60000 || (d.status.until || null) !== (mark.until || null))) {
+    if (mark?.checking && Date.now() - mark.checking < 60000) { /* checkReturn() is on it */ } else if (mark && (Date.now() - mark.t > 30 * 60000 || (d.status.until || null) !== (mark.until || null))) {
       localStorage.removeItem('pay.pending');
       if ((d.status.until || null) !== (mark.until || null) && Date.now() - mark.t <= 30 * 60000) { celebrate = true; nextAfter = mark.next || ''; }
     } else if (mark) {
