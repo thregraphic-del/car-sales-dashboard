@@ -312,6 +312,7 @@ export async function render(view, { segments, params }) {
       if (!partial && !data.source.words_pending) writeSourceCache(cacheKey, data);
     }
   } catch (err) {
+    if (err.data?.code === 'watch_limit') { (await import(`./subscription.js?v=${BUILD_ID}`)).limitScreen(view); return; } // the day's minutes are over: the plans, right here
     view.innerHTML = emptyState('🔎', 'ما لقينا هذا المقطع', err.message, '<a class="btn" href="#/add">أضف مصدرًا</a>');
     return;
   }

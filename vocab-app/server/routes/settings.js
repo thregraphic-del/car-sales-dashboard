@@ -9,6 +9,7 @@ import { ensureUser, updateUser, publicUser } from '../data/users.js';
 import { dialect, get, run } from '../db/index.js';
 import { paidFor, setPaid, isOwner } from '../lib/paid.js';
 import { ov } from '../lib/overrides.js';
+import { getOverride } from '../data/suggested-fields.js';
 
 const router = Router();
 const STARTED = new Date().toISOString();
@@ -29,6 +30,7 @@ export const buildConfig = async (req) => ({
   paid: await paidFor(req),
   can_set_paid: isOwner(req),
   contact: await publicContact(),
+  fields: await getOverride(), // the owner's arrangement of the suggested channels (null = the built-in list)
   limits: { daily_goal_min: config.limits.dailyGoalMin, daily_goal_max: config.limits.dailyGoalMax, import_chunk_rows: config.limits.importChunkRows, practice_size: config.limits.practiceDefault, translate_lanes: config.limits.translateLanes, share_ios_url: ov('share.ios_shortcut_url', '') },
 });
 router.get('/config', wrap(buildConfig));

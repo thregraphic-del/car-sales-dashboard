@@ -13,6 +13,19 @@ export async function render(view) {
   return mount(view.querySelector('#subBox'));
 }
 
+/** 🚧 The day's minutes are over: say so kindly, and put the plans right here so the decision is one tap away. */
+export async function limitScreen(view) {
+  view.innerHTML = `<div class="card stack lim-card"><div class="big" aria-hidden="true">⏱</div><b class="lim-t" id="limT">خلصت تجربتك اليوم</b>
+    <p class="small ink-2" id="limP" style="margin:0"></p><div class="stack" id="limBox"></div>
+    <a class="link-btn tiny" href="#/" style="justify-self:center">ارجع بكرة</a></div>`;
+  let d = null; try { d = await api.subscription(); } catch { /* the text below stays generic */ }
+  const mp = d?.plans?.find((x) => x.id === 'monthly');
+  const sub = d?.status?.active;
+  view.querySelector('#limT').textContent = sub ? 'خلصت دقائق اليوم' : 'خلصت التجربة · ١٠ دقايق';
+  view.querySelector('#limP').textContent = sub ? `وصلت حد اليوم (${mins(d.watch.limit_sec)} دقيقة). ارجع بكرة وتكمل.` : `ارجع بكرة، أو كمّل الحين: اشترك بـ${mp?.price ?? 6} ريال لشهر كامل و٢٠٠ دقيقة يوميًا.`;
+  if (!sub) await mount(view.querySelector('#limBox'));
+}
+
 /** The whole subscription block, drawn into `box` (the «اشتراكي» section of the settings page opens it in place; the page above uses it too). */
 export async function mount(box) {
   let pollUntil = null;
@@ -58,8 +71,8 @@ export async function mount(box) {
     box.classList.add('stack');
     box.querySelector('#promoDrop')?.addEventListener('click', async () => { try { await api.dropCode(); draw(); } catch (err) { toast(err.message); } });
     // «اشترك» → a small window asks for the mobile number (and a discount code, if there is one) → «تم» → the payment page
-    box.querySelector('#payBtn')?.addEventListener('click', () => {
-      const planId = box.querySelector('input[name="plan"]:checked')?.value || 'yearly';
+    const openPay = (chosen) => {
+      const planId = chosen || box.querySelector('input[name="plan"]:checked')?.value || 'yearly';
       const plan = d.plans.find((x) => x.id === planId);
       const m = openModal(`<div class="stack" id="payWin" style="gap:12px"><h3 style="margin:0">أكمل اشتراكك</h3>
         <p class="small muted" style="margin:0">الاشتراك ${esc(plan?.period || '')}${plan ? ` · ${esc(plan.pay_price ?? plan.price)} ريال` : ''}</p>
@@ -84,7 +97,10 @@ export async function mount(box) {
           location.href = r.link;
         } catch (err) { toast(err.message); btn.disabled = false; }
       });
-    });
+    };
+    box.querySelector('#payBtn')?.addEventListener('click', () => openPay());
+    // the quicker way: tapping a plan itself opens the window (when paying is possible)
+    if (d.payments_ready && !d.guest) box.querySelectorAll('input[name="plan"]').forEach((r) => r.addEventListener('change', () => openPay(r.value)));
     box.querySelector('#cancelBtn')?.addEventListener('click', async () => {
       if (!confirm('تبي تلغي الاشتراك؟')) return;
       try { await api.cancelSubscription(); toast('تم الإلغاء'); draw(); } catch (err) { toast(err.message); }

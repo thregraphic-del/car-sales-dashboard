@@ -25,7 +25,7 @@ const SECTIONS = [
   ['home', '🏠 الرئيسية', [['overview', 'لوحة القياس']]],
   ['people', '👥 العملاء', [['users', 'العملاء']]],
   ['money', '💰 المال', [['finance', '💵 المبيعات والأرباح'], ['promos', '🎟️ الأكواد'], ['team', 'الفريق'], ['payouts', 'طلبات التحويل'], ['settings', 'الأسعار والتواصل']]],
-  ['content', '📚 المحتوى', [['curated', '🎬 المقاطع'], ['words', '📖 القاموس والمعاني']]],
+  ['content', '📚 المحتوى', [['curated', '🎬 المقاطع'], ['suggested', '📺 قنوات أضف'], ['words', '📖 القاموس والمعاني']]],
   ['messages', '📣 الرسائل', [['notices', 'رسالة للكل'], ['feedback', '💬 الآراء']]],
   ['control', '⚙️ التحكم', [['config', 'الذكاء والموقع']]],
   ['system', '🖥️ النظام', [['system', 'الحالة'], ['audit', 'سجل التعديلات']]],
@@ -477,6 +477,55 @@ async function feedback() {
   try { localStorage.setItem('ad.fbSeen', String(top)); } catch { /* no storage */ }
 }
 
+// 📺 the channels suggested in «أضف»: arrange the fields and the channels in each, edit, add, remove; «الافتراضي» brings the built-in list back
+async function suggested() {
+  const { fields: saved } = await api('GET', '/api/admin/suggested');
+  const { FIELDS } = await import('./add/channel-fields.js');
+  let fields = JSON.parse(JSON.stringify(saved || FIELDS));
+  let open = fields[0]?.k;
+  const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
+  const LV = { 1: 'سهل', 2: 'متوسط', 3: 'صعب' };
+  const draw = () => {
+    shell(`<h1>قنوات «أضف» المقترحة</h1>
+      <p class="muted tiny" style="margin:0">${saved ? 'ترتيبك الخاص مطبّق على كل المستخدمين.' : 'الحين الموقع يعرض القائمة الافتراضية. أي تعديل تحفظينه يصير هو المعروض لكل المستخدمين.'} الأسهم ⬆⬇ تغيّر الترتيب. اسم القناة والـ@handle من يوتيوب (مثل <span class="en-inline">TED</span>)، والموقع يتأكد منها ويخفي غير الموجودة.</p>
+      <div class="row wrap" style="gap:8px"><button class="btn good" id="sgSave" type="button">💾 حفظ وتطبيق</button><button class="btn" id="sgAddF" type="button">＋ مجال جديد</button><button class="btn bad sm" id="sgReset" type="button">↺ الافتراضي</button></div>
+      ${fields.map((f, i) => `<section class="card sg-f" data-f="${i}" style="display:grid;gap:8px">
+        <div class="row" style="gap:6px;align-items:center"><button class="btn sm ghost" data-fo type="button" aria-expanded="${f.k === open}">${f.k === open ? '▾' : '◂'}</button><input class="input" data-fn value="${esc(f.n)}" style="flex:1;min-width:120px" aria-label="اسم المجال"><span class="chip">${f.c.length}</span>
+          <button class="btn sm ghost" data-fm="-1" type="button" aria-label="أعلى">⬆</button><button class="btn sm ghost" data-fm="1" type="button" aria-label="أسفل">⬇</button><button class="btn sm bad" data-fd type="button" aria-label="حذف المجال">✕</button></div>
+        ${f.k === open ? `<div class="sg-list">${f.c.map((c, j) => `<div class="row sg-c" data-c="${j}" style="gap:6px;flex-wrap:wrap;align-items:center"><input class="input" data-cn value="${esc(c[0])}" placeholder="اسم القناة" style="flex:1;min-width:120px"><input class="input en" data-ch dir="ltr" value="${esc(c[1])}" placeholder="handle" style="flex:1;min-width:110px">
+          <select class="input" data-cl style="max-width:88px">${[1, 2, 3].map((l) => `<option value="${l}" ${Number(c[2]) === l ? 'selected' : ''}>${LV[l]}</option>`).join('')}</select><input class="input" data-ct value="${esc(c[3] || '')}" placeholder="وصف قصير" style="flex:2;min-width:140px">
+          <button class="btn sm ghost" data-cm="-1" type="button">⬆</button><button class="btn sm ghost" data-cm="1" type="button">⬇</button><button class="btn sm bad" data-cd type="button">✕</button></div>`).join('')}
+          <button class="btn sm" data-ca type="button">＋ قناة</button></div>` : ''}</section>`).join('')}`);
+    app.querySelectorAll('.sg-f').forEach((el) => {
+      const i = Number(el.dataset.f); const f = fields[i];
+      el.querySelector('[data-fo]').addEventListener('click', () => { open = open === f.k ? null : f.k; draw(); });
+      el.querySelector('[data-fn]').addEventListener('change', (e) => { f.n = e.target.value; });
+      el.querySelectorAll('[data-fm]').forEach((b) => b.addEventListener('click', () => { mv(fields, i, Number(b.dataset.fm)); draw(); }));
+      el.querySelector('[data-fd]').addEventListener('click', () => { if (!confirm(`تحذفين مجال «${f.n}» بكل قنواته؟`)) return; fields.splice(i, 1); draw(); });
+      el.querySelector('[data-ca]')?.addEventListener('click', () => { f.c.push(['', '', 2, '']); draw(); });
+      el.querySelectorAll('.sg-c').forEach((row) => {
+        const j = Number(row.dataset.c); const c = f.c[j];
+        row.querySelector('[data-cn]').addEventListener('change', (e) => { c[0] = e.target.value; });
+        row.querySelector('[data-ch]').addEventListener('change', (e) => { c[1] = e.target.value.replace(/^@/, '').trim(); });
+        row.querySelector('[data-cl]').addEventListener('change', (e) => { c[2] = Number(e.target.value); });
+        row.querySelector('[data-ct]').addEventListener('change', (e) => { c[3] = e.target.value; });
+        row.querySelectorAll('[data-cm]').forEach((b) => b.addEventListener('click', () => { mv(f.c, j, Number(b.dataset.cm)); draw(); }));
+        row.querySelector('[data-cd]').addEventListener('click', () => { f.c.splice(j, 1); draw(); });
+      });
+    });
+    $('#sgAddF').addEventListener('click', () => { const n = prompt('اسم المجال الجديد'); if (!n?.trim()) return; const k = `f${Date.now().toString(36)}`; fields.push({ k, n: n.trim(), c: [] }); open = k; draw(); });
+    $('#sgSave').addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { const r = await api('PUT', '/api/admin/suggested', { fields }); toast('تم الحفظ، صار معروضًا لكل المستخدمين ✓'); fields = r.fields; suggested(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+    });
+    $('#sgReset').addEventListener('click', async () => {
+      if (!confirm('ترجعين القائمة الافتراضية وتحذفين ترتيبك؟')) return;
+      try { await api('DELETE', '/api/admin/suggested'); toast('رجعت القائمة الافتراضية'); suggested(); } catch (err) { toast(err.message); }
+    });
+  };
+  draw();
+}
+
 // 💵 sales and profit — filled by itself from the payments (TuwaiqPay); a sale paid in cash can still be added by hand below
 let finRange = 'month';
 async function finance() {
@@ -506,7 +555,7 @@ async function finance() {
   app.querySelectorAll('[data-sd]').forEach((b) => b.addEventListener('click', async () => { if (!confirm('تحذفين هذي البيعة؟')) return; try { await api('DELETE', `/api/admin/finance/sales/${b.closest('[data-s]').dataset.s}`); finance(); } catch (err) { toast(err.message); } }));
 }
 
-const VIEWS = { overview, users, team, payouts, settings, curated, promos, notices, words, config, system, audit, feedback, finance };
+const VIEWS = { overview, users, team, payouts, settings, curated, suggested, promos, notices, words, config, system, audit, feedback, finance };
 async function load() {
   try {
     const t = fromHash();

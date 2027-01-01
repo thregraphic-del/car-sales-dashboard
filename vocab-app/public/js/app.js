@@ -186,7 +186,7 @@ async function route() {
   view.className = `view page-${page}`;
   // ⚡ if the page takes more than a blink, show its outline at once (the tap feels answered) instead of the old page hanging
   let phase = 0; // 0: the page's code is loading (the old page still shows) · 1: the page is drawing itself
-  const skel = setTimeout(() => { if (my === token && (phase === 0 || !view.firstElementChild)) view.innerHTML = '<div class="skel" aria-hidden="true"><i class="w1"></i><i></i><i></i><i></i><i class="h"></i></div>'; }, 120);
+  const skel = setTimeout(() => { if (my === token && (phase === 0 || !view.firstElementChild)) view.innerHTML = '<div class="skel" aria-hidden="true"><i class="w1"></i><i></i><i></i><i></i><i class="h"></i></div>'; }, 40);
   try {
     const mod = await pages[page]();
     if (my !== token) return;
@@ -432,6 +432,13 @@ async function start(boot = null) {
       } catch { /* ignore */ }
     }, 30000);
     window.addEventListener('hashchange', route);
+    // ⚡ once the first page is up and the browser is idle: load the code of the other pages and warm the lists they open with,
+    // so «أضف» / «كلماتي» / «تدرّب» show at once when tapped (nothing here blocks the page the learner is on)
+    const warmPages = () => {
+      for (const k of ['add', 'words', 'practice', 'notes', 'settings', 'reader']) pages[k]?.().catch(() => {});
+      api.words().catch(() => {}); api.groups().catch(() => {});
+    };
+    (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(warmPages, { timeout: 4000 });
     setTimeout(loadCredits, 4000); // once per visit (owner only), after the page is up
     if (state.config?.ai?.configured) import('./reader/say-ar.js').then((m) => m.watchSayAr()).catch(() => {});
   }

@@ -3,7 +3,9 @@ import { api } from '../core/api.js';
 import { state, loadGroups } from '../core/state.js';
 import { esc, toast, openModal, closeModal, $, icon } from '../core/ui.js';
 import { PACKS, packSummary } from './packs-data.js';
-import { FIELDS as CH_FIELDS } from './channel-fields.js';
+import { FIELDS as BUILT_IN_FIELDS } from './channel-fields.js';
+// the fields as the owner arranged them (sent with the settings), else the list that ships with the site
+const chFields = () => (Array.isArray(state.config?.fields) && state.config.fields.length ? state.config.fields : BUILT_IN_FIELDS);
 import { SITES } from './site-fields.js';
 import { startJob } from '../core/bg-jobs.js';
 
@@ -626,7 +628,7 @@ export const fieldsHtml = () => `
   <div class="fd-cap" id="fdDom"><span id="fdDomTxt">كل المجالات</span><span class="fd-domn" id="fdDomN"></span></div>
   ${channelsHtml()}
   <div id="siteFavBox" class="fav-box hidden"></div>
-  <div class="fd-acc" id="fdAcc"><div class="fd-chips" id="fdChips">${CH_FIELDS.map((f) => `<section class="fd-item" data-fdi="${f.k}">
+  <div class="fd-acc" id="fdAcc"><div class="fd-chips" id="fdChips">${chFields().map((f) => `<section class="fd-item" data-fdi="${f.k}">
     <button type="button" class="fd-head" data-fd="${f.k}" aria-expanded="false">${fic(f.k)}<b>${f.n}</b><span class="tiny muted fd-n" data-ch="${f.c.length}" data-st="${(SITES[f.k] || []).length}">${f.c.length} قناة</span><span class="fd-caret" aria-hidden="true">▾</span></button>
     <div class="fd-body"></div></section>`).join('')}</div><div class="fd-slot" id="fdSlot"></div></div>`;
 
@@ -636,8 +638,8 @@ export function bindFields(view) {
   let box = null;
   // one field is always open: the last one used, else «مغامرات»
   let field = null;
-  try { field = CH_FIELDS.find((x) => x.k === localStorage.getItem('fields.last')) || null; } catch { /* ignore */ }
-  field ??= CH_FIELDS.find((x) => x.k === 'adventure') || CH_FIELDS[0];
+  try { field = chFields().find((x) => x.k === localStorage.getItem('fields.last')) || null; } catch { /* ignore */ }
+  field ??= chFields().find((x) => x.k === 'adventure') || chFields()[0];
   let lv = '';
   try { lv = localStorage.getItem('fields.level') || ''; } catch { /* ignore */ }
   // 📺 channels or 🌐 websites (the same fields, the same level filter)
@@ -717,7 +719,7 @@ export function bindFields(view) {
     if (dn && field) dn.textContent = sites ? `${(SITES[field.k] || []).length} موقع` : `${field.c.length} قناة`;
     const bd = $('#lvBadge', view);
     if (bd) { bd.classList.toggle('hidden', !lv); bd.dataset.lv = lv; }
-    if (sites && !SITES[field?.k]) field = CH_FIELDS.find((x) => x.k === 'travel') || CH_FIELDS[0];
+    if (sites && !SITES[field?.k]) field = chFields().find((x) => x.k === 'travel') || chFields()[0];
     acc.querySelectorAll('.fd-item').forEach((it) => {
       it.classList.toggle('hidden', sites && !SITES[it.dataset.fdi]);
       const n = it.querySelector('.fd-n');
@@ -771,15 +773,27 @@ export function bindFields(view) {
   // ＋ more channels in this field (found once, then shared by everyone)
   const moreOf = (() => { try { return JSON.parse(localStorage.getItem('fields.more') || '{}'); } catch { return {}; } })();
   let moreBusy = false;
+  // each press of «المزيد» adds FIVE new channels of the same field: the server's answer (about ten, found once and shared) is kept
+  // here and handed out five at a time; only when it runs out is the next page asked for
+  const STEP_CH = 5;
+  const moreBuf = {}; // `${field}|${level}` → answers not shown yet
+  const morePage = {}; // `${field}|${level}` → pages already asked for
   const more = async () => {
     if (!field || moreBusy) return;
     moreBusy = true;
     draw();
     try {
-      const page = Math.floor((moreOf[field.k] || []).length / 10) + 1;
-      const have = [...field.c, ...(moreOf[field.k] || [])].map((c) => c[1]);
-      const r = await api.channelsMore({ field: field.n, level: lv, page, have });
-      const add = r.channels.map((c) => { chkCache[c.handle] = { ok: true, url: c.url, logo: c.logo }; return [c.name, c.handle, Number(lv) || 2, c.type]; });
+      const bk = `${field.k}|${lv}`;
+      moreBuf[bk] ||= [];
+      for (let tries = 0; moreBuf[bk].length < STEP_CH && tries < 2; tries += 1) {
+        morePage[bk] = (morePage[bk] || Math.floor((moreOf[field.k] || []).length / 10)) + 1;
+        const have = [...field.c, ...(moreOf[field.k] || []), ...moreBuf[bk]].map((c) => c[1]);
+        const r = await api.channelsMore({ field: field.n, level: lv, page: morePage[bk], have });
+        const fresh = r.channels.map((c) => { chkCache[c.handle] = { ok: true, url: c.url, logo: c.logo }; return [c.name, c.handle, Number(lv) || 2, c.type]; });
+        moreBuf[bk].push(...fresh);
+        if (!fresh.length) break;
+      }
+      const add = moreBuf[bk].splice(0, STEP_CH);
       moreOf[field.k] = [...(moreOf[field.k] || []), ...add];
       saveChk();
       try { localStorage.setItem('fields.more', JSON.stringify(moreOf)); } catch { /* ignore */ }
@@ -825,7 +839,7 @@ export function bindFields(view) {
     }
     // 🎚 one filter window: the level and the field together; picking either applies at once and closes it
     if (e.target.closest('#lvBtn, #fdDom')) {
-      const list = CH_FIELDS.filter((x) => kind === 'channels' || SITES[x.k]);
+      const list = chFields().filter((x) => kind === 'channels' || SITES[x.k]);
       const m = openModal(`<h3 style="margin:0 0 12px">الفلتر</h3>
         <div class="fd-sec">المستوى</div>
         <div class="fd-lvrow">${LV.map(([k, l]) => `<button type="button" class="fd-lvb${k === lv ? ' on' : ''}" data-mlv="${k}">${k ? `<i class="fd-ldot" data-lv="${k}"></i>` : ''}${k ? l : 'الكل'}</button>`).join('')}</div>
@@ -842,7 +856,7 @@ export function bindFields(view) {
         }
         const b = ev.target.closest('[data-pk]');
         if (!b) return;
-        field = CH_FIELDS.find((x) => x.k === b.dataset.pk) || field;
+        field = chFields().find((x) => x.k === b.dataset.pk) || field;
         try { localStorage.setItem('fields.last', field.k); } catch { /* ignore */ }
         closeModal();
         draw();
@@ -855,7 +869,7 @@ export function bindFields(view) {
       // tapping the open field closes it; tapping another opens it and closes the previous
       // one field always stays open: tapping the open one keeps it
       if (field?.k === f.dataset.fd) return;
-      field = CH_FIELDS.find((x) => x.k === f.dataset.fd);
+      field = chFields().find((x) => x.k === f.dataset.fd);
       if (field) { try { localStorage.setItem('fields.last', field.k); } catch { /* ignore */ } }
       draw();
       if (field) { if (kind === 'channels') check(field); f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }

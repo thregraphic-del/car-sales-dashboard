@@ -122,3 +122,24 @@ test('policies: five pages with the default text for everyone; the owner edits o
   const s = (await call('GET', '/api/admin/settings')).body.settings;
   assert.equal(s.legal.refund, refundDefault);
 });
+
+test('suggested channels: the owner arranges them, everybody sees her order, and «الافتراضي» brings the built-in list back', async () => {
+  assert.equal((await call('GET', '/api/config')).body.fields, null, 'nothing changed yet: the built-in list');
+  assert.equal((await call('PUT', '/api/admin/suggested', { fields: [{ k: 'a', n: '' }] })).status, 400, 'a field needs a name');
+  const put = await call('PUT', '/api/admin/suggested', { fields: [
+    { k: 'b', n: 'الثاني', c: [['TED', '@TED', 2, 'أفكار'], ['Dup', 'ted', 1], ['', 'x', 1], ['Bad level', 'bl', 9]] },
+    { k: 'a', n: 'الأول', c: [] },
+  ] });
+  assert.equal(put.status, 200);
+  const f = (await call('GET', '/api/config')).body.fields;
+  assert.deepEqual(f.map((x) => x.k), ['b', 'a'], 'her order is kept');
+  assert.deepEqual(f[0].c, [['TED', 'TED', 2, 'أفكار'], ['Bad level', 'bl', 2]], 'the @ goes, a repeated handle and a nameless row are dropped, a wrong level becomes medium');
+  assert.equal((await call('DELETE', '/api/admin/suggested')).status, 200);
+  assert.equal((await call('GET', '/api/config')).body.fields, null);
+});
+
+test('the day\'s limit answers with a code the reader turns into the plans screen', async () => {
+  // a clip opened while the minutes are over: 403 + code watch_limit (the page then shows the plans right there)
+  const src = (await import('node:fs')).readFileSync(new URL('../server/routes/sources.js', import.meta.url), 'utf8');
+  assert.match(src, /code: 'watch_limit'/);
+});

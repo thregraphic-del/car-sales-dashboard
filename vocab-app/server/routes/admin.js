@@ -11,6 +11,7 @@ import { isOwner } from '../lib/paid.js';
 import { creditStatus } from '../data/credits.js';
 import { getSettings, saveSettings, overview, listUsers, listTeam, addCredit, listPayouts, decidePayout } from '../data/team.js';
 import * as curated from '../data/curated.js';
+import * as suggested from '../data/suggested-fields.js';
 import { listSettings, saveSetting, resetSetting, auditLog } from '../data/settings-registry.js';
 import { usersWithStatus, userAction, searchWords, editWord, systemStatus } from '../data/admin-tools.js';
 import * as metrics from '../data/admin-metrics.js';
@@ -36,6 +37,10 @@ router.put('/team/:id/rates', wrap(async (req) => { await referral.setRates(idPa
 router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await teamWithStats() })));
 router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
 // 🎬 shared videos: the queue waits here; publish with a category, reject, or take a published one down
+// 📺 the channels suggested in «أضف»: she arranges them; «الافتراضي» brings the built-in list back
+router.get('/suggested', wrap(async () => ({ fields: await suggested.getOverride() })));
+router.put('/suggested', wrap(async (req) => { const fields = await suggested.saveOverride(req.body?.fields); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, `رتّب القنوات المقترحة (${fields.length} مجال)`); return { ok: true, fields }; }));
+router.delete('/suggested', wrap(async (req) => { await suggested.resetOverride(); const { audit } = await import('../data/settings-registry.js'); await audit(req.user, 'أرجع القنوات المقترحة للافتراضي'); return { ok: true }; }));
 router.get('/curated', wrap(async () => ({ ...(await curated.adminView()), categories: curated.CATEGORIES })));
 router.get('/promos', wrap(async () => ({ codes: await promo.listCodes(), plans: (await plans()).map((p) => ({ id: p.id, name: p.name, price: p.price })), min_bill: MIN_BILL }))); // the plans + the payment gateway's minimum let the panel warn about a cut that goes under it
 router.put('/promos', wrap(async (req) => ({ codes: await promo.saveCodes(req.body?.codes) })));

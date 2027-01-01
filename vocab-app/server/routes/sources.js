@@ -58,7 +58,7 @@ router.get('/', wrap(async (req) => sources.withTextPreviews(await sources.listS
 router.get('/:id', wrap(async (req) => {
   const id = idParam(req);
   // the owner is not limited; everyone else: a new clip only while today's minutes are left
-  if (!isOwner(req) && !(await canOpenClip(req.userId))) throw httpError(403, 'خلصت مشاهدة اليوم (١٠ دقايق للحساب المجاني). اشترك عشان تكمل، أو ارجع بكرة.');
+  if (!isOwner(req) && !(await canOpenClip(req.userId))) throw Object.assign(httpError(403, 'خلصت مشاهدة اليوم (١٠ دقايق للحساب المجاني). اشترك عشان تكمل، أو ارجع بكرة.'), { code: 'watch_limit' });
   const q = req.query || {};
   const range = q.at !== undefined ? { atSec: Math.max(0, Number(q.at) || 0) }
     : q.from !== undefined && q.to !== undefined ? { from: Math.max(0, Number(q.from) || 0), to: Math.max(0, Number(q.to) || 0) } : null;

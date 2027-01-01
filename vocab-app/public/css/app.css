@@ -3862,3 +3862,8 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 @keyframes sp-draw { to { stroke-dashoffset: 0; } }
 @keyframes sp-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(105vh) rotate(var(--r)); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sp-confetti { display: none; } .sp-card, .sp-check circle, .sp-check path { animation-duration: .01s; animation-delay: 0s; } }
+
+.lim-card { text-align: center; justify-items: center; }
+.lim-card .big { font-size: 44px; line-height: 1; }
+.lim-t { font-size: 20px; }
+.lim-card #limBox { width: 100%; text-align: start; }
