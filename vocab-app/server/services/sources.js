@@ -150,6 +150,37 @@ async function arabicToEnglishStep(sourceId, userId, src) {
   return { complete: true, total: after.total, done: after.translated, status: 'done', lines: pairs, reload: true };
 }
 
+/**
+ * ⭐ The channel of a video the learner adds goes to «المفضلة» by itself (name + picture), newest first, so she can come back to it for more clips.
+ * A channel she removed or hid on purpose is not put back. Never blocks the video: any failure here is ignored.
+ */
+export async function favoriteChannel(userId, youtubeId, channel, channelHandle = '') {
+  const name = String(channel || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!name) return;
+  try {
+    const chKey = `channels:${userId}`;
+    const row = await get('SELECT value FROM app_settings WHERE key = ?', chKey);
+    const prefs = row ? JSON.parse(row.value) : {};
+    prefs.custom ??= []; prefs.pinned ??= []; prefs.hidden ??= []; prefs.known ??= {};
+    let handle = String(channelHandle || '').replace(/^@/, '');
+    let url = '';
+    if (!handle) {
+      const oe = await oembed(youtubeId).catch(() => null);
+      url = oe?.author_url || '';
+      handle = (url.match(/youtube\.com\/@([A-Za-z0-9._-]+)/) || [])[1] || '';
+      if (handle) url = '';
+    }
+    const idOf = (c) => (c.handle ? `@${c.handle.toLowerCase()}` : `n:${c.name.toLowerCase()}`);
+    const id = idOf({ name, handle });
+    if (prefs.hidden.includes(id) || prefs.custom.some((c) => idOf(c) === id || c.name.toLowerCase() === name.toLowerCase())) return;
+    prefs.custom.unshift({ name, handle, url, field: 'من مقاطعك' });
+    prefs.custom = prefs.custom.slice(0, 60);
+    await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', chKey, JSON.stringify(prefs));
+    // its picture is looked up once now (shared for everybody), so it shows in the list right away
+    if (handle) await import('../routes/channels.js').then((m) => m.checkHandle(handle)).catch(() => {});
+  } catch { /* don't block the video over a favorites error */ }
+}
+
 /** Analyse a YouTube video (or its pasted transcript) and store it. */
 export async function analyzeYoutube({ url, transcript, force, origin }, userId) {
   const youtubeId = parseYoutubeId(url);
@@ -159,6 +190,7 @@ export async function analyzeYoutube({ url, transcript, force, origin }, userId)
   const mark = (step) => console.log(`[add ${youtubeId}] ${step} ${Date.now() - t0}ms`);
   const existing = await sources.findSourceByYoutubeId(youtubeId, userId);
   if (existing && !force && !transcript?.trim() && await sources.lineCount(existing.id)) {
+    await favoriteChannel(userId, youtubeId, existing.channel); // a video added again still brings its channel to «المفضلة»
     if (await sourceAr2en(existing.id)) return { source_id: existing.id, cached: true, ar2en: true };
     // a video saved earlier with ARABIC words (before the site could translate it): start its English translation now
     const head = await all('SELECT text FROM transcript_lines WHERE source_id = ? ORDER BY idx LIMIT 40', existing.id);
@@ -191,6 +223,7 @@ export async function analyzeYoutube({ url, transcript, force, origin }, userId)
     const arId = await sources.saveSource({ ...meta, kind: 'youtube', transcript_source: transcriptSource, extractor: 'ar2en', word_count: 0 }, lines, [], userId);
     await markAr2en(arId);
     mark('arabic video saved');
+    await favoriteChannel(userId, youtubeId, meta.channel, meta.channel_handle);
     return { source_id: arId, cached: false, ai: true, ar2en: true };
   }
   // The first minute's words now (so the video opens at once); the rest of the words follow in steps (wordsStep).
@@ -212,24 +245,7 @@ export async function analyzeYoutube({ url, transcript, force, origin }, userId)
   const pending = lines.length > firstPart.length;
   if (pending) await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `words-pending:${sourceId}`, JSON.stringify({ next: restFrom }));
   if (rest.length) await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `idxrest:${sourceId}`, JSON.stringify(rest));
-  // auto-add the channel to المفضلة (custom channels) if it is new
-  if (meta.channel) {
-    try {
-      const chKey = `channels:${userId}`;
-      const row = await get('SELECT value FROM app_settings WHERE key = ?', chKey);
-      const prefs = row ? JSON.parse(row.value) : { pinned: [], hidden: [], custom: [], known: {} };
-      prefs.custom ??= []; prefs.pinned ??= []; prefs.hidden ??= []; prefs.known ??= {};
-      const handle = meta.channel_handle || '';
-      const id = handle ? `@${handle.toLowerCase()}` : `n:${meta.channel.toLowerCase()}`;
-      const already = prefs.custom.some((c) => (c.handle ? `@${c.handle.toLowerCase()}` : `n:${c.name.toLowerCase()}`) === id);
-      if (!already) {
-        const oe = handle ? null : await oembed(youtubeId).catch(() => null);
-        const h = handle || (oe?.author_url?.match(/youtube\.com\/@([A-Za-z0-9._-]+)/) || [])[1] || '';
-        prefs.custom.push({ name: meta.channel, handle: h, url: h ? '' : (oe?.author_url || ''), field: '' });
-        await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', chKey, JSON.stringify(prefs));
-      }
-    } catch { /* don't block the video over a favorites error */ }
-  }
+  await favoriteChannel(userId, youtubeId, meta.channel, meta.channel_handle);
   return { source_id: sourceId, cached: false, ai: aiAvailable() };
 }
 

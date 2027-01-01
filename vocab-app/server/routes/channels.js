@@ -135,7 +135,7 @@ async function channelMeta(url) {
   } catch { return null; }
 }
 
-async function checkHandle(handle) {
+export async function checkHandle(handle) {
   const key = `ytch:${handle.toLowerCase()}`;
   const hit = await get('SELECT value FROM app_settings WHERE key = ?', key);
   if (hit) { try { return JSON.parse(hit.value); } catch { /* re-check */ } }
