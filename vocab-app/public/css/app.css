@@ -3836,3 +3836,11 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .sub-feat ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .sub-feat li::before { content: "✓"; color: var(--teal, #0b7f7b); font-weight: 700; margin-inline-end: 8px; }
 .sub-quote { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line, #e4e1da); color: var(--ink-2); text-align: center; line-height: 1.8; }
+
+/* shorter: the subscription block sits inside the settings section */
+.sub-plan { padding: 22px 6px 10px; gap: 2px; }
+.sub-plan-price b { font-size: 24px; }
+.sub-feat { border-top: 1px solid var(--line, #e4e1da); padding-top: 8px; }
+.sub-feat summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.sub-feat ul { margin: 10px 0 0; }
+.sub-feat .sub-quote { font-size: 13px; }

@@ -6,10 +6,15 @@ import { esc, icon, toast } from '../core/ui.js';
 const mins = (s) => Math.floor((Number(s) || 0) / 60);
 const dateTxt = (iso) => (iso ? new Date(iso).toLocaleDateString('ar-SA', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
+/** The standalone page (where the payment page sends the customer back to). */
 export async function render(view) {
   view.innerHTML = `<div class="page-head compact"><div><h1>اشتراكي</h1></div><a class="btn sm ghost" href="#/settings">${icon.prev} رجوع</a></div>
     <div class="stack" id="subBox"><p class="muted small">جاري التحميل…</p></div>`;
-  const box = view.querySelector('#subBox');
+  return mount(view.querySelector('#subBox'));
+}
+
+/** The whole subscription block, drawn into `box` (the «اشتراكي» section of the settings page opens it in place; the page above uses it too). */
+export async function mount(box) {
   let pollUntil = null;
   let celebrate = false; // set when coming back from a payment that has just been switched on: a happy card instead of a small toast
   const draw = async () => {
@@ -37,36 +42,26 @@ export async function render(view) {
         <span class="sub-plan-name">${esc(p.period || p.name)}</span>
         <span class="sub-plan-price">${cut ? `<s class="muted">${esc(p.price)}</s> ` : ''}<b class="num">${esc(cut ? p.pay_price : p.price)}</b> <small>ريال</small></span></label>`;
     };
-    const features = `<div class="card stack sub-feat"><b>مميزات الاشتراك</b>
+    const features = `<details class="sub-feat"><summary>مميزات الاشتراك</summary>
         <ul><li>شوف الكلمات باللغتين.</li><li>احفظ الكلمات اللي تهمك.</li><li>تدرب عليها بالألعاب.</li><li>افهم المقاطع واستخرج ملخصاتها ومقتطفاتها.</li><li>تابع تقدمك في تعلم اللغة.</li></ul>
-        <p class="sub-quote">شوف، افهم، واستفد… ومع التعرّض المستمر تتعلّم مثل ما تعلّمت لغتك الأم.</p></div>`;
-    const buy = d.status.active ? '' : `<div class="card stack" id="planCard">
-        <b>اشترك</b>
+        <p class="sub-quote">شوف، افهم، واستفد… ومع التعرّض المستمر تتعلّم مثل ما تعلّمت لغتك الأم.</p></details>`;
+    const buy = d.status.active ? '' : `<div class="stack" id="planCard" style="gap:10px">
         ${d.pending && !d.late ? '<p class="small" style="margin:0">⏳ نتأكد من دفعتك… لحظات.</p>' : ''}
         ${d.late ? '<p class="small" style="margin:0">ما وصلنا تأكيد الدفع بعد. جرّب <a href="#/subscription" onclick="location.reload();return false">تحديث الصفحة</a>، وإذا انسحب المبلغ ولم يتفعّل اشتراكك راسلنا واتساب 0537248302.</p>' : ''}
         <div class="sub-plans">${d.plans.map(planCard).join('')}</div>
-        ${d.promo ? `<p class="small" style="margin:0">🏷️ ${d.promo.via === 'ref' ? 'خصم الترحيب' : `تم تطبيق كود <b class="en-inline">${esc(d.promo.code)}</b>:`} <b>${esc(d.promo.percent)}٪</b> على دفعتك${d.promo.via === 'ref' ? ' الأولى' : ' القادمة'}. ${d.promo.via === 'ref' ? '' : '<button type="button" class="link-btn tiny" id="promoDrop">إلغاء الكود</button>'}</p>` : ''}
-        ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا (من الإعدادات) ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>
-        <button class="btn primary" id="payBtn">اشترك الحين</button>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
-        <p class="tiny muted" style="margin:0;text-align:center">ولك فرصة تجرّب وتشوف.</p>
-        <button type="button" class="link-btn tiny" id="promoToggle" style="justify-self:center">عندك كود خصم؟</button>
-        <div class="row hidden" id="promoRow" style="gap:8px;flex-wrap:wrap"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:120px"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
+        ${d.promo ? `<p class="small" style="margin:0">🏷️ ${d.promo.via === 'ref' ? 'خصم الترحيب' : `كود <b class="en-inline">${esc(d.promo.code)}</b>:`} <b>${esc(d.promo.percent)}٪</b> على دفعتك${d.promo.via === 'ref' ? ' الأولى' : ' القادمة'}. ${d.promo.via === 'ref' ? '' : '<button type="button" class="link-btn tiny" id="promoDrop">إلغاء</button>'}</p>` : ''}
+        ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<div class="row" style="gap:8px"><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="جوالك 0501234567" aria-label="رقم جوالك (تطلبه صفحة الدفع)" value="${esc(d.phone || '')}" style="flex:1;min-width:0"><button class="btn primary" id="payBtn">اشترك</button></div>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
+        <p class="tiny muted" style="margin:0;text-align:center">ولك فرصة تجرّب وتشوف. <button type="button" class="link-btn tiny" id="promoToggle">عندك كود خصم؟</button></p>
+        <div class="row hidden" id="promoRow" style="gap:8px"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:0"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
       </div>`;
-    box.innerHTML = `${hero}
-      <div class="card stack">
-        ${d.status.active ? `<b>⭐ أنت مشترك</b>${d.status.until ? `<p class="small" style="margin:0">${d.status.since ? `من <b>${esc(dateTxt(d.status.since))}</b> ` : ''}ساري حتى <b>${esc(dateTxt(d.status.until))}</b></p>` : ''}` : '<b>حسابك مجاني</b>'}
-        <div class="stack" style="gap:4px">
-          <div class="row between small"><span>مشاهدة اليوم</span><b class="en-inline">${mins(w.used_sec)} / ${mins(w.limit_sec)} دقيقة</b></div>
-          <div class="bar"><span style="width:${pct}%"></span></div>
-        </div>
-      </div>
-      ${buy}${features}
-      ${d.status.active ? '<button class="btn bad sm" id="cancelBtn" style="justify-self:center">إلغاء الاشتراك</button>' : ''}`;
+    const usage = `<div class="stack" style="gap:3px"><div class="row between small"><span>${d.status.active ? '⭐ أنت مشترك' + (d.status.until ? ` · ساري حتى <b>${esc(dateTxt(d.status.until))}</b>` : '') : 'حسابك مجاني'}</span><b class="en-inline">${mins(w.used_sec)} / ${mins(w.limit_sec)} د</b></div><div class="bar"><span style="width:${pct}%"></span></div></div>`;
+    box.innerHTML = `${hero}${usage}${buy}${features}${d.status.active ? '<button class="btn bad sm" id="cancelBtn" style="justify-self:center">إلغاء الاشتراك</button>' : ''}`;
+    box.classList.add('stack');
     // the code box stays hidden behind a small «عندك كود خصم؟» until it is needed
     box.querySelector('#promoToggle')?.addEventListener('click', (e) => {
       const row = box.querySelector('#promoRow');
       row.classList.toggle('hidden');
-      e.currentTarget.classList.toggle('hidden', !row.classList.contains('hidden'));
+      
       if (!row.classList.contains('hidden')) box.querySelector('#promoIn').focus();
     });
     box.querySelector('#promoBtn')?.addEventListener('click', async () => {

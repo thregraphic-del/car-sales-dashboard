@@ -8,6 +8,7 @@ import { costReportHtml, bindCostReport } from '../settings/cost-report.js';
 import { bindTeamCard } from '../settings/team.js';
 import { socialRowAll } from '../settings/social.js';
 import { legalBody } from './legal.js';
+import { BUILD_ID } from '../build-id.js';
 
 // one icon family for the page: thin outline, same size (the section icons come from the shared set)
 const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -123,9 +124,7 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       </div>` : ''}
       </div></details>` : ''}
 
-      <details class="set-sec"><summary><span class="ss-i">${icon.star}</span><b>اشتراكي</b></summary><div class="ss-body">
-        <button type="button" class="set-rowbtn" id="subLink"><span class="ss-i sm">${icon.star}</span><span><b>الخطة والتجربة والإلغاء</b><small>دقايق اليوم وحالة اشتراكك</small></span></button>
-      </div></details>
+      <details class="set-sec" id="subSec"><summary><span class="ss-i">${icon.star}</span><b>اشتراكي</b></summary><div class="ss-body" id="subBody"><p class="muted small">جاري التحميل…</p></div></details>
       <details class="set-sec" id="legalSec"><summary><span class="ss-i">${icon.doc}</span><b>السياسة والخصوصية والشروط</b></summary><div class="ss-body" id="legalList"><p class="muted small">جاري التحميل…</p></div></details>
       ${cfg.auth?.required && !u.guest ? `<details class="set-sec"><summary><span class="ss-i">${icon.trash}</span><b>حذف الحساب</b></summary><div class="ss-body stack">
         <p class="tiny muted" style="margin:0">يُحذف الحساب وكل كلماته ومقاطعه نهائياً، ولا يرجع. اكتب كلمة المرور واكتب «حذف» للتأكيد.</p>
@@ -269,7 +268,13 @@ ${cfg.can_set_paid ? '<a class="set-rowbtn" href="/admin.html"><span class="ss-i
       location.href = '/';
     } catch (err) { toast(err.message); }
   });
-  $('#subLink')?.addEventListener('click', () => { location.hash = '#/subscription'; });
+  // «اشتراكي» opens right here, under its title (loaded the first time it is opened)
+  let subLoaded = false;
+  $('#subSec')?.addEventListener('toggle', async (e) => {
+    if (!e.target.open || subLoaded) return;
+    subLoaded = true;
+    try { await (await import(`./subscription.js?v=${BUILD_ID}`)).mount($('#subBody')); } catch (err) { subLoaded = false; $('#subBody').innerHTML = `<p class="small muted">${esc(err.message)}</p>`; }
+  });
   $('#logout')?.addEventListener('click', async () => {
     await api.logout().catch(() => {});
     location.replace('/login');

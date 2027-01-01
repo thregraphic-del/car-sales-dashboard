@@ -565,4 +565,4 @@ after a word's meaning closes, a clear «خدمة النصوص وصلت حدها
 | 319 | «المبيعات والأرباح» fills itself from TuwaiqPay payments (each paid bill → ledger once, badge «تلقائي»); filters today / 7 days / 30 days / this month / all; shows payments, payers, new payers, new accounts, subscribers now, commission, AI cost, net | live |
 | 320 | «أفكار»: filter «💬 الحِكم والمقولات» = all quotes of all kept videos in one list (Arabic line, tap → English under it); filter icon → «🕒 الأحدث» (no clip names) or «🎬 حسب المقطع» | live |
 | 321 | Subscription page simplified: subscribed → «أنت مشترك» + date only; not subscribed → two plans side by side, corner ribbon on yearly (saving % computed from the prices), «ولك فرصة تجرّب وتشوف», 5 features + closing line; the «المقطع يكمل» note removed; «الحِكم والمقولات» renamed «مقتطفات» | on preview |
-
+| 322 | «اشتراكي» opens in place under its title in Settings (no separate page), shorter: one status line, plans + phone + pay in one block, features folded; the standalone page stays for the return from payment | on preview |
