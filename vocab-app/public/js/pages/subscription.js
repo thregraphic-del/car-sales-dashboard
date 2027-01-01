@@ -1,7 +1,7 @@
 // ⭐ «اشتراكي»: today's minutes, the two plans (monthly / yearly) paid through TuwaiqPay, a discount code, and cancelling.
 // Paying opens TuwaiqPay's page; coming back, the page waits for the payment notice (the server's proof) and then shows the new state.
 import { api } from '../core/api.js';
-import { esc, icon, toast } from '../core/ui.js';
+import { esc, icon, toast, openModal, closeModal } from '../core/ui.js';
 
 const mins = (s) => Math.floor((Number(s) || 0) / 60);
 const dateTxt = (iso) => (iso ? new Date(iso).toLocaleDateString('ar-SA', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -32,7 +32,7 @@ export async function mount(box) {
       else d.late = true; // two minutes and no notice yet: say so instead of waiting forever
     }
     const w = d.watch; const pct = Math.min(100, Math.round((100 * (w.used_sec || 0)) / (w.limit_sec || 1)));
-    const hero = celebrate && d.status.active ? `<div class="card stack sub-hero"><div class="big">🎉🥳🎊</div><b style="font-size:20px">تم الاشتراك بنجاح، مبروك!</b><p class="small" style="margin:0">${d.status.since ? `اشتراكك من <b>${esc(dateTxt(d.status.since))}</b> إلى ` : 'اشتراكك ينتهي في '}<b>${esc(dateTxt(d.status.until))}</b>. صار عندك ٢٠٠ دقيقة باليوم 🚀</p></div>` : '';
+    if (celebrate && d.status.active) { celebrate = false; party(d.status); }
     const monthly = d.plans.find((p) => p.id === 'monthly'); const yearly = d.plans.find((p) => p.id === 'yearly');
     const save = monthly && yearly && monthly.price > 0 ? Math.round(100 * (1 - yearly.price / (12 * monthly.price))) : 0; // what the yearly plan saves against twelve months
     const planCard = (p, i) => {
@@ -50,36 +50,40 @@ export async function mount(box) {
         ${d.late ? '<p class="small" style="margin:0">ما وصلنا تأكيد الدفع بعد. جرّب <a href="#/subscription" onclick="location.reload();return false">تحديث الصفحة</a>، وإذا انسحب المبلغ ولم يتفعّل اشتراكك راسلنا واتساب 0537248302.</p>' : ''}
         <div class="sub-plans">${d.plans.map(planCard).join('')}</div>
         ${d.promo ? `<p class="small" style="margin:0">🏷️ ${d.promo.via === 'ref' ? 'خصم الترحيب' : `كود <b class="en-inline">${esc(d.promo.code)}</b>:`} <b>${esc(d.promo.percent)}٪</b> على دفعتك${d.promo.via === 'ref' ? ' الأولى' : ' القادمة'}. ${d.promo.via === 'ref' ? '' : '<button type="button" class="link-btn tiny" id="promoDrop">إلغاء</button>'}</p>` : ''}
-        ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? `<div class="row" style="gap:8px"><input class="input en" id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="جوالك 0501234567" aria-label="رقم جوالك (تطلبه صفحة الدفع)" value="${esc(d.phone || '')}" style="flex:1;min-width:0"><button class="btn primary" id="payBtn">اشترك</button></div>` : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
-        <p class="tiny muted" style="margin:0;text-align:center">ولك فرصة تجرّب وتشوف. <button type="button" class="link-btn tiny" id="promoToggle">عندك كود خصم؟</button></p>
-        <div class="row hidden" id="promoRow" style="gap:8px"><input class="input en" id="promoIn" placeholder="كود الخصم" style="flex:1;min-width:0"><button class="btn" id="promoBtn" type="button">فعّل</button></div>
+        ${d.guest ? '<p class="small" style="margin:0">سجّل حساب أولًا ثم ارجع هنا للاشتراك.</p>' : d.payments_ready ? '<button class="btn primary" id="payBtn" type="button">اشترك</button>' : '<p class="tiny muted" style="margin:0">الدفع بيتفعّل قريبًا.</p>'}
+        <p class="tiny muted" style="margin:0;text-align:center">ولك فرصة تجرّب وتشوف.</p>
       </div>`;
     const usage = `<div class="stack" style="gap:3px"><div class="row between small"><span>${d.status.active ? '⭐ أنت مشترك' + (d.status.until ? ` · ساري حتى <b>${esc(dateTxt(d.status.until))}</b>` : '') : 'حسابك مجاني'}</span><b class="en-inline">${mins(w.used_sec)} / ${mins(w.limit_sec)} د</b></div><div class="bar"><span style="width:${pct}%"></span></div></div>`;
-    box.innerHTML = `${hero}${usage}${buy}${features}${d.status.active ? '<button class="btn bad sm" id="cancelBtn" style="justify-self:center">إلغاء الاشتراك</button>' : ''}`;
+    box.innerHTML = `${usage}${buy}${features}${d.status.active ? '<button class="btn bad sm" id="cancelBtn" style="justify-self:center">إلغاء الاشتراك</button>' : ''}`;
     box.classList.add('stack');
-    // the code box stays hidden behind a small «عندك كود خصم؟» until it is needed
-    box.querySelector('#promoToggle')?.addEventListener('click', (e) => {
-      const row = box.querySelector('#promoRow');
-      row.classList.toggle('hidden');
-      
-      if (!row.classList.contains('hidden')) box.querySelector('#promoIn').focus();
-    });
-    box.querySelector('#promoBtn')?.addEventListener('click', async () => {
-      try {
-        const r = await api.redeemCode(box.querySelector('#promoIn').value.trim());
-        toast(r.kind === 'percent' ? (r.promo.percent ? `تم تطبيق خصم ${r.promo.percent}٪ على دفعتك 🏷️` : 'تم تسجيل الكود ✓') : 'تم تفعيل الأيام المجانية ✓');
-        draw();
-      } catch (err) { toast(err.message); }
-    });
     box.querySelector('#promoDrop')?.addEventListener('click', async () => { try { await api.dropCode(); draw(); } catch (err) { toast(err.message); } });
-    box.querySelector('#payBtn')?.addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      try {
-        const r = await api.checkout(box.querySelector('input[name="plan"]:checked')?.value, box.querySelector('#payPhone')?.value || '');
-        localStorage.setItem('pay.pending', JSON.stringify({ t: Date.now(), until: d.status.until || null })); // on coming back, wait for the payment notice
-        location.href = r.link;
-      } catch (err) { toast(err.message); btn.disabled = false; }
+    // «اشترك» → a small window asks for the mobile number (and a discount code, if there is one) → «تم» → the payment page
+    box.querySelector('#payBtn')?.addEventListener('click', () => {
+      const planId = box.querySelector('input[name="plan"]:checked')?.value || 'yearly';
+      const plan = d.plans.find((x) => x.id === planId);
+      const m = openModal(`<div class="stack" id="payWin" style="gap:12px"><h3 style="margin:0">أكمل اشتراكك</h3>
+        <p class="small muted" style="margin:0">الاشتراك ${esc(plan?.period || '')}${plan ? ` · ${esc(plan.pay_price ?? plan.price)} ريال` : ''}</p>
+        <label class="field" style="margin:0"><span class="tiny muted">رقم جوالك (تطلبه صفحة الدفع)</span><input class="input en" id="mPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567" value="${esc(d.phone || '')}"></label>
+        <label class="field" style="margin:0"><span class="tiny muted">كود خصم (اختياري)</span><input class="input en" id="mCode" autocomplete="off" autocapitalize="characters" placeholder="${d.promo ? esc(d.promo.code) : ''}"></label>
+        <button class="btn primary" id="mGo" type="button">تم</button></div>`);
+      m.querySelector('#mPhone').focus();
+      m.querySelector('#mGo').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const phone = m.querySelector('#mPhone').value.trim();
+        const code = m.querySelector('#mCode').value.trim();
+        if (!phone) { toast('اكتب رقم جوالك'); m.querySelector('#mPhone').focus(); return; }
+        btn.disabled = true;
+        try {
+          if (code) {
+            const r = await api.redeemCode(code);
+            if (r.kind === 'days') { closeModal(); celebrate = true; toast('تم تفعيل الأيام المجانية ✓'); draw(); return; } // free days: no payment needed
+            if (r.promo?.percent) toast(`تم تطبيق خصم ${r.promo.percent}٪ 🏷️`);
+          }
+          const r = await api.checkout(planId, phone);
+          localStorage.setItem('pay.pending', JSON.stringify({ t: Date.now(), until: d.status.until || null })); // on coming back, wait for the payment notice
+          location.href = r.link;
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      });
     });
     box.querySelector('#cancelBtn')?.addEventListener('click', async () => {
       if (!confirm('تبي تلغي الاشتراك؟')) return;
@@ -87,4 +91,23 @@ export async function mount(box) {
     });
   };
   try { await draw(); } catch (err) { box.innerHTML = `<p class="small muted">${esc(err.message)}</p>`; }
+}
+
+/** 🎉 «تم الاشتراك»: a full-screen moving card — a check that draws itself, falling confetti, the dates. Tap or wait to close. */
+function party(status) {
+  document.querySelector('.sub-party')?.remove();
+  const colors = ['#0ABAB5', '#FF8A24', '#E0262B', '#0B7F7B', '#FFD166', '#7FDCD7'];
+  const bits = Array.from({ length: 36 }, (_, i) => `<i style="--x:${Math.round(Math.random() * 100)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--t:${(2.4 + Math.random() * 1.8).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;background:${colors[i % colors.length]}"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = 'sub-party';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="sp-confetti" aria-hidden="true">${bits}</div>
+    <div class="sp-card"><svg viewBox="0 0 52 52" class="sp-check" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="none"/><path d="M15 27l8 8 15-17" fill="none"/></svg>
+      <b class="sp-t">تم الاشتراك بنجاح</b><span class="sp-s">مبروك، اشتراكك شغّال 🎉</span>
+      ${status?.until ? `<span class="sp-d">ساري حتى <b>${esc(dateTxt(status.until))}</b></span>` : ''}<button type="button" class="btn primary sp-ok">تمام</button></div>`;
+  document.body.appendChild(el);
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.querySelector('.sp-ok').addEventListener('click', close);
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  setTimeout(() => { if (el.isConnected) close(); }, 7000);
 }

@@ -3844,3 +3844,21 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .sub-feat summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .sub-feat ul { margin: 10px 0 0; }
 .sub-feat .sub-quote { font-size: 13px; }
+
+/* 🎉 «تم الاشتراك» moving card */
+.sub-party { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(27, 38, 58, .55); backdrop-filter: blur(4px); animation: sp-in .3s ease both; }
+.sub-party.out { animation: sp-out .35s ease both; }
+.sp-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sp-confetti i { position: absolute; top: -12px; inset-inline-start: var(--x); width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: sp-fall var(--t) var(--d) ease-in forwards; }
+.sp-card { position: relative; display: grid; gap: 8px; justify-items: center; text-align: center; width: min(88vw, 340px); padding: 26px 22px 20px; border-radius: 28px; background: var(--surface, #fff); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4); animation: sp-pop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.sp-check { width: 84px; height: 84px; }
+.sp-check circle { stroke: #0ABAB5; stroke-width: 3; stroke-dasharray: 145; stroke-dashoffset: 145; animation: sp-draw .7s .15s ease forwards; }
+.sp-check path { stroke: #0B7F7B; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: sp-draw .45s .7s ease forwards; }
+.sp-t { font-size: 22px; } .sp-s { color: var(--ink-2); } .sp-d { font-size: 14px; color: var(--ink-2); }
+.sp-ok { margin-top: 8px; min-width: 140px; }
+@keyframes sp-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-out { to { opacity: 0; } }
+@keyframes sp-pop { from { transform: scale(.6) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(105vh) rotate(var(--r)); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sp-confetti { display: none; } .sp-card, .sp-check circle, .sp-check path { animation-duration: .01s; animation-delay: 0s; } }
