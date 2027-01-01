@@ -564,3 +564,5 @@ after a word's meaning closes, a clear «خدمة النصوص وصلت حدها
 | 318 | Marketing by link/code: counts visits / sign-ups / payers per member; 15% off the first payment for anyone who came through a link or code (owner edits default + per member); commission (default 20% of each payment) credited automatically on payment; owner panel «الفريق» shows the numbers + per-member rates | live |
 | 319 | «المبيعات والأرباح» fills itself from TuwaiqPay payments (each paid bill → ledger once, badge «تلقائي»); filters today / 7 days / 30 days / this month / all; shows payments, payers, new payers, new accounts, subscribers now, commission, AI cost, net | live |
 | 320 | «أفكار»: filter «💬 الحِكم والمقولات» = all quotes of all kept videos in one list (Arabic line, tap → English under it); filter icon → «🕒 الأحدث» (no clip names) or «🎬 حسب المقطع» | live |
+| 321 | Subscription page simplified: subscribed → «أنت مشترك» + date only; not subscribed → two plans side by side, corner ribbon on yearly (saving % computed from the prices), «ولك فرصة تجرّب وتشوف», 5 features + closing line; the «المقطع يكمل» note removed; «الحِكم والمقولات» renamed «مقتطفات» | on preview |
+

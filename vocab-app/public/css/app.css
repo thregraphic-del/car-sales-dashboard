@@ -3823,3 +3823,16 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .nt-fmenu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 4px; min-width: 230px; padding: 8px; background: var(--surface); border: 1px solid var(--line, #e4e1da); border-radius: 16px; box-shadow: 0 8px 24px -8px rgba(20, 22, 26, .18); }
 .nt-fmenu[hidden] { display: none; }
 .nt-fmenu button { text-align: start; border-radius: 12px; padding: 10px 12px; }
+
+/* ⭐ subscription page: two plans side by side, a corner ribbon on the yearly one, the five features */
+.sub-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sub-plan { position: relative; display: grid; gap: 4px; justify-items: center; text-align: center; padding: 26px 8px 16px; border: 2px solid var(--line, #e4e1da); border-radius: 20px; background: var(--surface); cursor: pointer; overflow: hidden; }
+.sub-plan input { position: absolute; opacity: 0; pointer-events: none; }
+.sub-plan:has(input:checked) { border-color: var(--teal, #0b7f7b); background: var(--teal-soft, #dff5f4); }
+.sub-plan-name { font-weight: 700; font-size: 16px; }
+.sub-plan-price b { font-size: 28px; }
+.sub-plan-price small { font-size: 13px; color: var(--muted); }
+.sub-ribbon { position: absolute; top: 0; inset-inline-start: 0; padding: 3px 10px; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #e0262b, #ff8a24); border-end-end-radius: 14px; }
+.sub-feat ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sub-feat li::before { content: "✓"; color: var(--teal, #0b7f7b); font-weight: 700; margin-inline-end: 8px; }
+.sub-quote { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line, #e4e1da); color: var(--ink-2); text-align: center; line-height: 1.8; }
