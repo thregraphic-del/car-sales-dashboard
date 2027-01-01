@@ -278,20 +278,27 @@ function askToRegister(text) {
 /** 🔔 a guest's words live on this device only: a clear banner on every page until the learner signs in */
 function guestBanner() {
   const on = Boolean(state.user?.guest && state.config?.auth?.required);
-  let bar = document.getElementById('guestBar');
-  if (!on) { bar?.remove(); return; }
-  if (bar) return;
-  // the guest explores the normal site in peace: the sign-in reminder comes only after 2 minutes of the visit
+  if (!on) { document.getElementById('guestBar')?.remove(); clearTimeout(guestBanner.timer); guestBanner.timer = 0; return; }
+  if (guestBanner.timer) return; // the rhythm is already running
+  // a quiet orange reminder: the first one after 2 minutes of the visit, then every 5 minutes; each stays 25 seconds (or until ✕)
   let t0 = Date.now();
   try { t0 = Number(sessionStorage.getItem('guest.t0')) || t0; sessionStorage.setItem('guest.t0', String(t0)); } catch { /* storage off */ }
-  const left = 120000 - (Date.now() - t0);
-  if (left > 0) { if (!guestBanner.timer) guestBanner.timer = setTimeout(() => { guestBanner.timer = 0; guestBanner(); }, left + 50); return; }
-  bar = document.createElement('div');
-  bar.id = 'guestBar';
-  bar.className = 'guest-bar';
-  bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>⚠️ أنت غير مسجّل دخول — كلماتك محفوظة على هذا الجهاز بس، وممكن تضيع.</span><a class="btn sm" href="/login">سجّل دخول</a>';
-  document.body.prepend(bar);
+  const show = () => {
+    guestBanner.timer = 0;
+    if (!state.user?.guest) return;
+    if (!document.getElementById('guestBar')) {
+      const bar = document.createElement('div');
+      bar.id = 'guestBar';
+      bar.className = 'guest-bar';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span>🔔 سجّل دخول عشان تنحفظ كلماتك — مجانًا وبدون اشتراك.</span><span class="row" style="gap:6px"><a class="btn sm" href="/register">سجّل</a><button class="btn sm ghost" type="button" aria-label="إغلاق">✕</button></span>';
+      bar.querySelector('button').addEventListener('click', () => bar.remove());
+      document.body.prepend(bar);
+      setTimeout(() => bar.remove(), 25000);
+    }
+    guestBanner.timer = setTimeout(show, 300000);
+  };
+  guestBanner.timer = setTimeout(show, Math.max(0, 120000 - (Date.now() - t0)) + 50);
 }
 
 
@@ -336,6 +343,8 @@ const readSnap = () => {
 };
 const writeSnap = (b, today) => { try { localStorage.setItem(SNAP, JSON.stringify({ v: BUILD_ID, config: b.config, groups: b.groups, today: today ?? null })); } catch { /* the snapshot is a bonus */ } };
 const clearSnap = () => { try { localStorage.removeItem(SNAP); } catch { /* ignore */ } };
+// 🚪 the site opens on «أضف» (signed in or not): that is where the learner pastes a link. Login/register pages and links to a page are left alone.
+if ((location.hash === '' || location.hash === '#/' || location.hash === '#') && !/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `${location.pathname}${location.search}#/add`);
 const landsHome = location.hash === '' || location.hash === '#/' || location.hash === '#';
 const sharedLink = location.hash.startsWith('#/p/');
 const bootP = sharedLink ? null : api.boot(landsHome).catch(() => null);
