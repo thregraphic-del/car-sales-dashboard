@@ -3867,3 +3867,14 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .lim-card .big { font-size: 44px; line-height: 1; }
 .lim-t { font-size: 20px; }
 .lim-card #limBox { width: 100%; text-align: start; }
+
+.lim-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.lim-btns .btn { justify-content: center; min-height: 48px; font-weight: 800; text-align: center; }
+.lim-btns .lim-white { background: #fff; color: var(--ink, #1B263A); border: 1.5px solid #E4E6EA; }
+.lim-btns .lim-tiff { background: #0ABAB5; color: #fff; border-color: #0ABAB5; }
+.lim-btns .lim-tiff:only-child, .lim-btns .lim-white:only-child { grid-column: 1 / -1; }
+.lim-pls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lim-pl { position: relative; display: grid; gap: 4px; justify-items: center; padding: 16px 8px 12px; border: 2px solid #E4E6EA; border-radius: 16px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.lim-pl.best { border-color: #0ABAB5; background: #DFF5F4; }
+.lim-pl .sub-ribbon { position: absolute; top: -9px; inset-inline-end: 8px; }
+.lim-pl .sub-ribbon { border-radius: 999px; }
