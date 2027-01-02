@@ -8,14 +8,19 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chr
 async function load(userAgent) {
   const opened = []; const loc = { href: 'https://site/' };
   Object.defineProperty(globalThis, 'navigator', { value: { userAgent, platform: 'iPad', maxTouchPoints: 5 }, configurable: true });
-  globalThis.document = { addEventListener() {}, hidden: false };
+  globalThis.document = {
+    addEventListener() {}, hidden: false,
+    // a real link the script «taps» (iOS treats a tapped link as the learner's own tap and hands it to the app)
+    createElement: () => { const a = { style: {}, click() { opened.push(a.href); }, remove() {} }; return a; },
+    body: { appendChild() {} },
+  };
   globalThis.window = { open: (u) => { opened.push(u); return {}; } };
   globalThis.location = loc;
   const m = await import(`../public/js/core/open-app.js?ua=${encodeURIComponent(userAgent)}`);
   return { m, opened, loc };
 }
 
-test('iPad: a YouTube link and a ChatGPT link open as the plain website link, once, without an app-scheme jump', async () => {
+test('iPad: a YouTube link and a ChatGPT link are opened by tapping a real https link, once (iOS hands it to the app, or opens the website when there is no app), without an app-scheme jump', async () => {
   const { m, opened, loc } = await load(IPAD);
   await new Promise((r) => { m.openLinkApp('https://youtu.be/abc'); m.openLinkApp('https://chatgpt.com/?q=hi'); setTimeout(r, 1500); });
   assert.deepEqual(opened, ['https://youtu.be/abc', 'https://chatgpt.com/?q=hi'], 'one open each, no second page after a delay');
