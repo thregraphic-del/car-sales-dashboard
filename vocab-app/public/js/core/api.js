@@ -103,6 +103,8 @@ async function rawRequest(method, url, body, retried = false) {
   if (res.status === 503 && data?.code === 'maintenance') window.dispatchEvent(new CustomEvent('lexitube:maintenance', { detail: data.error }));
   // 👤 a guest reached the free trial: the app shows a kind «سجّل» card
   if (res.status === 403 && data?.code === 'guest_limit') window.dispatchEvent(new CustomEvent('lexitube:guest-limit', { detail: data.error }));
+  // 🎯 the free plan's 10 trained words a day are over: the app shows «كمّل بكرة / كمّل الحين»
+  if (res.status === 403 && data?.code === 'practice_limit') window.dispatchEvent(new CustomEvent('lexitube:practice-limit', { detail: data.error }));
   if (!res.ok) {
     // a page that is not our JSON = the hosting cut the request (too slow): say what to do instead of a bare error
     const cut = !data && (res.status === 502 || res.status === 503 || res.status === 504);

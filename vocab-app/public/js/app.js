@@ -443,6 +443,7 @@ async function start(boot = null) {
     window.addEventListener('hashchange', route);
     // ⚡ once the first page is up and the browser is idle: load the code of the other pages and warm the lists they open with,
     // so «أضف» / «كلماتي» / «تدرّب» show at once when tapped (nothing here blocks the page the learner is on)
+    window.addEventListener('lexitube:practice-limit', () => import(`./pages/subscription.js?v=${BUILD_ID}`).then((m) => m.limitOverlay('خلصت تدريب اليوم · ١٠ كلمات')).catch(() => {}));
     const warmPages = () => {
       for (const k of ['add', 'words', 'practice', 'notes', 'settings', 'reader']) pages[k]?.().catch(() => {});
       api.words().catch(() => {}); api.groups().catch(() => {});

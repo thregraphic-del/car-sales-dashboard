@@ -16,6 +16,7 @@ test('translateSource: a slow answer is retried with half of the batch', async (
     if (!String(url).includes('/chat/completions')) return realFetch(url, init);
     const body = JSON.parse(init.body);
     const user = String(body.messages.at(-1).content);
+    if (/subtitle editor/.test(String(body.messages[0].content))) return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ fixes: [] }) } }], usage: { cost: 0 } }), { status: 200, headers: { 'content-type': 'application/json' } }); // the meaning review: nothing to fix
     const nums = [...user.matchAll(/^\[?(\d+)[\].:)]/gm)].map((m) => Number(m[1]));
     asked.push(nums.length);
     if (asked.length === 1) throw Object.assign(new Error('slow'), { name: 'TimeoutError' });
@@ -71,4 +72,26 @@ test('suspiciousTranslations: an English word spelled in Arabic letters («را�
   const bad = suspiciousTranslations(lines, new Map([[0, 'قد يبدو راديكاليًا'], [1, 'قد يبدو جذريًا']]));
   assert.ok(bad.has(0), 'the transliterated line is flagged');
   assert.ok(!bad.has(1), 'the proper Arabic word is fine');
+});
+
+test('translation review: a line whose meaning is wrong in context is replaced (soft = pampered, not weak), a broken "fix" is ignored', async () => {
+  const realFetch = globalThis.fetch;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const ok = (content) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }], usage: { cost: 0 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('/chat/completions')) return realFetch(url, init);
+    const body = JSON.parse(init.body);
+    if (/subtitle editor/.test(String(body.messages[0].content))) return ok({ fixes: [{ i: 1, ar: 'كان دائمًا يقول: أنتم مدلَّلون.' }, { i: 0, ar: 'still English words here' }] });
+    return ok({ lines: [{ i: 0, ar: 'جيل والدي' }, { i: 1, ar: 'كان دائمًا يقول: أنتم ضعفاء.' }] });
+  };
+  try {
+    (await import('../server/services/ai.js'))._resetAi(); // the test before left AI paused (busy)
+    const { translateWithAi } = await import('../server/services/extractor.js');
+    const out = await translateWithAi([{ idx: 0, text: "My dad's generation" }, { idx: 1, text: "was always like, y'all are soft." }], 'T');
+    assert.equal(out.get(1), 'كان دائمًا يقول: أنتم مدلَّلون.', 'the corrected meaning is used');
+    assert.equal(out.get(0), 'جيل والدي', 'a fix that leaves English words is ignored');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
 });

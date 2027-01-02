@@ -432,7 +432,7 @@ export function dictionaryDetails(term) {
 const TRANSLATE_SCHEMA = obj({ lines: { type: 'array', items: obj({ i: { type: 'integer' }, ar: str }) } });
 const TranslateZ = z.object({ lines: z.array(z.object({ i: z.number().int(), ar: z.string() })) });
 
-const TRANSLATE_RULES = 'Translate English video subtitles into accurate, natural Modern Standard Arabic for a learner reading along, line by line. Method: first understand the WHOLE sentence across the neighbouring lines and its real meaning in context (idioms, phrasal verbs, tone), then give each line the exact Arabic part that corresponds to its own words, so that read together the Arabic lines form one correct, fluent sentence. Prefer the meaning a native speaker intends over word-for-word; keep names, numbers and brands as they are. IMPORTANT: each numbered line is a FRAGMENT of speech, often cut in the middle of a sentence. Translate ONLY the words of that line, in the same order, even when the fragment is incomplete (e.g. "It makes them" → "إنه يجعلهم"). Never move words to or from the neighbouring lines, never merge, split, summarise or skip lines, never leave English words untranslated (names may stay). Return exactly one item per input line, with its number. Use the surrounding lines only to choose the right meaning. NEVER write an English word in Arabic letters (transliteration) when Arabic has its own word for it: "radical" → جذري (not راديكالي), "positive" → إيجابي, "energy" → طاقة, "habit" → عادة, "system" → نظام. Keep a borrowed spelling only for names, brands and terms Arabic speakers really use as they are (إنترنت، فيديو، تويتر). Every Arabic word must be a real, correctly spelled word, with no stray letters stuck to it.';
+const TRANSLATE_RULES = 'Translate English video subtitles into accurate, natural Modern Standard Arabic for a learner reading along, line by line. Method: first understand the WHOLE sentence across the neighbouring lines and its real meaning in context (idioms, phrasal verbs, tone), then give each line the exact Arabic part that corresponds to its own words, so that read together the Arabic lines form one correct, fluent sentence. Prefer the meaning a native speaker intends over word-for-word; keep names, numbers and brands as they are. IMPORTANT: each numbered line is a FRAGMENT of speech, often cut in the middle of a sentence. Translate ONLY the words of that line, in the same order, even when the fragment is incomplete (e.g. "It makes them" → "إنه يجعلهم"). Never move words to or from the neighbouring lines, never merge, split, summarise or skip lines, never leave English words untranslated (names may stay). Return exactly one item per input line, with its number. Use the surrounding lines only to choose the right meaning. NEVER write an English word in Arabic letters (transliteration) when Arabic has its own word for it: "radical" → جذري (not راديكالي), "positive" → إيجابي, "energy" → طاقة, "habit" → عادة, "system" → نظام. Keep a borrowed spelling only for names, brands and terms Arabic speakers really use as they are (إنترنت، فيديو، تويتر). Every Arabic word must be a real, correctly spelled word, with no stray letters stuck to it. MEANING FIRST: spoken English is full of slang, sarcasm, teasing, idioms and tone. Decide what the speaker MEANS in this situation and write that, not the first dictionary sense: "soft" said about a generation ("your generation is soft") means pampered / coddled, not tough (مدلَّلون، مرفَّهون), not "weak" (ضعفاء); "cool kids" = the trendy, popular kids; "chill" = relaxed; "salty" = bitter / resentful; "sick" as praise = amazing; "mid" = mediocre; "hits different" = feels special; "literally" is often just emphasis. Keep the tone of the speaker (teasing, proud, angry, ironic) in the Arabic word choice. When a word has several senses, pick the one the whole sentence supports.';
 
 // English words the model sometimes writes in Arabic letters («راديكالي») although Arabic has its own word («جذري»): such a line is asked again
 const SPELLED_ENGLISH = [['radical', /راديكال/], ['positive', /بوزيتيف|بوزتيف/], ['negative', /نيجاتيف|نيغاتيف/], ['energy', /[إا]نرجي|إينرجي/], ['system', /سيستم/], ['habit', /هابيت/], ['consciousness', /كونشس/]];
@@ -456,8 +456,40 @@ export function suspiciousTranslations(lines, ar) {
   return bad;
 }
 
+const REVIEW_SCHEMA = obj({ fixes: { type: 'array', items: obj({ i: { type: 'integer' }, ar: str }) } });
+const ReviewZ = z.object({ fixes: z.array(z.object({ i: z.number().int(), ar: z.string() })) });
+const REVIEW_RULES = 'You are a strict bilingual (English→Arabic) subtitle editor. You get numbered lines: the English fragment, then " ⟹ ", then its Arabic translation. Read them as one continuous speech. For EACH line decide whether the Arabic carries what the speaker really means IN CONTEXT (slang, sarcasm, teasing, idioms, phrasal verbs, a word used in a less common sense, the tone). Return ONLY the lines whose Arabic is wrong, misleading or loses the intended meaning, each with a corrected Arabic translation of THAT line\'s words only (same fragment, same order, never move words between lines, never add or drop content). Example: "was always like, \'y\'all are soft.\'" said by a father about the younger generation → the Arabic must say they are pampered/coddled (مدلَّلون / مرفَّهون), not "weak". Do not change correct lines and do not fix mere style. If everything is right, return an empty list. Modern Standard Arabic; keep names/numbers/brands; no transliteration when Arabic has its own word.';
+
+/**
+ * 🔎 A second, independent look at a finished translation (the stronger model when one is set): only lines whose meaning is wrong in context are replaced.
+ * It never blocks the translation: skipped when time is short, and any failure keeps the first answer.
+ */
+async function reviewTranslations(lines, map, title, startedAt) {
+  if (Date.now() - startedAt > 20000 || lines.length < 2) return map; // a serverless request must end in time: keep the first answer
+  try {
+    const r = await jsonCall({
+      task: 'translate_review_v1',
+      system: REVIEW_RULES,
+      user: `${title ? `Video: ${title}\n` : ''}${lines.map((l) => `[${l.idx}] ${l.text} ⟹ ${map.get(l.idx) || ''}`).join('\n')}`,
+      schema: REVIEW_SCHEMA,
+      zod: ReviewZ,
+      maxTokens: Math.min(16000, 120 * lines.length + 800),
+    });
+    const fixed = new Map(map);
+    const byIdx = new Map(lines.map((l) => [l.idx, l]));
+    for (const f of r.fixes) {
+      const l = byIdx.get(f.i);
+      const ar = String(f.ar || '').trim();
+      if (!l || !ar || ar === map.get(f.i)) continue;
+      if (suspiciousTranslations([l], new Map([[f.i, ar]])).size) continue; // a "fix" that is itself broken is ignored
+      fixed.set(f.i, ar);
+    }
+    return fixed;
+  } catch { return map; }
+}
+
 /** Translate a batch of transcript lines → Map(idx → Arabic), one line each; asked again strictly if lines got shifted. */
-export async function translateWithAi(lines, title = '', { strict = false } = {}) {
+export async function translateWithAi(lines, title = '', { strict = false, _t0 = Date.now(), _review = true } = {}) {
   const ask = async (strict) => {
     const r = await jsonCall({
       task: 'translate_lines_v3',
@@ -476,17 +508,20 @@ export async function translateWithAi(lines, title = '', { strict = false } = {}
     // the answer was cut off (too long): translate the two halves separately
     if (err instanceof AiError && err.status === 422 && lines.length > 1) {
       const mid = Math.ceil(lines.length / 2);
-      const a = await translateWithAi(lines.slice(0, mid), title, { strict });
-      const b = await translateWithAi(lines.slice(mid), title, { strict });
-      return new Map([...a, ...b]);
+      const a = await translateWithAi(lines.slice(0, mid), title, { strict, _t0, _review: false });
+      const b = await translateWithAi(lines.slice(mid), title, { strict, _t0, _review: false });
+      const both = new Map([...a, ...b]);
+      return _review ? reviewTranslations(lines, both, title, _t0) : both;
     }
     throw err;
   }
   const bad = suspiciousTranslations(lines, first);
-  if (!bad.size || strict) return first;
-  const second = await ask(true).catch(() => null);
-  if (!second) return first;
-  return suspiciousTranslations(lines, second).size <= bad.size ? second : first;
+  let best = first;
+  if (bad.size && !strict) {
+    const second = await ask(true).catch(() => null);
+    if (second && suspiciousTranslations(lines, second).size <= bad.size) best = second;
+  }
+  return _review ? reviewTranslations(lines, best, title, _t0) : best;
 }
 
 /* Arabic → English (an Arabic text pasted into the site becomes an English text to learn from; the Arabic stays beside it) */

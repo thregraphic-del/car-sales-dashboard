@@ -83,6 +83,20 @@ export async function limitScreen(view) {
   view.querySelector('#limGo')?.addEventListener('click', () => plansWindow(d, back));
 }
 
+/** A card over the page with the same two choices as the day's-limit screen («كمّل بكرة» / «كمّل الحين بـ٦ ريال للشهر»); used when the 10 free trained words are over. */
+export async function limitOverlay(title) {
+  if (document.querySelector('.pay-check')) return;
+  const el = document.createElement('div');
+  el.className = 'pay-check';
+  el.setAttribute('role', 'alertdialog');
+  document.body.appendChild(el);
+  let d = null; try { d = await api.subscription(); } catch { /* generic */ }
+  el.innerHTML = `<div class="pc-card"><div class="big" aria-hidden="true">⏱</div><b class="lim-t">${esc(title)}</b>
+    <div class="lim-btns"><button class="btn lim-white" id="loLater" type="button">كمّل بكرة</button>${d?.status?.active ? '' : `<button class="btn lim-tiff" id="loNow" type="button">${continueTxt(d)}</button>`}</div></div>`;
+  el.querySelector('#loLater').addEventListener('click', () => { el.remove(); location.hash = '#/add'; });
+  el.querySelector('#loNow')?.addEventListener('click', () => { const back = location.hash; el.remove(); plansWindow(d, back); });
+}
+
 /**
  * 💳 Back from the payment page (on any page of the site): never let the learner in on a guess. A full card says «نتأكد من دفعتك…» and asks the server
  * (the payment notice is the only proof) every 2 seconds. Paid → the congratulation card, then the clip. Not paid after a short wait (closed or cancelled the

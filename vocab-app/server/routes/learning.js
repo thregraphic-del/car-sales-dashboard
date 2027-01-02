@@ -1,5 +1,6 @@
 // /api/today, /api/stats, /api/practice, /api/review — the daily learning loop.
-import { subscriptionOf } from '../data/watch.js';
+import { subscriptionOf, practiceStatus, canTrainWord } from '../data/watch.js';
+import { isOwner } from '../lib/paid.js';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { wrap, num, idList, oneOf } from '../http.js';
@@ -41,7 +42,16 @@ router.get('/calendar', wrap(async (req) => {
   return { days, goal: Number(user[0]?.daily_goal || 10) };
 }));
 
-router.get('/practice', wrap(async (req) => learning.practiceSet(req.userId, {
+const PRACTICE_OVER = 'خلصت تدريب اليوم (١٠ كلمات للحساب المجاني). ارجع بكرة أو اشترك.';
+router.get('/practice', wrap(async (req) => {
+  // the free plan: 10 different words a day, then the «كمّل بكرة / كمّل الحين» card
+  let cap = Infinity;
+  if (!isOwner(req)) {
+    const st = await practiceStatus(req.userId);
+    if (st.left <= 0) throw Object.assign(httpError(403, PRACTICE_OVER), { code: 'practice_limit' });
+    cap = st.left;
+  }
+  const set = await learning.practiceSet(req.userId, {
   ids: req.query.ids ? idList(req.query.ids, 1000) : undefined,
   exact: req.query.exact === '1',
   group_id: num(req.query.group_id),
@@ -49,8 +59,10 @@ router.get('/practice', wrap(async (req) => learning.practiceSet(req.userId, {
   vids: req.query.vids ? idList(req.query.vids, 1000) : undefined,
   seen: req.query.seen ? idList(req.query.seen, 2000) : undefined,
   focus: oneOf(req.query.focus, ['smart', 'difficult', 'due', 'new'], 'smart'),
-  size: Math.max(1, Math.min(config.limits.practiceMax, num(req.query.size) || (num(req.query.source_id) ? config.limits.practiceDefault : 10))),
-})));
+  size: Math.max(1, Math.min(cap, config.limits.practiceMax, num(req.query.size) || (num(req.query.source_id) ? config.limits.practiceDefault : 10))), // never more words than the free plan has left today
+  });
+  return set;
+}));
 
 const REVIEW_SOURCE = /^(flashcard|today|listening|quiz|lastday|game:[a-z0-9-]{1,40})$/;
 router.post('/review', wrap(async (req) => {
@@ -58,6 +70,7 @@ router.post('/review', wrap(async (req) => {
   if (!GRADES.includes(grade)) throw httpError(400, 'grade must be hard, good or easy');
   const id = num(uvId);
   if (!id) throw httpError(400, 'ما فيه كلمة.');
+  if (!isOwner(req) && !(await canTrainWord(req.userId, id))) throw Object.assign(httpError(403, PRACTICE_OVER), { code: 'practice_limit' });
   return learning.recordReview(req.userId, id, grade, typeof source === 'string' && REVIEW_SOURCE.test(source) ? source : 'flashcard');
 }));
 

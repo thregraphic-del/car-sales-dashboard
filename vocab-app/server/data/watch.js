@@ -25,6 +25,24 @@ export async function subscriptionOf(uid) {
   return { active, until: active ? s.until : null, since: active ? (s.since || null) : null, trial: Boolean(s?.trial) };
 }
 
+/** 🎯 The free plan trains 10 different words a day; a subscriber has no such limit. */
+export const PRACTICE_FREE_WORDS = 10;
+/** Different words trained today (Saudi day), and how many the free plan still allows. */
+export async function practiceStatus(uid, now = new Date()) {
+  const sub = await subscriptionOf(uid);
+  const since = new Date(`${dayOf(now)}T00:00:00+03:00`).toISOString();
+  const row = await get('SELECT COUNT(DISTINCT user_vocabulary_id) AS n FROM review_logs WHERE user_id = ? AND created_at >= ?', uid, since);
+  const used = Number(row?.n) || 0;
+  return { subscribed: sub.active, limit: sub.active ? null : PRACTICE_FREE_WORDS, used, left: sub.active ? Infinity : Math.max(0, PRACTICE_FREE_WORDS - used), since };
+}
+/** May this word be trained now? (A word already trained today can always be answered again.) */
+export async function canTrainWord(uid, uvId) {
+  const s = await practiceStatus(uid);
+  if (s.left > 0) return true;
+  const again = await get('SELECT 1 AS x FROM review_logs WHERE user_id = ? AND user_vocabulary_id = ? AND created_at >= ? LIMIT 1', uid, uvId, s.since);
+  return Boolean(again);
+}
+
 export async function watchStatus(uid, now = new Date()) {
   const sub = await subscriptionOf(uid);
   const used = Number((await readJson(watchKey(uid, dayOf(now)), { sec: 0 })).sec) || 0;

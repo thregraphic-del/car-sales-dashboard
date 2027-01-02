@@ -26,7 +26,7 @@ let lastError = null;
 let pauseMessage = null; // what the learner sees while AI is paused
 
 // Tasks whose Arabic meaning the learner studies from: they use OPENROUTER_MODEL_QUALITY when it is set (a stronger, slower model).
-export const QUALITY_TASKS = new Set(['meaning_verify_v1', 'word_in_context_v2', 'extract_vocabulary_v2', 'extract_chunk_v4', 'enrich_import_v2', 'translate_lines_v3', 'dictionary_batch_v2']);
+export const QUALITY_TASKS = new Set(['meaning_verify_v1', 'word_in_context_v2', 'extract_vocabulary_v2', 'extract_chunk_v4', 'enrich_import_v2', 'translate_lines_v3', 'translate_review_v1', 'dictionary_batch_v2']);
 export const aiModel = (task) => (task && QUALITY_TASKS.has(task) && config.ai.modelQuality()) || config.ai.model();
 export const aiConfigured = () => Boolean(config.ai.apiKey());
 
