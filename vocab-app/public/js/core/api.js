@@ -296,8 +296,9 @@ export const api = {
   explain: (text, line_id) => request('POST', '/api/ai/explain', { text, line_id }),
   resetDemo: () => request('POST', '/api/data/reset-demo'),
   teamMe: () => request('GET', '/api/team/me'),
-  refClaim: (code) => request('POST', '/api/ref/claim', { code }),
+  refClaim: (code, source) => request('POST', '/api/ref/claim', { code, source }),
   teamJoin: (body) => request('POST', '/api/team/join', body),
-  teamPayout: () => request('POST', '/api/team/payout'),
+  teamPayout: (body) => request('POST', '/api/team/payout', body || {}),
+  teamDetail: (id) => request('GET', `/api/admin/team/${id}/detail`),
   teamAck: () => request('POST', '/api/team/ack'),
 };

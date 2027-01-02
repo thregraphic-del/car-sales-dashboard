@@ -5,6 +5,7 @@
 import { api } from '../core/api.js';
 import { esc } from '../core/ui.js';
 
+const refSrc = () => { try { return localStorage.getItem('lt.ref.src') || ''; } catch { return ''; } };
 const refCode = () => { try { return localStorage.getItem('lt.ref') || ''; } catch { return ''; } };
 
 export async function render(view, { onDone, mode: initial, status: given }) {
@@ -68,9 +69,9 @@ export async function render(view, { onDone, mode: initial, status: given }) {
       btn.disabled = true;
       $('#err').classList.add('hidden');
       try {
-        const sent = reg ? await api.register({ password: $('#pass').value, code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined }) : await api.login($('#user').value.trim(), $('#pass').value);
+        const sent = reg ? await api.register({ password: $('#pass').value, code: $('#code')?.value.trim(), email: $('#email')?.value.trim(), ref: ($('#refcode')?.value.trim() || refCode() || '').toUpperCase() || undefined, ref_source: $('#refcode')?.value.trim() ? 'code' : (refSrc() === 'code' ? 'code' : 'link') }) : await api.login($('#user').value.trim(), $('#pass').value);
         if (sent?.verify) { // the code is in the email: confirm first (a team code typed here is kept, and counted for its owner once the account is in)
-          try { const rc = $('#refcode')?.value.trim(); if (rc) localStorage.setItem('lt.ref', rc.toUpperCase().slice(0, 20)); } catch { /* ignore */ }
+          try { const rc = $('#refcode')?.value.trim(); if (rc) { localStorage.setItem('lt.ref', rc.toUpperCase().slice(0, 20)); localStorage.setItem('lt.ref.src', 'code'); } } catch { /* ignore */ }
           verifyScreen(view, sent.email, onDone); return;
         }
         if (/^\/(login|register)\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.hash}`);

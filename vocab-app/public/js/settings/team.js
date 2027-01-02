@@ -25,7 +25,7 @@ export function teamCardHtml(cfg) {
     <b>تواصل معنا</b>
     ${rows.length ? `<div class="tm-contacts">${rows.join('')}</div>` : (cfg.can_set_paid ? '<p class="tiny muted" style="margin:0">أضف إيميلك ورقم الواتساب من لوحة التحكم (الإعدادات) وبيظهرون هنا لكل المستخدمين.</p>' : '<p class="tiny muted" style="margin:0">قريبًا.</p>')}
     ${cfg.can_set_paid ? '<a class="tm-join" href="/admin.html"><span class="tm-ic">'+IC.panel+'</span><span><b>لوحة التحكم</b><span class="tiny muted">العملاء والفريق والمبالغ والتحليلات والأسعار (لك أنت فقط)</span></span></a>' : ''}
-    <button type="button" class="tm-join" id="joinTeam"><span class="tm-ic team">${IC.team}</span><span><b>انضم لفريقنا</b><span class="tiny muted">احصل على كودك الخاص واربح عمولة عن كل مشترك</span></span></button>
+    <button type="button" class="tm-join" id="joinTeam"><span class="tm-ic team">${IC.team}</span><span><b>كودي</b><span class="tiny muted">كودك ورابطك الخاص · شوف كم دخلوا ودفعوا واربح عمولة عن كل مشترك</span></span></button>
   </div>`;
 }
 
@@ -45,33 +45,35 @@ export async function openTeam() {
   const body = box.querySelector('#tmBody');
   const showMe = () => {
     const link = `${location.origin}/register?ref=${encodeURIComponent(me.code)}`;
-    const pct = Math.min(100, Math.round((me.available / Math.max(1, me.min_payout_cents)) * 100));
-    const thanks = me.requests.find((r) => r.status === 'paid' && !r.seen);
-    const declined = me.requests.find((r) => r.status === 'rejected' && !r.seen);
-    const STAT = { pending: ['بانتظار التحويل', 'warn'], paid: ['تم التحويل ✓', 'good'], rejected: ['مرفوض', 'bad'] };
-    body.innerHTML = `<h3 style="margin:0 0 10px">فريق 3Goal</h3>
-      ${thanks ? `<div class="alert good tm-thanks">🎉 تم تحويل <b>${riyal(thanks.amount_cents)}</b> لك. شكرًا على جهودك، وندعوك لمضاعفة الجهود، كل مشترك جديد بكودك يقرّبك للمبلغ الجاي 🚀</div>` : ''}
-      ${declined ? `<div class="alert bad">ما قدرنا ننفّذ آخر طلب تحويل${declined.note ? `: ${esc(declined.note)}` : ''}. تواصل معنا.</div>` : ''}
+    const st = me.stats || {};
+    const STAT = { pending: ['قيد المراجعة', 'warn'], paid: ['تم التحويل ✓', 'good'], rejected: ['مرفوض', 'bad'] };
+    const rate = me.rates?.commission ? (me.rates.commission.mode === 'percent' ? `${me.rates.commission.value}٪` : riyal(me.rates.commission.value * 100)) : '—';
+    const cell = (n, label) => `<div><b>${n}</b><span class="tiny muted">${label}</span></div>`;
+    const bank = me.bank || {};
+    body.innerHTML = `<h3 style="margin:0 0 10px">كودي</h3>
       <div class="tm-opt"><div class="tm-code"><span class="tiny muted">كودك</span><b class="en-inline" id="tmCode">${esc(me.code)}</b>
-          <button type="button" class="btn sm ghost" id="tmCopy" aria-label="نسخ الكود" title="نسخ الكود">${IC.copy} نسخ</button></div>
-        </div>
-      <div class="tm-opt"><div class="tm-link"><div class="row" style="gap:8px"><input class="input en" id="tmLink" readonly value="${esc(link)}" aria-label="رابطك الخاص"><button type="button" class="btn sm" id="tmCopyLink">نسخ الرابط</button></div></div>
-        </div>
-      <p class="tm-note" style="text-align:center;margin:10px 0"><b>شاركه وبيرجع لك نقاط 🎯</b>${me.rates ? `<span class="tiny muted" style="display:block">كل من يدخل برابطك أو كودك ياخذ خصم ${me.rates.discount}٪ على أول دفعة، وأنت تكسب ${me.rates.commission.mode === 'percent' ? `${me.rates.commission.value}٪` : riyal(me.rates.commission.value * 100)} من كل دفعة يدفعها</span>` : ''}</p>
+          <button type="button" class="btn sm ghost" id="tmCopy" aria-label="نسخ الكود" title="نسخ الكود">${IC.copy} نسخ</button></div></div>
+      <div class="tm-opt"><div class="tm-link"><div class="row" style="gap:8px"><input class="input en" id="tmLink" readonly value="${esc(link)}" aria-label="رابطك الخاص"><button type="button" class="btn sm" id="tmCopyLink">نسخ الرابط</button></div></div></div>
+      <p class="tm-note" style="text-align:center;margin:10px 0"><b>شاركه وينحسب لك عن كل مشترك 🎯</b>${me.rates ? `<span class="tiny muted" style="display:block">كل من يدخل برابطك أو كودك ياخذ خصم ${me.rates.discount}٪ على أول اشتراك، وتربح أنت ${rate} من دفعته.</span>` : ''}</p>
       <button type="button" class="btn lg tm-share" id="tmShare">شارك رابطك وكودك</button>
-      <div class="tm-stats">
-        <div><b>${me.stats?.visits ?? 0}</b><span class="tiny muted">دخلوا رابطك</span></div>
-        <div><b>${me.referrals}</b><span class="tiny muted">سجّلوا بكودك</span></div>
-        <div><b>${me.stats?.payers ?? 0}</b><span class="tiny muted">دفعوا واشتركوا</span></div>
-        <div><b>${riyal(me.available)}</b><span class="tiny muted">رصيدك المتاح</span></div>
-        <div><b>${riyal(me.paid)}</b><span class="tiny muted">تم تحويله لك</span></div>
-      </div>
-      <div class="tm-bar" aria-label="الوصول للحد الأدنى"><i style="width:${pct}%"></i></div>
-      <p class="tiny muted" style="margin:4px 0 10px">الحد الأدنى للتحويل ${riyal(me.min_payout_cents)}${me.pending ? ` · بانتظار تحويل ${riyal(me.pending)}` : ''}</p>
-      <button type="button" class="btn primary lg" id="tmPay" ${me.can_request ? '' : 'disabled'}>أرسل طلب تحويل${me.can_request ? ` (${riyal(me.available)})` : ''}</button>
+      <h4 style="margin:16px 0 6px">إحصائياتي</h4>
+      <div class="tm-stats tm-stats2">
+        ${cell(st.visits ?? 0, 'دخلوا من الرابط')}${cell(st.signups_link ?? 0, 'سجّلوا من الرابط')}${cell(st.signups_code ?? 0, 'استخدموا الكود')}
+        ${cell(st.payers ?? 0, 'دفعوا واشتركوا')}${cell(st.monthly ?? 0, 'اشتراكات شهرية')}${cell(st.yearly ?? 0, 'اشتراكات سنوية')}
+        ${cell(riyal(st.revenue_cents), 'إجمالي المبيعات')}${cell(rate, 'نسبة عمولتي')}${cell(riyal(me.earned), 'إجمالي أرباحي')}</div>
+      <h4 style="margin:16px 0 6px">محفظتي</h4>
+      <div class="tm-stats tm-stats2">${cell(riyal(me.available), 'المتاح للسحب')}${cell(riyal(me.pending), 'قيد المراجعة')}${cell(riyal(me.paid), 'سحبته سابقًا')}</div>
+      <p class="tiny muted" style="margin:6px 0 10px">أقل مبلغ للسحب ${riyal(me.min_payout_cents)}. لا يتم السحب تلقائيًا: نراجع طلبك ونحوّل لك يدويًا.</p>
+      <button type="button" class="btn primary lg" id="tmPay" ${me.can_request ? '' : 'disabled'}>سحب أرباحي${me.can_request ? ` (${riyal(me.available)})` : ''}</button>
+      <form class="stack hidden" id="tmForm" style="gap:8px;margin-top:10px" autocomplete="off">
+        <label class="field" style="margin:0"><span class="tiny muted">المبلغ (ريال)</span><input class="input num" id="tmAmt" type="number" inputmode="decimal" step="0.01" min="${me.min_payout_cents / 100}" max="${me.available / 100}" value="${me.available / 100}" required></label>
+        <label class="field" style="margin:0"><span class="tiny muted">اسم صاحب الحساب البنكي</span><input class="input" id="tmHolder" maxlength="60" value="${esc(bank.holder || '')}" required></label>
+        <label class="field" style="margin:0"><span class="tiny muted">اسم البنك</span><input class="input" id="tmBank" maxlength="40" value="${esc(bank.bank || '')}" required></label>
+        <label class="field" style="margin:0"><span class="tiny muted">رقم الآيبان (IBAN)</span><input class="input en" id="tmIban" dir="ltr" maxlength="34" placeholder="SA…" value="${esc(bank.iban || '')}" required></label>
+        <button type="submit" class="btn primary lg">تأكيد طلب السحب</button></form>
       <div class="alert good hidden" id="tmSent" role="status"></div>
-      ${me.recent.length ? `<h4 style="margin:16px 0 6px">آخر المسجّلين بكودك</h4><ul class="tm-list">${me.recent.map((r) => `<li>${esc(r.name || '—')}<span class="tiny muted">${esc(String(r.at).slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="tiny muted" style="margin-top:14px">ما سجّل أحد بكودك للحين. شارك رابطك مع أصحابك.</p>'}
-      ${me.requests.length ? `<h4 style="margin:16px 0 6px">طلبات التحويل</h4><ul class="tm-list">${me.requests.map((r) => `<li>${riyal(r.amount_cents)}<span class="chip ${STAT[r.status]?.[1] || ''}">${STAT[r.status]?.[0] || r.status}</span><span class="tiny muted">${esc(String(r.created_at).slice(0, 10))}</span></li>`).join('')}</ul>` : ''}`;
+      ${me.requests.length ? `<h4 style="margin:16px 0 6px">سجل السحب</h4><ul class="tm-list">${me.requests.map((r) => `<li>${riyal(r.amount_cents)}<span class="chip ${STAT[r.status]?.[1] || ''}">${STAT[r.status]?.[0] || r.status}</span><span class="tiny muted">${esc(String(r.decided_at || r.created_at).slice(0, 10))}${r.status === 'rejected' && r.note ? ` · ${esc(r.note)}` : ''}</span></li>`).join('')}</ul>` : ''}
+      <p class="tiny muted" style="margin:12px 0 0">لخصوصية العملاء، ما نعرض لك إيميلاتهم ولا أرقامهم.</p>`;
     body.querySelector('#tmCopy').addEventListener('click', async () => toast((await copyText(me.code)) ? 'نسخنا الكود ✓' : 'ما قدرنا ننسخ'));
     body.querySelector('#tmShare').addEventListener('click', async () => {
       const text = `سجّل في 3Goal وتعلّم الإنجليزي من يوتيوب 🎯\nالرابط: ${link}\nأو اكتب كودي عند التسجيل: ${me.code}`;
@@ -79,19 +81,20 @@ export async function openTeam() {
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     });
     body.querySelector('#tmCopyLink').addEventListener('click', async () => toast((await copyText(link)) ? 'نسخنا الرابط ✓' : 'ما قدرنا ننسخ'));
-    body.querySelector('#tmPay')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
+    body.querySelector('#tmPay')?.addEventListener('click', () => { body.querySelector('#tmForm').classList.toggle('hidden'); body.querySelector('#tmHolder').focus(); });
+    body.querySelector('#tmForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.currentTarget.querySelector('button[type=submit]');
+      btn.disabled = true;
       try {
-        const amount = me.available;
-        me = (await api.teamPayout()).member;
-        const wa = state.config?.contact?.whatsapp;
+        me = (await api.teamPayout({ amount: Number(body.querySelector('#tmAmt').value), holder: body.querySelector('#tmHolder').value, bank: body.querySelector('#tmBank').value, iban: body.querySelector('#tmIban').value })).member;
         showMe();
         const el = body.querySelector('#tmSent');
-        el.innerHTML = `وصل طلبك ✓ بنراجعه ونحوّل لك المبلغ.${wa ? ` <a class="link-btn" target="_blank" rel="noopener" href="${esc(waLink(wa, `طلب تحويل ${riyal(amount)} — كودي ${me.code} — ${me.name}`))}">نبّهنا على واتساب ←</a>` : ''}`;
+        el.textContent = 'وصل طلب السحب ✓ حالته: قيد المراجعة. نرسل لك إشعار أول ما نحوّل المبلغ.';
         el.classList.remove('hidden');
-      } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+      } catch (err) { toast(err.message); btn.disabled = false; }
     });
-    if (thanks || declined) api.teamAck().catch(() => {});
+    api.teamAck().catch(() => {});
   };
   showMe();
 }

@@ -31,9 +31,10 @@ router.get('/users', wrap(async (req) => {
 }));
 router.post('/users/:id', wrap(async (req) => userAction(idParam(req), req.body?.action, req.body || {}, req.user)));
 // each member with their link stats (opened / signed up / paid / money / commission) and their rates (default or their own)
-const teamWithStats = async () => Promise.all((await listTeam()).map(async (m) => ({ ...m, stats: await referral.statsFor(m.id), rates: await referral.ratesOf(m.id) })));
+const teamWithStats = async () => { const all = await referral.allStats(); return Promise.all((await listTeam()).map(async (m) => ({ ...m, stats: all.get(m.id) || (await referral.statsFor(m.id)), rates: await referral.ratesOf(m.id) }))); };
+router.get('/team/:id/detail', wrap(async (req) => referral.memberDetail(idParam(req))));
 router.get('/team', wrap(async () => ({ members: await teamWithStats() })));
-router.put('/team/:id/rates', wrap(async (req) => { await referral.setRates(idParam(req), req.body || {}); return { members: await teamWithStats() }; }));
+router.put('/team/:id/rates', wrap(async (req) => { await referral.setRates(idParam(req), req.body || {}); return { members: await teamWithStats(), detail: await referral.memberDetail(idParam(req)) }; }));
 router.post('/team/:id/credit', wrap(async (req) => ({ ok: true, ...(await addCredit(idParam(req), req.body?.amount, req.body?.note)), members: await teamWithStats() })));
 router.get('/payouts', wrap(async () => ({ payouts: await listPayouts() })));
 // 🎬 shared videos: the queue waits here; publish with a category, reject, or take a published one down

@@ -22,13 +22,28 @@ export async function createNotice({ title, body, link, audience = 'all', days =
   return id;
 }
 
+/** 🔔 A message for ONE person (shown once when the site opens, like the owner's messages): the audience is «user:<id>». Never throws: a failed notice must not break the payment or sign-up that caused it. */
+export async function notifyUser(userId, title, body, link = '', days = 30) {
+  try {
+    if (!userId) return;
+    const now = new Date();
+    await insert('INSERT INTO notifications (title, body, link, audience, created_at, expires_at) VALUES (?,?,?,?,?,?)',
+      clean(title, 80), clean(body, 600), safeLink(link) || null, `user:${Number(userId)}`, now.toISOString(), new Date(now.getTime() + days * 86400000).toISOString());
+  } catch (err) { console.error('notice failed:', err.message); }
+}
+
+/** …and the same for the owner (every admin account). */
+export async function notifyOwners(title, body, link = '/admin.html') {
+  try { for (const u of await all("SELECT id FROM users WHERE role = 'admin'")) await notifyUser(u.id, title, body, link); } catch (err) { console.error('owner notice failed:', err.message); }
+}
+
 export async function deleteNotice(id) {
   await run('DELETE FROM notifications WHERE id = ?', id);
 }
 
 /** For the panel: every message with how many learners have seen it. */
 export async function listNotices() {
-  const rows = await all('SELECT * FROM notifications ORDER BY id DESC LIMIT 100');
+  const rows = await all("SELECT * FROM notifications WHERE audience NOT LIKE 'user:%' ORDER BY id DESC LIMIT 100"); // (personal notices are not part of the owner's broadcast list)
   const seen = (await all("SELECT value FROM app_settings WHERE key LIKE 'notif-seen:%'")).map((r) => Number(r.value) || 0);
   const now = new Date().toISOString();
   return rows.map((n) => ({ ...n, id: Number(n.id), seen: seen.filter((s) => s >= Number(n.id)).length, active: !n.expires_at || n.expires_at > now }));
@@ -40,8 +55,8 @@ export async function unreadFor(user) {
   const last = Number((await get('SELECT value FROM app_settings WHERE key = ?', seenKey(user.id)))?.value) || 0;
   const guest = user.role === 'guest';
   const rows = await all(
-    "SELECT id, title, body, link, created_at FROM notifications WHERE id > ? AND (expires_at IS NULL OR expires_at > ?) AND audience IN (?, 'all') AND created_at >= ? ORDER BY id LIMIT 10",
-    last, new Date().toISOString(), guest ? 'guests' : 'users', String(user.created_at || ''), // a learner who joined later does not get old messages
+    "SELECT id, title, body, link, created_at FROM notifications WHERE id > ? AND (expires_at IS NULL OR expires_at > ?) AND audience IN (?, 'all', ?) AND created_at >= ? ORDER BY id LIMIT 10",
+    last, new Date().toISOString(), guest ? 'guests' : 'users', `user:${user.id}`, String(user.created_at || ''), // a learner who joined later does not get old messages
   );
   return rows.map((n) => ({ ...n, id: Number(n.id) }));
 }

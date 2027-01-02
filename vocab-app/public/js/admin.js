@@ -152,48 +152,130 @@ async function users(showGuests = false) {
   });
 }
 
+// 🤝 The team: one short row per marketer, closed; tap a row to open everything about them (who came, how, who paid, the commission, the wallet).
+const SRC = { link: ['رابط', 'good'], code: ['كود', 'warn'] };
+const srcChip = (x) => (SRC[x] ? `<span class="chip ${SRC[x][1]}">${SRC[x][0]}</span>` : '<span class="muted tiny">—</span>');
+const planTxt = (p) => (p === 'yearly' ? 'سنوي' : p === 'monthly' ? 'شهري' : '—');
+const rateTxt = (r) => (r ? (r.mode === 'percent' ? `${r.value}٪` : `${r.value} ريال`) : '—');
+const copyBtn = (text, label) => `<button class="btn sm" type="button" data-copy="${esc(text)}">${label}</button>`;
+
 async function team() {
   const [{ members }, { settings }] = await Promise.all([api('GET', '/api/admin/team'), api('GET', '/api/admin/settings')]);
-  const rule = settings.commission.value ? (settings.commission.mode === 'percent' ? `${settings.commission.value}٪ من اشتراك كل مشترك` : `${settings.commission.value} ريال عن كل مشترك`) : 'لم تُحدَّد العمولة بعد (من «الإعدادات»)';
-  shell(`<h1>الفريق <span class="muted tiny">(${members.length})</span></h1>
-    <p class="muted tiny" style="margin:0">قاعدة العمولة الحالية: <b>${esc(rule)}</b>. العمولة تنحسب تلقائيًا لكل دفعة ينفّذها أحد دخل برابط العضو أو كوده، وخصم الترحيب ${settings.ref_discount}٪ على أول دفعة له (تغيّرينه من «الإعدادات» أو لكل عضو من بطاقته). الحد الأدنى للتحويل ${settings.min_payout} ريال.</p>
-    ${members.length ? members.map((m) => `<section class="card" data-m="${m.id}">
-      <div class="row" style="justify-content:space-between"><div><b>${esc(m.name)}</b> <span class="chip num">${esc(m.code)}</span><div class="tiny muted"><span class="num">${esc(m.email)}</span> · <span class="num">+${esc(m.phone)}</span> · انضم ${date(m.joined)}</div></div>
-        <div class="row"><span class="chip">دخلوا الرابط: <b class="num">${m.stats.visits}</b></span><span class="chip">سجّلوا: <b class="num">${m.stats.signups}</b></span><span class="chip good">دفعوا: <b class="num">${m.stats.payers}</b></span><span class="chip">مبيعات: ${riyal(m.stats.revenue_cents)}</span><span class="chip good">عمولته من المبيعات: ${riyal(m.stats.commission_cents)}</span><span class="chip good">إجمالي: ${riyal(m.earned)}</span><span class="chip">محوّل: ${riyal(m.paid)}</span><span class="chip warn">متاح: ${riyal(m.available)}</span>${m.pending ? `<span class="chip bad">معلّق: ${riyal(m.pending)}</span>` : ''}</div></div>
-      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:end"><label class="f tiny">خصم الترحيب ٪ ${m.rates.custom_discount ? '(خاص)' : '(الافتراضي)'}<input class="input num" style="max-width:90px" type="number" min="0" max="90" data-rdisc value="${m.rates.discount}"></label><label class="f tiny">العمولة ${m.rates.custom_commission ? '(خاصة)' : '(الافتراضية)'}<span class="row" style="gap:6px"><select class="input" data-rmode><option value="percent" ${m.rates.commission.mode === 'percent' ? 'selected' : ''}>٪ من الدفعة</option><option value="fixed" ${m.rates.commission.mode === 'fixed' ? 'selected' : ''}>ريال ثابت</option></select><input class="input num" style="max-width:90px" type="number" min="0" step="0.5" data-rval value="${m.rates.commission.value}"></span></label><button class="btn sm" data-rates="${m.id}">حفظ النسب</button><span class="tiny muted">رابطه: <span class="en-inline">${esc(location.origin)}/register?ref=${esc(m.code)}</span></span></div>
-      <div class="row" style="margin-top:12px"><input class="input num" style="max-width:130px" type="number" step="0.01" placeholder="المبلغ بالريال" data-amt><input class="input" style="flex:1;min-width:160px" placeholder="ملاحظة (مثلًا: اشترك فلان)" data-note><button class="btn primary sm" data-credit="${m.id}">إضافة رصيد</button></div></section>`).join('') : '<section class="card muted">ما انضم أحد للفريق بعد. الرابط في الموقع: الإعدادات ← انضم لفريقنا.</section>'}`);
-  app.querySelectorAll('[data-rates]').forEach((b) => b.addEventListener('click', async () => {
-    const card = b.closest('[data-m]');
-    b.disabled = true;
-    try { await api('PUT', `/api/admin/team/${b.dataset.rates}/rates`, { discount: $('[data-rdisc]', card).value, commission: { mode: $('[data-rmode]', card).value, value: $('[data-rval]', card).value } }); toast('تم حفظ نسب العضو ✓'); team(); } catch (err) { toast(err.message); b.disabled = false; }
-  }));
-  app.querySelectorAll('[data-credit]').forEach((b) => b.addEventListener('click', async () => {
-    const card = b.closest('[data-m]');
-    const amount = Number($('[data-amt]', card).value);
-    if (!amount) return toast('اكتب المبلغ');
-    b.disabled = true;
-    try { await api('POST', `/api/admin/team/${b.dataset.credit}/credit`, { amount, note: $('[data-note]', card).value }); toast('تمت الإضافة ✓'); team(); } catch (err) { toast(err.message); b.disabled = false; }
-  }));
+  const rule = settings.commission.value ? (settings.commission.mode === 'percent' ? `${settings.commission.value}٪ من المبلغ المدفوع` : `${settings.commission.value} ريال عن كل اشتراك`) : 'لم تُحدَّد';
+  const sum = (k) => members.reduce((n, m) => n + (m.stats?.[k] || 0), 0);
+  const pending = members.reduce((n, m) => n + (m.pending ? 1 : 0), 0);
+  let sort = 'earn'; let q = '';
+  shell(`<h1>الفريق والمسوّقون <span class="muted tiny">(${members.length})</span></h1>
+    <div class="tm-totals">
+      <div><span class="tiny muted">إجمالي المبيعات</span><b class="num">${riyal(sum('revenue_cents'))}</b></div>
+      <div><span class="tiny muted">عمولات الفريق</span><b class="num">${riyal(sum('commission_cents'))}</b></div>
+      <div><span class="tiny muted">عدد المسوّقين</span><b class="num">${members.length}</b></div>
+      <div><span class="tiny muted">طلبات السحب</span><b class="num">${pending}</b></div></div>
+    <p class="muted tiny" style="margin:0">القاعدة الحالية: العمولة <b>${esc(rule)}</b>، وتنحسب تلقائيًا بعد تأكيد الدفع. اضغطي على أي مسوّق لتفاصيله. <a href="#payouts" data-go="payouts">طلبات التحويل ←</a></p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input" id="tmQ" type="search" placeholder="ابحثي بالإيميل أو الاسم أو الكود…" style="flex:1;min-width:180px">
+      <select class="input" id="tmSort" style="max-width:190px"><option value="earn">الأعلى ربحًا</option><option value="payers">الأكثر دافعين</option><option value="signups">الأكثر تسجيلًا</option><option value="new">الأحدث</option></select></div>
+    <div id="tmList" class="tm-list2"></div>`);
+  app.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); location.hash = 'payouts'; });
+  const key = { earn: (m) => m.earned || 0, payers: (m) => m.stats.payers, signups: (m) => m.stats.signups, new: (m) => m.id };
+  const row = (m) => `<section class="tm-row" data-m="${m.id}">
+      <button class="tm-head" type="button" aria-expanded="false">
+        <span class="tm-who"><b>${esc(m.name)}</b><span class="tiny muted en-inline">${esc(m.email || '')}</span></span>
+        <span class="chip num">${esc(m.code)}</span>
+        <span class="tm-mini tiny muted">زيارات <b class="num">${m.stats.visits}</b> · سجّلوا <b class="num">${m.stats.signups}</b> · دفعوا <b class="num">${m.stats.payers}</b></span>
+        <b class="tm-money num">${riyal(m.available)}</b><span class="tm-caret" aria-hidden="true">▾</span></button>
+      <div class="tm-body hidden"></div></section>`;
+  const draw = () => {
+    const t = q.trim().toLowerCase();
+    const list = members.filter((m) => !t || `${m.name} ${m.email} ${m.code}`.toLowerCase().includes(t)).sort((a, b) => key[sort](b) - key[sort](a));
+    $('#tmList').innerHTML = list.length ? list.map(row).join('') : '<p class="muted">ما في نتائج.</p>';
+  };
+  draw();
+  $('#tmQ').addEventListener('input', (e) => { q = e.target.value; draw(); });
+  $('#tmSort').addEventListener('change', (e) => { sort = e.target.value; draw(); });
+  $('#tmList').addEventListener('click', async (e) => {
+    const head = e.target.closest('.tm-head');
+    if (!head) return;
+    const box = head.closest('.tm-row');
+    const body = box.querySelector('.tm-body');
+    const open = body.classList.toggle('hidden') === false;
+    head.setAttribute('aria-expanded', String(open));
+    box.classList.toggle('open', open);
+    if (open && !body.dataset.loaded) {
+      body.innerHTML = '<p class="muted" style="padding:10px">جاري التحميل…</p>';
+      try { memberBody(body, await api('GET', `/api/admin/team/${box.dataset.m}/detail`), settings); body.dataset.loaded = '1'; } catch (err) { body.innerHTML = `<p class="bad" style="padding:10px">${esc(err.message)}</p>`; }
+    }
+  });
 }
 
+/** The inside of one opened member: sections you can open/close, so nothing is crowded. */
+function memberBody(body, d, settings) {
+  const { member: m, stats: st, wallet: w, rates } = d;
+  const link = `${location.origin}/register?ref=${encodeURIComponent(m.code)}`;
+  const box = (title, inner, open = false) => `<details class="tm-sec" ${open ? 'open' : ''}><summary>${title}</summary><div class="tm-sec-in">${inner}</div></details>`;
+  const kv = (label, v) => `<div><span class="tiny muted">${label}</span><b class="num">${v}</b></div>`;
+  const clients = d.clients.length ? `<div class="scroll"><table class="tm-tbl"><tr><th>الإيميل</th><th>الجوال</th><th>التسجيل</th><th>المصدر</th><th>الدفع</th><th>الاشتراك</th><th>المدفوع</th><th>عمولته</th></tr>
+      ${d.clients.map((c) => `<tr><td class="en-inline">${esc(c.email || c.name || '—')}</td><td class="num">${esc(c.phone || '—')}</td><td class="num">${esc(date(c.at))}</td><td>${srcChip(c.source)}</td><td>${c.paid ? '<span class="chip good">دفع</span>' : '<span class="chip">لم يدفع</span>'}</td><td>${planTxt(c.plan)}</td><td class="num">${c.paid ? riyal(c.amount_cents) : '—'}</td><td class="num">${c.commission_cents ? riyal(c.commission_cents) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="muted">ما سجّل أحد بعد.</p>';
+  const pays = d.payments.length ? `<div class="scroll"><table class="tm-tbl"><tr><th>التاريخ</th><th>العميل</th><th>الاشتراك</th><th>قبل الخصم</th><th>الخصم</th><th>المدفوع</th><th>المصدر</th><th>النسبة</th><th>العمولة</th></tr>
+      ${d.payments.map((p) => `<tr><td class="num">${esc(date(p.at))}</td><td class="en-inline">${esc(p.email || '—')}</td><td>${planTxt(p.plan)}</td><td class="num">${p.list_cents ? riyal(p.list_cents) : '—'}</td><td class="num">${p.discount_cents ? riyal(p.discount_cents) : '—'}</td><td class="num"><b>${riyal(p.amount_cents)}</b></td><td>${srcChip(p.source)}</td><td class="num">${rateTxt(p.rate)}</td><td class="num"><b>${riyal(p.commission_cents)}</b></td></tr>`).join('')}</table></div>` : '<p class="muted">ما في دفعات بعد.</p>';
+  const ST = { pending: ['بانتظارك', 'warn'], paid: ['تم التحويل', 'good'], rejected: ['مرفوض', 'bad'] };
+  const transfers = d.payouts.length ? `<ul class="tm-ul">${d.payouts.map((p) => `<li><b class="num">${riyal(p.amount_cents)}</b><span class="chip ${ST[p.status]?.[1] || ''}">${ST[p.status]?.[0] || esc(p.status)}</span><span class="tiny muted num">${esc(date(p.decided_at || p.created_at))}</span>${p.note ? `<span class="tiny muted">${esc(p.note)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted tiny">ما في تحويلات.</p>';
+  body.innerHTML = `
+    ${box('📇 معلومات المسوّق', `<div class="tm-info"><div><span class="tiny muted">الاسم</span><b>${esc(m.name)}</b></div><div><span class="tiny muted">الإيميل</span><b class="en-inline">${esc(m.email || '—')}</b></div><div><span class="tiny muted">الكود</span><b class="num">${esc(m.code)}</b></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input class="input en" readonly dir="ltr" value="${esc(link)}" style="flex:1;min-width:200px">${copyBtn(link, 'نسخ الرابط')}${copyBtn(m.code, 'نسخ الكود')}</div>`, true)}
+    ${box('📊 إحصائيات التسويق', `<div class="tm-kv">${kv('زيارات الرابط', st.visits)}${kv('سجّلوا بالرابط', st.signups_link)}${kv('سجّلوا بالكود', st.signups_code)}${kv('دفعوا', st.payers)}${kv('اشتراكات شهرية', st.monthly)}${kv('اشتراكات سنوية', st.yearly)}${kv('المبيعات', riyal(st.revenue_cents))}${kv('نسبة العمولة', rateTxt(rates.commission))}${kv('إجمالي الأرباح', riyal(w.earned))}${kv('المتاح', riyal(w.available))}${kv('المحوّل', riyal(w.paid))}</div>`, true)}
+    ${box(`👥 العملاء المسجّلون عن طريقه (${d.clients.length})`, clients)}
+    ${box(`💳 الدفعات والعمولات (${d.payments.length})`, pays)}
+    ${box('⚙️ إعدادات المسوّق', `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:end">
+        <label class="f tiny">خصم العميل ٪ ${rates.custom_discount ? '(خاص)' : '(الافتراضي)'}<input class="input num" style="max-width:90px" type="number" min="0" max="90" data-rdisc value="${rates.discount}"></label>
+        <label class="f tiny">نوع العمولة<select class="input" data-rmode><option value="percent" ${rates.commission.mode === 'percent' ? 'selected' : ''}>٪ من الدفعة</option><option value="fixed" ${rates.commission.mode === 'fixed' ? 'selected' : ''}>مبلغ ثابت</option></select></label>
+        <label class="f tiny">القيمة ${rates.custom_commission ? '(خاصة)' : '(الافتراضية)'}<input class="input num" style="max-width:90px" type="number" min="0" step="0.5" data-rval value="${rates.commission.value}"></label>
+        <label class="tiny"><input type="checkbox" data-ractive ${rates.active ? 'checked' : ''}> الكود والرابط مفعّلان</label>
+        <button class="btn sm good" type="button" data-rsave>حفظ</button></div>
+      <p class="tiny muted" style="margin:6px 0 0">الافتراضي للجميع: خصم ${settings.ref_discount}٪ وعمولة ${rateTxt(settings.commission)} — تغيّرينه من «الإعدادات».</p>`)}
+    ${box('👛 المحفظة', `<div class="tm-kv">${kv('إجمالي الأرباح', riyal(w.earned))}${kv('معلّق (قيد السحب)', riyal(w.pending))}${kv('متاح للسحب', riyal(w.available))}${kv('محوّل سابقًا', riyal(w.paid))}</div>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input class="input num" style="max-width:130px" type="number" step="0.01" placeholder="المبلغ بالريال" data-amt><input class="input" style="flex:1;min-width:160px" placeholder="ملاحظة / سبب الإضافة" data-note><button class="btn sm" type="button" data-credit>إضافة رصيد يدوي</button></div>
+      <h4 style="margin:14px 0 4px">سجل التحويلات</h4>${transfers}`)}`;
+  body.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('نُسخ ✓'); } catch { toast('ما قدرنا ننسخ'); } }));
+  body.querySelector('[data-rsave]').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { const r = await api('PUT', `/api/admin/team/${m.id}/rates`, { discount: $('[data-rdisc]', body).value, active: $('[data-ractive]', body).checked, commission: { mode: $('[data-rmode]', body).value, value: $('[data-rval]', body).value } }); memberBody(body, r.detail, settings); toast('تم حفظ إعدادات المسوّق ✓'); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+  });
+  body.querySelector('[data-credit]').addEventListener('click', async (e) => {
+    const amount = Number($('[data-amt]', body).value);
+    if (!amount) return toast('اكتبي المبلغ');
+    e.currentTarget.disabled = true;
+    try { await api('POST', `/api/admin/team/${m.id}/credit`, { amount, note: $('[data-note]', body).value }); memberBody(body, await api('GET', `/api/admin/team/${m.id}/detail`), settings); toast('تمت الإضافة ✓'); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+  });
+}
+
+// 🏦 Transfer requests: one small card each, with the bank details; the owner sends the money from her bank, then taps «تم التحويل».
 async function payouts() {
   const { payouts: list } = await api('GET', '/api/admin/payouts');
   pendingCount = list.filter((p) => p.status === 'pending').length;
   const ST = { pending: ['بانتظارك', 'warn'], paid: ['تم التحويل', 'good'], rejected: ['مرفوض', 'bad'] };
-  shell(`<h1>طلبات التحويل</h1>
-    <p class="muted tiny" style="margin:0">لما توافقين: حوّلي المبلغ من حسابك البنكي للعضو (رقمه أدناه)، ثم اضغط «تم التحويل». يوصله في حسابه شكر ودعوة لمضاعفة جهوده. الموقع ما يحوّل الفلوس بنفسه.</p>
-    <section class="card scroll">${list.length ? `<table><tr><th>العضو</th><th>التواصل</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
-    ${list.map((p) => `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="tiny muted num">${esc(p.code)}</div></td><td class="tiny num">+${esc(p.phone)}<br>${esc(p.email)}</td><td class="num"><b>${riyal(p.amount_cents)}</b></td><td class="num">${date(p.created_at)}</td>
-      <td><span class="chip ${ST[p.status]?.[1] || ''}">${ST[p.status]?.[0] || esc(p.status)}</span>${p.note ? `<div class="tiny muted">${esc(p.note)}</div>` : ''}</td>
-      <td>${p.status === 'pending' ? `<div class="row"><button class="btn good sm" data-act="paid">تم التحويل ✓</button><button class="btn bad sm" data-act="reject">رفض</button></div>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">ما فيه طلبات.</p>'}</section>`);
+  const card = (p) => `<section class="card po-card" data-p="${p.id}">
+      <div class="row" style="justify-content:space-between;gap:8px"><div><b>${esc(p.name)}</b> <span class="chip num">${esc(p.code)}</span><div class="tiny muted en-inline">${esc(p.email || '')}</div></div>
+        <div style="text-align:left"><b class="num" style="font-size:20px">${riyal(p.amount_cents)}</b><div><span class="chip ${ST[p.status]?.[1] || ''}">${ST[p.status]?.[0] || esc(p.status)}</span></div></div></div>
+      ${p.bank ? `<div class="po-bank"><div><span class="tiny muted">صاحب الحساب</span><b>${esc(p.bank.holder)}</b></div><div><span class="tiny muted">البنك</span><b>${esc(p.bank.bank)}</b></div>
+        <div style="grid-column:1/-1"><span class="tiny muted">الآيبان</span><b class="num" dir="ltr" style="text-align:right;letter-spacing:.5px">${esc(p.bank.iban)}</b> <button class="btn sm" type="button" data-copy="${esc(p.bank.iban)}">نسخ</button></div></div>` : '<p class="tiny muted">طلب قديم بدون بيانات بنكية — تواصلي معه.</p>'}
+      <div class="tiny muted num">الطلب: ${esc(date(p.created_at))}${p.decided_at ? ` · القرار: ${esc(date(p.decided_at))}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}</div>
+      ${p.status === 'pending' ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn good sm" data-act="paid" type="button">تم التحويل ✓</button>
+        <input class="input" data-why placeholder="سبب الرفض (مطلوب عند الرفض)" style="flex:1;min-width:170px"><button class="btn bad sm" data-act="reject" type="button">رفض</button></div>` : ''}</section>`;
+  shell(`<h1>طلبات التحويل <span class="muted tiny">(${pendingCount} بانتظارك)</span></h1>
+    <p class="muted tiny" style="margin:0">حوّلي المبلغ من حسابك البنكي للآيبان الظاهر، ثم اضغطي «تم التحويل»: يُخصم من رصيده ويوصله إشعار. لو رفضتِ، يرجع المبلغ لرصيده المتاح ويوصله السبب.</p>
+    ${list.length ? list.map(card).join('') : '<section class="card muted">ما في طلبات.</section>'}`);
+  app.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('نُسخ ✓'); } catch { toast('ما قدرنا ننسخ'); } }));
   app.querySelectorAll('[data-act]').forEach((b) => {
     let armed = null;
     b.addEventListener('click', async () => {
+      const cardEl = b.closest('[data-p]');
+      const why = $('[data-why]', cardEl)?.value.trim() || '';
+      if (b.dataset.act === 'reject' && !why) { toast('اكتبي سبب الرفض'); $('[data-why]', cardEl)?.focus(); return; }
       // two taps: the first asks "are you sure"
       if (!armed) { const old = b.textContent; b.textContent = 'أكيد؟'; armed = setTimeout(() => { b.textContent = old; armed = null; }, 3500); return; }
       clearTimeout(armed);
       b.disabled = true;
-      try { await api('POST', `/api/admin/payouts/${b.closest('[data-p]').dataset.p}`, { action: b.dataset.act, note: b.dataset.act === 'paid' ? 'حوّلنا لك المبلغ' : '' }); toast(b.dataset.act === 'paid' ? 'تم تسجيل التحويل ✓' : 'تم الرفض'); payouts(); } catch (err) { toast(err.message); b.disabled = false; }
+      try { await api('POST', `/api/admin/payouts/${cardEl.dataset.p}`, { action: b.dataset.act, note: b.dataset.act === 'paid' ? 'حوّلنا لك المبلغ' : why }); toast(b.dataset.act === 'paid' ? 'تم تسجيل التحويل ✓' : 'تم الرفض والمبلغ رجع لرصيده'); payouts(); } catch (err) { toast(err.message); b.disabled = false; }
     });
   });
 }

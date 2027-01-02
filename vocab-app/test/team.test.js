@@ -44,10 +44,12 @@ test('credits and the payout request: only from the minimum, then the owner pays
   assert.equal((await call('POST', '/api/team/payout')).status, 400); // nothing earned yet
   const team = (await call('GET', '/api/admin/team')).body.members;
   const id = team[0].id;
-  await call('POST', `/api/admin/team/${id}/credit`, { amount: 60, note: 'مشترك ١' });
-  assert.equal((await call('POST', '/api/team/payout')).status, 400); // 60 < 100
-  await call('POST', `/api/admin/team/${id}/credit`, { amount: 50, note: 'مشترك ٢' });
-  const req = await call('POST', '/api/team/payout');
+  const bank = { holder: 'Mona Ali', bank: 'Al Rajhi', iban: 'SA0380000000608010167519' };
+  await call('POST', `/api/admin/team/${id}/credit`, { amount: 30, note: 'مشترك ١' });
+  assert.equal((await call('POST', '/api/team/payout', bank)).status, 400); // 30 < 50 (the minimum)
+  await call('POST', `/api/admin/team/${id}/credit`, { amount: 80, note: 'مشترك ٢' });
+  assert.equal((await call('POST', '/api/team/payout')).status, 400); // no bank details
+  const req = await call('POST', '/api/team/payout', bank);
   assert.equal(req.status, 200);
   assert.equal(req.body.member.pending, 11000);
   assert.equal(req.body.member.available, 0);

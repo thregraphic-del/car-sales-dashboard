@@ -6,6 +6,7 @@ import { all, get, run, insert } from '../db/index.js';
 import { httpError } from '../lib/errors.js';
 import { normPhone } from './users.js';
 import { LEGAL_KEYS, LEGAL_DEFAULTS } from './legal-defaults.js';
+import { notifyUser, notifyOwners } from './notifications.js';
 
 const SETTINGS_KEY = 'team:settings';
 const nowIso = () => new Date().toISOString();
@@ -14,7 +15,7 @@ const toInt = (v) => Math.max(0, Math.round(Number(v) || 0));
 export const DEFAULTS = {
   commission: { mode: 'percent', value: 20 }, // what a member earns per payment of someone they brought: 'percent' of the paid amount, or 'fixed' riyals (the owner changes it; per member too)
   ref_discount: 15, // % off the FIRST payment of anyone who came through a member's link or code (the owner changes it; per member too)
-  min_payout: 100, // riyals
+  min_payout: 50, // riyals — the least a member can ask to be transferred
   contact: { email: '', phone: '', whatsapp: '', instagram: '', tiktok: '', youtube: '', x: '', snapchat: '', telegram: '', facebook: '' },
   pricing: [], // [{ name, price, period, note }] — edited by the owner
 };
@@ -126,17 +127,27 @@ export async function join(userId, { name, email, phone }) {
   throw httpError(500, 'ما قدرنا نجهّز الكود، حاول مرة ثانية.');
 }
 
-/** Someone just signed up with a code: count them for its owner (once; never for yourself). */
-export async function noteReferral(newUserId, code) {
+/** Someone just signed up with a code/link: count them for its owner (once; never for yourself). `source` = how they came: «link» (opened the member's link) or «code» (typed the code). */
+export async function noteReferral(newUserId, code, source = 'link') {
   const c = clean(code, 20).toUpperCase();
   if (!c) return false;
-  const m = await get('SELECT id, user_id FROM team_members WHERE code = ?', c);
+  const m = await get('SELECT id, user_id, name FROM team_members WHERE code = ?', c);
   if (!m || m.user_id === newUserId) return false;
+  try { if (JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', `ref:cfg:${m.id}`))?.value || '{}')?.active === false) return false; } catch { /* no setting: active */ }
+  const src = source === 'code' ? 'code' : 'link';
+  const had = await get('SELECT 1 AS x FROM referrals WHERE referred_user_id = ?', newUserId);
   await run('INSERT INTO referrals (member_id, referred_user_id, created_at) VALUES (?,?,?) ON CONFLICT (referred_user_id) DO NOTHING', m.id, newUserId, nowIso());
+  if (!had) { // a new person for this member: remember how they came, and tell the member and the owner
+    await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING', `ref:src:${newUserId}`, src);
+    const how = src === 'code' ? 'كتب كودك' : 'فتح رابطك';
+    await notifyUser(m.user_id, src === 'code' ? 'شخص استخدم كودك' : 'شخص جديد سجّل من رابطك', `شخص جديد ${how} وسجّل في 3Goal. إذا اشترك تنحسب لك عمولتك تلقائيًا.`, '#/settings');
+    const who = (await get("SELECT value FROM app_settings WHERE key = ?", `email:${newUserId}`))?.value || `#${newUserId}`;
+    await notifyOwners('تسجيل جديد عن طريق مسوّق', `${who} سجّل ${src === 'code' ? 'بكود' : 'برابط'} المسوّق ${m.name}.`, '/admin.html');
+  }
   return true;
 }
 
-async function money(memberId) {
+export async function money(memberId) {
   const earned = toInt((await get('SELECT COALESCE(SUM(amount_cents),0) AS s FROM team_credits WHERE member_id = ?', memberId)).s);
   const rows = await all('SELECT status, COALESCE(SUM(amount_cents),0) AS s FROM payout_requests WHERE member_id = ? GROUP BY status', memberId);
   const by = Object.fromEntries(rows.map((r) => [r.status, toInt(r.s)]));
@@ -149,23 +160,44 @@ export async function summary(member) {
   const st = await getSettings();
   const m = await money(member.id);
   const referrals = toInt((await get('SELECT COUNT(*) AS c FROM referrals WHERE member_id = ?', member.id)).c);
-  const recent = await all(`SELECT u.name AS name, r.created_at AS at FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE r.member_id = ? ORDER BY r.id DESC LIMIT 15`, member.id);
   const requests = await all('SELECT id, amount_cents, status, note, seen, created_at, decided_at FROM payout_requests WHERE member_id = ? ORDER BY id DESC LIMIT 10', member.id);
   const min = Math.round(st.min_payout * 100);
   return {
     code: member.code, name: member.name, email: member.email, phone: member.phone, joined: member.created_at,
-    referrals, recent: recent.map((r) => ({ name: String(r.name || '').split(' ')[0], at: r.at })),
+    referrals, // (a member sees numbers only: no names, emails or phones of the people who came)
     ...m, min_payout_cents: min, can_request: m.available >= min && m.available > 0,
+    bank: await lastBank(member.id),
     requests,
   };
 }
 
-export async function requestPayout(member) {
+/** Bank details for a transfer: the owner sends the money by hand from her bank, so she needs the holder, the bank and a valid IBAN. */
+function cleanBank({ holder, bank, iban } = {}) {
+  const h = clean(holder, 60);
+  const b = clean(bank, 40);
+  const i = String(iban || '').replace(/\s+/g, '').toUpperCase();
+  if (h.length < 2) throw httpError(400, 'اكتب اسم صاحب الحساب البنكي.');
+  if (b.length < 2) throw httpError(400, 'اكتب اسم البنك.');
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(i) || (i.startsWith('SA') && i.length !== 24)) throw httpError(400, 'رقم الآيبان غير صحيح (مثل SA + ٢٢ رقم).');
+  return { holder: h, bank: b, iban: i };
+}
+export const lastBank = async (memberId) => { try { return JSON.parse((await get('SELECT value FROM app_settings WHERE key = ?', `ref:bank:${memberId}`))?.value || 'null'); } catch { return null; } };
+
+/** The member asks for a transfer of `amount` riyals (≥ the minimum, ≤ what is available). The amount is held right away (it cannot be asked for twice); it leaves the balance for good only when the owner confirms she sent it. */
+export async function requestPayout(member, { amount, holder, bank, iban } = {}) {
   const st = await getSettings();
   const { available } = await money(member.id);
   const min = Math.round(st.min_payout * 100);
   if (available < min || available <= 0) throw httpError(400, `أقل مبلغ للتحويل ${st.min_payout} ريال.`);
-  await insert('INSERT INTO payout_requests (member_id, amount_cents, status, created_at) VALUES (?,?,?,?)', member.id, available, 'pending', nowIso());
+  const cents = amount === undefined || amount === null || amount === '' ? available : Math.round(Number(amount) * 100);
+  if (!Number.isFinite(cents) || cents < min) throw httpError(400, `أقل مبلغ للتحويل ${st.min_payout} ريال.`);
+  if (cents > available) throw httpError(400, 'المبلغ أكبر من رصيدك المتاح.');
+  const details = cleanBank({ holder, bank, iban });
+  const id = await insert('INSERT INTO payout_requests (member_id, amount_cents, status, created_at) VALUES (?,?,?,?)', member.id, cents, 'pending', nowIso());
+  await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `payout:bank:${id}`, JSON.stringify(details));
+  await run('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', `ref:bank:${member.id}`, JSON.stringify(details));
+  await notifyOwners('طلب سحب جديد', `${member.name} يطلب تحويل ${(cents / 100).toLocaleString('en', { maximumFractionDigits: 2 })} ريال.`, '/admin.html');
+  await notifyUser(member.user_id, 'وصلنا طلب السحب', 'طلبك قيد المراجعة، ونرسل لك إشعار أول ما يتحوّل المبلغ.', '#/settings');
   return summary(member);
 }
 
@@ -241,7 +273,8 @@ export async function addCredit(memberId, riyals, note) {
 export async function listPayouts() {
   const rows = await all(`SELECT p.id, p.member_id, p.amount_cents, p.status, p.note, p.created_at, p.decided_at, m.name, m.email, m.phone, m.code
     FROM payout_requests p JOIN team_members m ON m.id = p.member_id ORDER BY (p.status = 'pending') DESC, p.id DESC LIMIT 100`);
-  return rows.map((r) => ({ ...r, amount_cents: toInt(r.amount_cents) }));
+  const banks = new Map((await all("SELECT key, value FROM app_settings WHERE key LIKE 'payout:bank:%'")).map((r) => { try { return [Number(r.key.split(':')[2]), JSON.parse(r.value)]; } catch { return [0, null]; } }));
+  return rows.map((r) => ({ ...r, amount_cents: toInt(r.amount_cents), bank: banks.get(Number(r.id)) || null }));
 }
 
 export async function decidePayout(id, action, note) {
@@ -251,5 +284,8 @@ export async function decidePayout(id, action, note) {
   const status = action === 'paid' ? 'paid' : action === 'reject' ? 'rejected' : '';
   if (!status) throw httpError(400, 'إجراء غير معروف.');
   await run('UPDATE payout_requests SET status = ?, note = ?, decided_at = ?, seen = 0 WHERE id = ?', status, clean(note, 160) || null, nowIso(), id);
+  const mem = await get('SELECT user_id FROM team_members WHERE id = ?', p.member_id);
+  const sar = (p.amount_cents / 100).toLocaleString('en', { maximumFractionDigits: 2 });
+  if (mem) await notifyUser(mem.user_id, status === 'paid' ? 'تم تحويل أرباحك 🎉' : 'تعذّر تنفيذ طلب السحب', status === 'paid' ? `حوّلنا لك ${sar} ريال. شكرًا على جهودك!` : `رجع المبلغ (${sar} ريال) لرصيدك المتاح.${clean(note, 160) ? ` السبب: ${clean(note, 160)}` : ''}`, '#/settings');
   return listPayouts();
 }

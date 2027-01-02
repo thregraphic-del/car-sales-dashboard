@@ -3883,3 +3883,7 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 .pay-check .pc-card { display: grid; gap: 12px; justify-items: center; text-align: center; width: min(420px, 100%); padding: 24px 18px; background: #fff; border-radius: 22px; box-shadow: 0 8px 24px -8px rgba(20, 22, 26, .18); }
 .pay-check .pc-card .big { font-size: 40px; line-height: 1; }
 .pay-check .lim-btns { width: 100%; }
+
+/* «كودي»: nine numbers, three to a row */
+.tm-stats2 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 4px; }
+.tm-stats2 b { font-size: 15px; direction: ltr; unicode-bidi: isolate; }

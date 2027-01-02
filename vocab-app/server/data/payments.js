@@ -122,7 +122,8 @@ export async function applyNotice(body) {
     throw err;
   }
   if (tx.promo) await promo.useCut(tx.uid, tx.promo); // the code counts as used only when the payment went through
-  await referral.onPaid(tx.uid, key, tx.plan, t?.bill?.amount ?? tx.amount).catch((e) => console.error('referral commission failed:', e.message)); // the member who brought this learner earns their commission
+  const listPrice = (await plans().catch(() => [])).find((p) => p.id === tx.plan)?.price; // the price before any discount (for the team page)
+  await referral.onPaid(tx.uid, key, tx.plan, t?.bill?.amount ?? tx.amount, { listPrice }).catch((e) => console.error('referral commission failed:', e.message)); // the member who brought this learner earns their commission
   const paidAt = t?.paymentDate || new Date().toISOString();
   await writeJson(`pay:tx:${key}`, { ...tx, status: 'paid', paid_at: paidAt, method: t?.paymentMethod?.code || '' });
   await recordSale(key, tx, paidAt, t?.paymentMethod?.code || '').catch((e) => console.error('sale record failed:', e.message)); // the owner's «المبيعات» page fills itself

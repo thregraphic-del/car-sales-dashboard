@@ -6,5 +6,5 @@ import * as referral from '../data/referral.js';
 
 const router = Router();
 router.post('/visit', wrap(async (req) => referral.recordVisit(req.body?.code)));
-router.post('/claim', wrap(async (req) => (isGuest(req.user) ? { ok: false } : referral.claim(req.userId, req.body?.code))));
+router.post('/claim', wrap(async (req) => (isGuest(req.user) ? { ok: false } : referral.claim(req.userId, req.body?.code, req.body?.source === 'code' ? 'code' : 'link'))));
 export default router;

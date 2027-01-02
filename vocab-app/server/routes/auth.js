@@ -71,7 +71,7 @@ router.post('/register', wrap(async (req, res) => {
     return { ok: true, verify: true, email: String(req.body.email).trim() };
   }
   if (req.body?.phone) await setPhone(user.id, req.body.phone).catch(() => {});
-  if (req.body?.ref) await noteReferral(user.id, req.body.ref).catch(() => {}); // signed up with a team member's code
+  if (req.body?.ref) await noteReferral(user.id, req.body.ref, req.body?.ref_source === 'code' ? 'code' : 'link').catch(() => {}); // signed up with a team member's code
   await startSession(res, user);
   return { ok: true, user: publicUser(user) };
 }));

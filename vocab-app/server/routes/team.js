@@ -26,7 +26,7 @@ router.post('/join', wrap(async (req) => {
 router.post('/payout', wrap(async (req) => {
   const m = await memberOfUser(req.userId);
   if (!m) throw httpError(404, 'انضم للفريق أولًا.');
-  return { ok: true, member: await requestPayout(m) };
+  return { ok: true, member: await requestPayout(m, { amount: req.body?.amount, holder: req.body?.holder, bank: req.body?.bank, iban: req.body?.iban }) };
 }));
 
 // the member has seen the answer (paid / declined)
