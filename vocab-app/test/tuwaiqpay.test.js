@@ -149,6 +149,20 @@ test('discount codes: a percent code cuts the price (server side) and counts onl
   assert.equal(free.body.status.active, true);
 });
 
+test('discount codes: letter case and spaces do not matter (a phone capitalises «One»); the same code in another case cannot be added twice', async () => {
+  const promo = await import('../server/data/promo.js');
+  assert.ok((await call('POST', '/api/auth/login', { username: 'owner@example.com', password: 'pw1234' })).status < 300);
+  await promo.saveCodes([{ code: 'one', kind: 'days', days: 0, per_account: 0, limit: 0, active: true }]);
+  await assert.rejects(() => promo.saveCodes([{ code: 'one', kind: 'days', days: 0 }, { code: 'ONE', kind: 'days', days: 0 }]), /مكرر/);
+  for (const typed of ['One', 'ONE', ' one ']) {
+    const r = await call('POST', '/api/subscription/code', { code: typed });
+    assert.equal(r.status, 200, `«${typed}» works`);
+    assert.equal(r.body.kind, 'days');
+  }
+  assert.equal((await promo.listCodes())[0].used, 3, 'every use is counted under the stored spelling');
+  assert.equal((await call('POST', '/api/subscription/code', { code: 'two' })).status, 400);
+});
+
 test('policies: {monthly_price} / {yearly_price} follow the owner\'s prices', async () => {
   const sec = async () => (await realFetch(app.base + '/api/legal').then((r) => r.json())).sections.find((x) => x.key === 'pricing').text;
   let t = await sec();

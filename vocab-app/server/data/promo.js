@@ -8,6 +8,7 @@ import { httpError } from '../lib/errors.js';
 
 const KEY = 'promo-codes';
 const CODE_RE = /^[A-Za-z0-9-]{1,20}$/;
+const sameCode = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
 
 async function savedList() {
   const row = await get('SELECT value FROM app_settings WHERE key = ?', KEY);
@@ -33,7 +34,7 @@ export async function saveCodes(rows) {
   for (const r of Array.isArray(rows) ? rows : []) {
     const code = String(r?.code || '').trim();
     if (!CODE_RE.test(code)) throw httpError(400, 'الكود لازم يكون أحرف إنجليزية أو أرقام (حتى ٢٠ حرف).');
-    if (clean.some((c) => c.code === code)) throw httpError(400, `الكود «${code}» مكرر.`);
+    if (clean.some((c) => sameCode(c.code, code))) throw httpError(400, `الكود «${code}» مكرر.`);
     const kind = r.kind === 'percent' ? 'percent' : 'days';
     // percent: 1–99 (a price cut); days: 0 = no end (غير منتهي), up to a year otherwise
     const percent = kind === 'percent' ? Math.round(Number(r.percent)) : 0;
@@ -56,9 +57,11 @@ const usesOf = async (code, uid) => (await get('SELECT COUNT(*) AS n FROM app_se
 
 /** The code is good for this learner right now? (active, not used up, not used by this account too often). Returns the code row. */
 async function check(uid, typed) {
-  const code = String(typed || '').trim();
-  const found = (await listCodes()).find((c) => c.code === code);
+  // letters don't matter: «one», «One» and «ONE» are the same code (a phone keyboard capitalises the first letter); the stored spelling is the one counted
+  const norm = (v) => String(v || '').trim().toUpperCase();
+  const found = (await listCodes()).find((c) => norm(c.code) === norm(typed));
   if (!found || !found.active) throw httpError(400, 'الكود غير صحيح.');
+  const code = found.code;
   if (found.limit > 0 && found.used >= found.limit) throw httpError(409, 'انتهى هذا الكود.');
   const mine = await usesOf(code, uid);
   if (found.per_account > 0 && mine >= found.per_account) {
