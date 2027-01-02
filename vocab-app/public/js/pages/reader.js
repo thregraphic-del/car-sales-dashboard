@@ -188,14 +188,14 @@ const wiAttr = (map, from) => (map && map[from] >= 0 ? ` data-wi="${map[from]}"`
 function autoRows(text, ar) {
   const words = [...text.matchAll(/\S+/g)];
   const arWords = String(ar || '').split(/\s+/).filter(Boolean);
-  if (words.length <= 8 || arWords.length < 4) return [[0, text.length, ar]];
+  if (words.length <= (CHUNK_TABLET ? ROW_CAP : 8) || arWords.length < 4) return [[0, text.length, ar]];
   const groups = [];
   let from = 0;
   for (let i = 0; i < words.length; i++) {
     const n = i - from + 1;
     const last = i === words.length - 1;
     const left = words.length - 1 - i;
-    if (last || (n >= 4 && /[,;:.?!…]["')]?$/.test(words[i][0]) && left >= 3) || (n >= 7 && left >= 3)) {
+    if (last || (n >= Math.min(4, ROW_CAP - 1) && /[,;:.?!…]["')]?$/.test(words[i][0]) && left >= 2) || (n >= ROW_CAP && left >= 2)) {
       groups.push([from, i]);
       from = i + 1;
     }
@@ -219,7 +219,11 @@ function autoRows(text, ar) {
 }
 
 /** iPad / tablet (a touch screen wider than a phone): each English line sits opposite its own Arabic line — no phrase rows, so nothing of a line drops under another. */
-const WHOLE_LINES = () => typeof matchMedia === 'function' && matchMedia('(min-width: 641px) and (pointer: coarse)').matches;
+const TABLET = () => typeof matchMedia === 'function' && matchMedia('(min-width: 641px) and (pointer: coarse)').matches;
+// a tablet shows whole lines; when they are too long for one row per side, the transcript switches (once) to short phrase rows (ROW_CAP words each)
+let CHUNK_TABLET = false;
+let ROW_CAP = 7;
+const WHOLE_LINES = () => TABLET() && !CHUNK_TABLET;
 
 function lineHtml(line, marks) {
   const wmap = wordIndexByChar(line.text); // word i ↔ timing i (real or estimated)
@@ -322,6 +326,49 @@ export async function render(view, { segments, params }) {
   const hasTimes = data.lines.some((l) => l.start_seconds != null);
   let showAr = pref('reader.ar', '1') === '1';
   let arLayout = pref('reader.arLayout', 'side') === 'below' ? 'below' : 'side';
+  CHUNK_TABLET = false; ROW_CAP = 7;
+  let fit = 1; // 📐 one size factor for the whole transcript (see measureFit)
+  let fitRaf = 0;
+  function measureFit() {
+    let next = 1;
+    const host = linesEl.querySelector('.line-body:not(.chunked), .chunk');
+    if (TABLET() && host && linesEl.classList.contains('bilingual') && !linesEl.classList.contains('ar-below') && getComputedStyle(host).gridTemplateColumns.split(' ').length >= 2) {
+      const ctx = document.createElement('canvas').getContext('2d');
+      // the English words sit in small pills: each one takes its padding/margin on top of its letters
+      const sw = linesEl.querySelector('.line-en .w, .c-en .w');
+      const pill = sw ? ['paddingLeft', 'paddingRight', 'marginLeft', 'marginRight'].reduce((n, k) => n + (parseFloat(getComputedStyle(sw)[k]) || 0), 0) : 0;
+      const width = (el, px, txt, en) => { const cs = getComputedStyle(el); ctx.font = `${cs.fontWeight} ${px}px ${cs.fontFamily}`; return ctx.measureText(txt).width + (en ? txt.split(/\s+/).length * pill : 0); };
+      const colOf = (el) => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
+      const scales = []; let perWord = 0; let nWords = 0; let col = 0;
+      const push = (sel, px, en) => linesEl.querySelectorAll(sel).forEach((el) => {
+        const t = el.textContent.trim(); if (t.length < 4) return;
+        const w = width(el, px, t, en); const c = colOf(el); scales.push(c / Math.max(1, w));
+        if (en) { perWord += w; nWords += t.split(/\s+/).length; col = c; }
+      });
+      push('.line-en, .c-en', fontPx, true); push('.line-ar:not(.pending), .c-ar:not(.pending)', fontPx - 1, false);
+      if (scales.length) {
+        scales.sort((x, y) => x - y);
+        const p5 = scales[Math.floor(scales.length * 0.05)];
+        const floor = 13 / fontPx;
+        if (p5 < floor && !CHUNK_TABLET && nWords) {
+          // too long even at 13px: short phrase rows instead (each English phrase with its Arabic on the same row), then measure again
+          CHUNK_TABLET = true;
+          ROW_CAP = Math.max(3, Math.min(8, Math.floor((col * 0.72) / ((perWord / nWords) * floor)))); // words that fit one row at the smallest size (13px)
+          drawLines();
+          return;
+        }
+        next = Math.max(floor, Math.min(1, p5));
+      }
+    }
+    next = Math.round(next * 100) / 100;
+    if (next !== fit) { fit = next; applyFont(); }
+    // phrase rows: if a few rows still wrap at this size, cut the phrases shorter (down to 3 words) and draw again
+    if (CHUNK_TABLET && ROW_CAP > 3) {
+      const wraps = [...linesEl.querySelectorAll('.c-en, .c-ar')].some((el) => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.3);
+      if (wraps) { ROW_CAP -= 1; drawLines(); }
+    }
+  }
+  function fitSoon() { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { (document.fonts?.ready || Promise.resolve()).then(measureFit).catch(() => {}); }); }
   let follow = pref('reader.follow', '1') === '1';
   let player = null;
   let currentId = null;
@@ -1048,6 +1095,7 @@ export async function render(view, { segments, params }) {
   // Arabic beside the English (same row) or under it — the learner chooses.
   const showLayout = () => {
     linesEl.classList.toggle('ar-below', arLayout === 'below');
+    fitSoon();
     view.querySelectorAll('#arLayout [data-layout]').forEach((b) => b.classList.toggle('active', b.dataset.layout === arLayout));
   };
   showLayout();
@@ -1144,12 +1192,15 @@ export async function render(view, { segments, params }) {
   // Font size of the transcript (remembered). Phones start at 13 until the learner changes it.
   const defFont = window.matchMedia?.('(max-width: 760px)').matches ? '13' : '16';
   let fontPx = Number(pref('reader.font', defFont)) || Number(defFont);
-  const applyFont = () => linesEl.style.setProperty('--reader-font', `${fontPx}px`);
+  // 📐 side by side, every English line and its Arabic must stay on ONE row each: when the longest lines would wrap, the whole transcript
+  // gets one slightly smaller size (never per line, so nothing jumps), down to 11px.
+  const applyFont = () => linesEl.style.setProperty('--reader-font', `${(fontPx * fit).toFixed(2)}px`);
   applyFont();
   const stepFont = (d) => {
     fontPx = Math.max(12, Math.min(30, fontPx + d));
     setPref('reader.font', String(fontPx));
     applyFont();
+    fitSoon();
     recenter();
     document.querySelectorAll('#fontNow, #fontNow2').forEach((n) => { n.textContent = String(fontPx); });
   };
@@ -1175,7 +1226,7 @@ export async function render(view, { segments, params }) {
     });
   }
   let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(recenter, 250); };
+  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { fitSoon(); recenter(); }, 250); };
   window.addEventListener('resize', onResize);
   // Playback speed (slower = easier to follow), remembered.
   let rate = Number(pref('reader.rate', '1')) || 1;
@@ -1348,6 +1399,7 @@ export async function render(view, { segments, params }) {
     if (currentId) linesEl.querySelector(`.line[data-id="${currentId}"]`)?.classList.add('current');
     currentWord = -1; // re-applied on the next tick
     markParas();
+    fitSoon();
   };
   // Lines that make one complete sentence or idea (about 2–4 lines) form a paragraph:
   // it lights up green as a whole; inside it the spoken line is yellow, and the word orange.
@@ -2824,6 +2876,7 @@ export async function render(view, { segments, params }) {
   });
 
   $('#arToggle', view).addEventListener('change', (e) => {
+    fitSoon();
     showAr = e.target.checked;
     setPref('reader.ar', showAr ? '1' : '0');
     linesEl.classList.toggle('hide-ar', !showAr);

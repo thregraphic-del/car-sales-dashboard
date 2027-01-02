@@ -34,9 +34,14 @@ test('reader: a translation step where «the AI did not answer» is asked again,
   assert.match(src, /resumeTranslationNear\(lineId\)/, 'resumes near the playhead');
 });
 
-test('reader on a tablet: whole lines (English opposite its own Arabic line, no phrase rows) and a steady glide, one eased movement per line', async () => {
+test('reader on a tablet: whole lines while they fit one row per side, short phrase rows (English opposite its own Arabic, same row) when they do not, and a steady glide', async () => {
   const src = await readFile(new URL('../public/js/pages/reader.js', import.meta.url), 'utf8');
-  assert.match(src, /const WHOLE_LINES = \(\) => .*pointer: coarse/);
+  assert.match(src, /const TABLET = \(\) => .*pointer: coarse/);
+  assert.match(src, /const WHOLE_LINES = \(\) => TABLET\(\) && !CHUNK_TABLET/, 'whole lines, unless they were measured too long');
+  assert.match(src, /CHUNK_TABLET = true/, 'too long even at the smallest size: phrase rows');
+  const css = await readFile(new URL('../public/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.line\.current \.w-now \{ -webkit-text-stroke/, 'the spoken word is marked without changing its width (nothing re-wraps)');
+  assert.doesNotMatch(css, /\.line\.current \.w-now \{[^}]*font-weight/, 'no bold on the spoken word: bold is wider and re-wrapped the line');
   assert.match(src, /const rows = WHOLE_LINES\(\) \? null/, 'no phrase rows on a tablet');
   assert.match(src, /WHOLE_LINES\(\)\) return; \/\/ \(tablets show whole lines/, 'no phrase alignment is prepared there');
   assert.match(src, /const glideLine = /);

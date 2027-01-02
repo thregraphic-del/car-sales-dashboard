@@ -706,7 +706,7 @@ body.reader-focus .page-reader .transcript { max-height: calc(100dvh - 90px); }
 .transcript .line-ar, .transcript.bilingual .line-ar { font-size: calc(var(--reader-font) - 1px); }
 .line.current .line-ar { color: var(--ink); }
 .line.current .aw.w-said { color: var(--accent); }
-.line.current .aw.w-now { color: var(--accent); font-weight: 700; text-decoration: underline; text-decoration-color: #0B7A76; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.line.current .aw.w-now { color: var(--accent); -webkit-text-stroke: .45px currentColor; text-decoration: underline; text-decoration-color: #0B7A76; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .aw { transition: color .2s; }
 
 /* Playback mode */
@@ -789,7 +789,7 @@ body.reader-focus .page-reader .transcript { max-height: calc(100dvh - 90px); }
 .chunk .c-ar { direction: rtl; text-align: right; font-size: calc(var(--reader-font) - 1px); line-height: 1.6; color: var(--ink-2); border-left: 1px solid var(--line); padding-left: 12px; }
 .line.current .chunk.c-said .c-ar { color: var(--accent); }
 .line.current .chunk.c-now { background: color-mix(in srgb, #0B7A76 20%, transparent); }
-.line.current .chunk.c-now .c-ar { color: var(--ink); font-weight: 700; }
+.line.current .chunk.c-now .c-ar { color: var(--ink); -webkit-text-stroke: .45px currentColor; } /* «bold» without a wider word: the lines never re-wrap while they are read */
 .transcript.hide-ar .line-body.chunked { display: block; }
 .transcript.hide-ar .chunk { display: inline; padding: 0; background: none; }
 .transcript.hide-ar .chunk .c-en { display: inline; }
@@ -3622,7 +3622,7 @@ html[data-grammar="off"] .wd-seg { display: flex !important; }
 /* v2: lighter grey; words already read stay solid dark (no fade) */
 :root { --rd-grey: color-mix(in srgb, var(--ink) 4.5%, transparent); --rd-grey-2: color-mix(in srgb, var(--ink) 9%, transparent); --rd-grey-line: color-mix(in srgb, var(--ink) 18%, transparent); }
 .line.has-words.current .w-said, .line.current .w-said, .line.current .aw.w-said, .line.current .w-now { opacity: 1 !important; color: var(--ink) !important; }
-.line.current .w-now { font-weight: 700; }
+.line.current .w-now { -webkit-text-stroke: .45px currentColor; }
 
 /* add page: the title sits on the right (like «نشاطي») with a small, always-pulsing arrow down at the left */
 .add-hero .ah-title { justify-content: space-between; }
